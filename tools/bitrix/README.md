@@ -422,7 +422,7 @@ php /tmp/bitrix-tools/compare-reports.php \
 | Защита уровня сервера | `robots.txt` — 825 Б, 9 запретов, админка закрыта, `Sitemap` указан; `sitemap*.xml` в корне нет, таблицы `b_seo_sitemap` пусты; `.htaccess` в корне (825 Б, `-Indexes`, 2 `RewriteRule`) и `upload/` (271 Б, `php_flag engine off`); `bitrix/.htaccess` отсутствует |
 | `.settings.php` | секции `cache_flags`, `cookies`, `exception_handling`, `connections`, `crypto`, `messenger`; секций `cache`, `session`, `log`, `http_client` нет — работают по умолчанию; скрыты `connections.default.login/password` и `crypto.crypto_key` |
 | `data/runtime.json` | 139 КБ |
-| `report.html` | 49,6 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 64, в норме 36; ручной чек-лист — 18 пунктов |
+| `report.html` | 49,8 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 64, в норме 36; ручной чек-лист — 18 пунктов |
 | `data/findings.json` | те же 64 проверки, 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей |
 | `registry.csv`, `registry.md` | реестр работ: 35 строк (17 находок + 18 ручных пунктов), все находки «открыты» |
 | Файлов в архиве | 133 (128 кода + `robots.txt`, `sw.js`, `manifest.webmanifest`, `offline.html`, `preview/sitemap.xml`) |
