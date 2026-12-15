@@ -21,7 +21,8 @@
  *     b_event и администраторы без входа — только SELECT, логины не выгружаются;
  *   - живое дерево вне снимка: служебные пути в корне (.git, .svn, .hg, .bzr,
  *     .env), подозрительные вызовы в local/ (eval, base64_decode, gzinflate) и
- *     размер init.php — только имена, счётчики и объём, без содержимого.
+ *     размер init.php — только имена, счётчики и объём, без содержимого;
+ *   - процесс сбора (SAPI и версия PHP) и дата сборки ядра (SM_VERSION_DATE).
  *
  * Пароли, ключи, лицензии, crypto-опции и admin password hash не выгружаются:
  * значения фильтруются белым списком имён и маскируются по шаблонам секретов.
@@ -685,6 +686,70 @@ function elv_runtime_dbconn(string $docroot): array
 }
 
 /**
+ * Версия PHP того процесса, который собирает снимок.
+ *
+ * Версия веб-процесса известна только тогда, когда снимок собирается
+ * веб-страницей (`elv-audit.php`): тогда SAPI не `cli`. В CLI-прогоне раздел
+ * честно помечает `is_web: false`, и отчёт не выдаёт версию CLI за веб-версию.
+ *
+ * @return array{sapi:string,version:string,version_id:int,is_web:bool}
+ */
+function elv_runtime_php_process(): array
+{
+    $sapi = (string)PHP_SAPI;
+
+    return [
+        'sapi' => $sapi,
+        'version' => PHP_VERSION,
+        'version_id' => PHP_VERSION_ID,
+        'is_web' => !in_array($sapi, ['cli', 'phpdbg'], true),
+    ];
+}
+
+/**
+ * Версия и дата сборки ядра.
+ *
+ * `SM_VERSION_DATE` определяется при загрузке ядра; если константы нет (ядро
+ * не инициализировано), дата читается из `version.php` как текст. Возраст —
+ * сколько дней прошло с даты сборки: по нему видно, как давно ядро обновляли.
+ *
+ * @return array{version:?string,date:?string,age_days:?int,source:?string}
+ */
+function elv_runtime_core(string $docroot): array
+{
+    $out = [
+        'version' => defined('SM_VERSION') ? (string)SM_VERSION : null,
+        'date' => null,
+        'age_days' => null,
+        'source' => null,
+    ];
+    if (defined('SM_VERSION_DATE')) {
+        $out['date'] = (string)SM_VERSION_DATE;
+        $out['source'] = 'SM_VERSION_DATE';
+    } else {
+        $file = $docroot . '/bitrix/modules/main/classes/general/version.php';
+        if (is_file($file) && is_readable($file)) {
+            $text = (string)file_get_contents($file);
+            if (preg_match('/define\s*\(\s*[\'"]SM_VERSION_DATE[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]/', $text, $m) === 1) {
+                $out['date'] = trim($m[1]);
+                $out['source'] = 'version.php';
+            }
+        }
+    }
+    if ($out['date'] !== null) {
+        $ts = strtotime($out['date']);
+        if ($ts !== false) {
+            $out['date'] = gmdate('Y-m-d', $ts);
+            $out['age_days'] = max(0, (int)floor((time() - $ts) / 86400));
+        } else {
+            $out['date'] = null;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Служебные пути в корне, которых не должно быть в веб-доступном каталоге:
  * каталоги контроля версий и файл `.env`. Снимок их не копирует, поэтому
  * проверяем живое дерево. Содержимое не читается: только тип, число файлов и
@@ -1124,6 +1189,8 @@ function elv_bitrix_export_runtime(string $docroot): array
         'dbconn' => [],
         'db' => [],
         'tree' => [],
+        'php' => [],
+        'core' => [],
         'agents' => ['total' => 0, 'active' => 0, 'by_module' => [], 'items' => []],
         'events' => ['total' => 0, 'by_from_module' => [], 'items' => []],
         'warnings' => [],
@@ -1368,6 +1435,8 @@ function elv_bitrix_export_runtime(string $docroot): array
         'code' => elv_runtime_code_scan($docroot),
         'init' => elv_runtime_init_files($docroot),
     ];
+    $result['php'] = elv_runtime_php_process();
+    $result['core'] = elv_runtime_core($docroot);
     $result['settings_php'] = elv_runtime_settings_php($docroot);
     $result['dbconn'] = elv_runtime_dbconn($docroot);
 

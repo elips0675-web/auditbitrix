@@ -360,7 +360,7 @@ function elv_report_manual_checklist(): array
             'where' => 'сервер: php-fpm.d/*.conf, phpinfo() на сайте, панель хостинга',
             'expect' => 'OPcache включён, memory_limit не ниже 256 МБ, display_errors выключен',
             'status' => 'not_checked',
-            'why' => 'снимок видит только версию PHP CLI, а не настройки веб-процесса',
+            'why' => 'снимок видит версию процесса сбора, но не настройки пула PHP-FPM, OPcache и лимиты веб-процесса',
         ],
         [
             'id' => 'mysql',
@@ -406,7 +406,7 @@ function elv_report_manual_checklist(): array
             'where' => 'админка: Marketplace → Обновление, Настройки → Лицензия',
             'expect' => 'ядро и модули обновлены, лицензия активна, обновления не отложены',
             'status' => 'manual',
-            'why' => 'версия ядра снимается, а состояние обновлений и лицензии — нет',
+            'why' => 'возраст ядра по дате сборки проверяется, а состояние обновлений, лицензия и отложенные обновления — нет',
         ],
         [
             'id' => 'scenarios',
@@ -1968,16 +1968,98 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         $b->check(
             'php.version',
             'Инфраструктура',
-            'Версия PHP поддерживается',
-            $phpVersion . ' (CLI; веб-версия не проверялась)',
+            'Версия PHP процесса сборки поддерживается',
+            $phpVersion . ' (процесс сборки)',
             $phpSupported,
             'warning',
             [
                 'title' => 'Устаревшая версия PHP',
-                'object' => 'PHP CLI процесса сборки',
+                'object' => 'PHP процесса сборки',
                 'evidence' => 'php_version = ' . $phpVersion,
-                'recommendation' => 'Перейти на PHP 8.2/8.3: ветки ниже 8.1 не получают обновлений безопасности. Версию PHP-FPM проверьте отдельно.',
+                'recommendation' => 'Перейти на PHP 8.2/8.3: ветки ниже 8.1 не получают обновлений безопасности. Версию PHP-FPM смотрите в проверке php.web_version.',
                 'recheck' => 'php -v и phpinfo() на сайте',
+            ]
+        );
+    }
+
+    // 12b. Версия PHP веб-процесса: известна только при сборе через веб-страницу.
+    $phpProcess = is_array($runtime['php'] ?? null) ? $runtime['php'] : null;
+    if ($phpProcess === null) {
+        $b->check(
+            'php.web_version',
+            'Инфраструктура',
+            'Версия PHP веб-процесса: данные получены',
+            'нет данных: раздел php отсутствует',
+            false,
+            'info',
+            null,
+            'no_data',
+            'снимок собран инструментами без раздела php'
+        );
+    } elseif (empty($phpProcess['is_web'])) {
+        $b->check(
+            'php.web_version',
+            'Инфраструктура',
+            'Версия PHP веб-процесса: данные получены',
+            'нет данных: сбор из CLI (' . (string)($phpProcess['sapi'] ?? 'cli') . ')',
+            false,
+            'info',
+            null,
+            'no_data',
+            'снимок собран из CLI: версия веб-процесса не определена; запустите сбор через elv-audit.php'
+        );
+    } else {
+        $webVersion = (string)($phpProcess['version'] ?? '');
+        $webSapi = (string)($phpProcess['sapi'] ?? '');
+        $webSupported = version_compare($webVersion, '8.1.0', '>=');
+        $b->check(
+            'php.web_version',
+            'Инфраструктура',
+            'Версия PHP веб-процесса поддерживается',
+            $webVersion . ' (' . $webSapi . ')',
+            $webSupported,
+            'warning',
+            [
+                'title' => 'Устарела версия PHP веб-процесса',
+                'object' => 'PHP ' . $webSapi,
+                'evidence' => 'php.version = ' . $webVersion . ', sapi = ' . $webSapi,
+                'recommendation' => 'Обновить PHP-FPM/Apache до 8.2 или 8.3: на старых ветках сайт получает уязвимости и теряет поддержку ядра.',
+                'recheck' => 'phpinfo() на сайте или страница «Проверка системы» в админке',
+            ]
+        );
+    }
+
+    // 12c. Возраст ядра по дате сборки: давно не обновляли — находка.
+    $core = is_array($runtime['core'] ?? null) ? $runtime['core'] : null;
+    $coreDate = is_array($core) ? (string)($core['date'] ?? '') : '';
+    if ($core === null || $coreDate === '') {
+        $b->check(
+            'core.age',
+            'Инфраструктура',
+            'Дата сборки ядра известна',
+            'нет данных: SM_VERSION_DATE не определён',
+            false,
+            'info',
+            null,
+            'no_data',
+            'константа SM_VERSION_DATE не определена, а bitrix/modules/main/classes/general/version.php не прочитан'
+        );
+    } else {
+        $coreDays = (int)($core['age_days'] ?? 0);
+        $coreLimit = 180;
+        $b->check(
+            'core.age',
+            'Инфраструктура',
+            'Ядро обновлялось за последние полгода',
+            (string)($core['version'] ?? '') . ' от ' . $coreDate . ': ' . $coreDays . ' дн.',
+            $coreDays <= $coreLimit,
+            'warning',
+            [
+                'title' => 'Ядро давно не обновлялось',
+                'object' => 'bitrix/modules/main/classes/general/version.php',
+                'evidence' => 'SM_VERSION_DATE = ' . $coreDate . ' (' . $coreDays . ' дней назад)',
+                'recommendation' => 'Обновить ядро и модули через Marketplace → Обновление платформы. Устаревшее ядро — известные уязвимости и несовместимость с новыми версиями PHP.',
+                'recheck' => 'Админка → Marketplace → Обновление платформы',
             ]
         );
     }

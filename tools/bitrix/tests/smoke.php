@@ -256,6 +256,34 @@ smoke_check(
     json_encode($initFiles, JSON_UNESCAPED_UNICODE)
 );
 
+// 2e. Процесс сбора и ядро: SAPI, версия PHP, дата сборки из version.php.
+$phpProcess = elv_runtime_php_process();
+smoke_check(
+    'php: версия и SAPI процесса',
+    ($phpProcess['version'] ?? '') === PHP_VERSION
+        && ($phpProcess['sapi'] ?? '') === PHP_SAPI
+        && ($phpProcess['is_web'] ?? true) === (PHP_SAPI !== 'cli'),
+    json_encode($phpProcess, JSON_UNESCAPED_UNICODE)
+);
+$coreSite = $root . '/core-site';
+@mkdir($coreSite . '/bitrix/modules/main/classes/general', 0777, true);
+file_put_contents(
+    $coreSite . '/bitrix/modules/main/classes/general/version.php',
+    "<?php\ndefine(\"SM_VERSION_DATE\", \"2025-01-01 00:00:00\");\n"
+);
+$coreInfo = elv_runtime_core($coreSite);
+smoke_check(
+    'ядро: дата из version.php и возраст',
+    ($coreInfo['date'] ?? '') === '2025-01-01' && (int)($coreInfo['age_days'] ?? 0) > 180,
+    json_encode($coreInfo, JSON_UNESCAPED_UNICODE)
+);
+$coreMissing = elv_runtime_core($root . '/missing-site');
+smoke_check(
+    'ядро: файла нет — date=null',
+    array_key_exists('date', $coreMissing) && $coreMissing['date'] === null,
+    json_encode($coreMissing, JSON_UNESCAPED_UNICODE)
+);
+
 // 3. Отчёт без runtime и DDL: no_data вместо ложных «норма» и «внимание».
 $payload = $root . '/payload';
 @mkdir($payload, 0777, true);
@@ -559,6 +587,79 @@ smoke_check(
     'отчёт code.*: без раздела tree — три no_data с причиной',
     count($treeNoData) === 3,
     'не no_data: ' . implode(', ', array_diff(['code.exposed', 'code.suspicious', 'code.init_size'], $treeNoData))
+);
+
+// 3e. Отчёт: версия PHP веб-процесса и возраст ядра.
+$procRuntime = $runtimeBase;
+$procRuntime['php'] = ['sapi' => 'fpm-fcgi', 'version' => '8.3.36', 'version_id' => 80336, 'is_web' => true];
+$procRuntime['core'] = ['version' => '26.150.0', 'date' => '2025-01-01', 'age_days' => 300, 'source' => 'SM_VERSION_DATE'];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($procRuntime, JSON_UNESCAPED_UNICODE));
+$procById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $procById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт php.web_version: 8.3.36 fpm — pass',
+    ($procById['php.web_version']['status'] ?? '') === 'pass'
+        && str_contains((string)($procById['php.web_version']['value'] ?? ''), 'fpm-fcgi'),
+    (string)($procById['php.web_version']['value'] ?? '')
+);
+smoke_check(
+    'отчёт core.age: 300 дней — warning',
+    ($procById['core.age']['status'] ?? '') === 'warning'
+        && str_contains((string)($procById['core.age']['value'] ?? ''), '300 дн.'),
+    (string)($procById['core.age']['value'] ?? '')
+);
+
+// Сбор из CLI: веб-версия неизвестна, это no_data с причиной.
+$procRuntime['php'] = ['sapi' => 'cli', 'version' => '8.3.36', 'version_id' => 80336, 'is_web' => false];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($procRuntime, JSON_UNESCAPED_UNICODE));
+$cliById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $cliById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт php.web_version: CLI — no_data с причиной',
+    ($cliById['php.web_version']['status'] ?? '') === 'no_data'
+        && trim((string)($cliById['php.web_version']['reason'] ?? '')) !== '',
+    (string)($cliById['php.web_version']['reason'] ?? '')
+);
+
+// Старый PHP в вебе и свежее ядро: warning у версии, pass у возраста.
+$procRuntime['php'] = ['sapi' => 'apache2handler', 'version' => '7.4.33', 'version_id' => 70433, 'is_web' => true];
+$procRuntime['core'] = ['version' => '26.150.0', 'date' => '2026-12-12', 'age_days' => 3, 'source' => 'SM_VERSION_DATE'];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($procRuntime, JSON_UNESCAPED_UNICODE));
+$oldPhpById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $oldPhpById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт php.web_version: 7.4 — warning',
+    ($oldPhpById['php.web_version']['status'] ?? '') === 'warning',
+    (string)($oldPhpById['php.web_version']['status'] ?? '')
+);
+smoke_check(
+    'отчёт core.age: 3 дня — pass',
+    ($oldPhpById['core.age']['status'] ?? '') === 'pass',
+    (string)($oldPhpById['core.age']['status'] ?? '')
+);
+
+// Снимок без разделов php/core: два no_data с причиной.
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($runtimeBase, JSON_UNESCAPED_UNICODE));
+$noProcById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $noProcById[(string)$check['id']] = $check;
+}
+$noProc = [];
+foreach (['php.web_version', 'core.age'] as $id) {
+    if (($noProcById[$id]['status'] ?? '') === 'no_data' && trim((string)($noProcById[$id]['reason'] ?? '')) !== '') {
+        $noProc[] = $id;
+    }
+}
+smoke_check(
+    'отчёт php/web и core: без разделов — два no_data',
+    count($noProc) === 2,
+    'не no_data: ' . implode(', ', array_diff(['php.web_version', 'core.age'], $noProc))
 );
 
 // 4. Карточка находки: домен, рекомендация, последствие, трудозатраты, перепроверка.

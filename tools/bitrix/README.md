@@ -5,7 +5,7 @@ updated: 2026-12-15
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
 artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт — 47/100 на снимке 15.12.2026; 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде, регрессия отчёта 67 проверок; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event` и администраторы без входа читаются только `SELECT`; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/` и размер `init.php`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`) и реестр на 35 строк — 89 проверок smoke
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт — 47/100 на снимке 15.12.2026; 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде, регрессия отчёта 69 проверок; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event` и администраторы без входа читаются только `SELECT`; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/` и размер `init.php`; процесс сбора (SAPI, версия PHP) и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`) и реестр на 35 строк — 98 проверок smoke
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -236,6 +236,8 @@ bitrix-snapshot/
 | `dbconn` | `bitrix/php_interface/dbconn.php` | три константы без выполнения файла: `BX_CRONTAB_SUPPORT`, `DBDebug`, `BX_FILE_PERMISSIONS` — значение и исходный литерал (`true`, `false`, `0644`); логин и пароль БД не выгружаются, выражение вроде `getenv(...)` даёт `value: null` |
 | `db` | `information_schema`, `b_event`, `b_user` + `b_user_group` | только `SELECT`: размеры (таблиц, байты данных и индексов, до 10 крупнейших с `TABLE_ROWS` как оценкой), очередь писем (`b_event`: всего, в ожидании, зависло дольше 24 ч, дата старейшего) и администраторы (группа 1: сколько активных, кто ни разу не входил, кто не заходил 180+ дней). Логины и e-mail не выгружаются — только ID и давность входа |
 | `tree` | живое дерево: корень, `local/`, `init.php` | `exposed` — служебные пути в корне (`.git`, `.svn`, `.hg`, `.bzr`, `.env`): тип, число файлов, объём, закрыты ли правилом в корневом `.htaccess`; `code` — файлы `local/` с вызовами `eval`, `base64_decode`, `gzinflate` (кеш и `tmp` пропускаются, файлы больше 512 КБ — только в счётчике); `init` — `local/php_interface/init.php` и `bitrix/php_interface/init.php`: размер, строки, число `require`/`include`, sha256. Содержимое и пути за пределы корня не выгружаются |
+| `php` | процесс сбора | SAPI (`cli`, `fpm-fcgi`, `apache2handler`), версия и `PHP_VERSION_ID`, флаг `is_web`: версия веб-процесса известна только при сборе через `elv-audit.php`, CLI-прогон честно помечает `is_web: false` |
+| `core` | `SM_VERSION` + `SM_VERSION_DATE` | версия ядра, дата сборки и возраст в днях; дата берётся из константы, а если ядро не загружено — из `bitrix/modules/main/classes/general/version.php` как текст |
 | `agents` | `b_agent` | ID, модуль, активность, период, следующий запуск, имя агента (обрезка 500) |
 | `events` | `b_module_to_module` | `FROM_MODULE_ID`, `MESSAGE_ID`, `TO_MODULE_ID`, `TO_CLASS`, `TO_METHOD`, `SORT` + сводка по модулям-источникам |
 
@@ -423,8 +425,8 @@ php /tmp/bitrix-tools/compare-reports.php \
 | Защита уровня сервера | `robots.txt` — 825 Б, 9 запретов, админка закрыта, `Sitemap` указан; `sitemap*.xml` в корне нет, таблицы `b_seo_sitemap` пусты; `.htaccess` в корне (825 Б, `-Indexes`, 2 `RewriteRule`) и `upload/` (271 Б, `php_flag engine off`); `bitrix/.htaccess` отсутствует |
 | `.settings.php` | секции `cache_flags`, `cookies`, `exception_handling`, `connections`, `crypto`, `messenger`; секций `cache`, `session`, `log`, `http_client` нет — работают по умолчанию; скрыты `connections.default.login/password` и `crypto.crypto_key` |
 | `data/runtime.json` | 139 КБ |
-| `report.html` | 50,9 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 67, в норме 36; ручной чек-лист — 18 пунктов |
-| `data/findings.json` | те же 67 проверок, 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей |
+| `report.html` | 51,8 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 69, в норме 36; ручной чек-лист — 18 пунктов |
+| `data/findings.json` | те же 69 проверок, 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей |
 | `registry.csv`, `registry.md` | реестр работ: 35 строк (17 находок + 18 ручных пунктов), все находки «открыты» |
 | Файлов в архиве | 133 (128 кода + `robots.txt`, `sw.js`, `manifest.webmanifest`, `offline.html`, `preview/sitemap.xml`) |
 | Размер архива | 0,38 МБ |
@@ -447,7 +449,7 @@ php /tmp/bitrix-tools/compare-reports.php \
 | Веб-страница на стенде | вход с CSRF; неверный токен и ключ — понятные ошибки; 5 неудач — блокировка на 5 мин (файл `auth.json`); снимок пути скрыт до входа; прогон старше 2 ч — «прерван»; размер прогона кэшируется в `meta.json` |
 | Запасной путь из браузера (Windows) | снимок и отчёт собраны внутри веб-процесса без `proc_open`: архив, `report.html` и `findings.json` появились в прогоне; исключения аудит-файлов сработали |
 | Снимок без `data/runtime.json` | отчёт собирается: 15 проверок, `no_data`/`not_checked` вместо ложных «норма» и «внимание» |
-| Старый снимок 15.12.2026 | регрессия отчёта: 47/100, 67 проверок, 36 в норме — оценка не поехала; разделов `db` и `tree` в старом `runtime.json` нет, поэтому `db.size`, `db.event_queue`, `db.admins_login`, `code.exposed`, `code.suspicious` и `code.init_size` — `no_data` |
+| Старый снимок 15.12.2026 | регрессия отчёта: 47/100, 69 проверок, 36 в норме — оценка не поехала; разделов `db`, `tree`, `php` и `core` в старом `runtime.json` нет, поэтому `db.*`, `code.*`, `php.web_version` и `core.age` — `no_data` |
 
 Негативные тесты на стенде 8081 (`bitrix-new`), 15.12.2026 — пять условий
 P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUMENT_ROOT`), после
@@ -465,6 +467,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 | `dbconn.php` | `dbconn`: `BX_FILE_PERMISSIONS` = 0644 (420); `BX_CRONTAB_SUPPORT` и `DBDebug` не заданы — в выгрузке их нет |
 | База данных (P1-2) | `db.size`: 457 таблиц, 18,0 МБ по `information_schema`, крупнейшая `b_location_area` — 448 КБ; `db.event_queue`: 0 в очереди; `db.admins_login`: 1 активный администратор, ни разу не входил (ID 1) — `warning` |
 | Живое дерево (P1-2) | `code.exposed`: служебных путей нет — `pass`; `code.suspicious`: 1 файл, 1 вызов — `local/php_interface/include/nlb_push.php: base64_decode ×1` — `warning` (разбор ключа VAPID, не вставка); `code.init_size`: `local/php_interface/init.php` — 1,01 КБ, 26 строк, 12 `require`/`include` — `pass` |
+| Процесс и ядро (P1-3) | `php`: `cli`, 8.3.36, `is_web = false` → `php.web_version` = `no_data` («сбор из CLI»); `core`: 26.1200.0 от 2026-10-28, 48 дней → `core.age` = `pass` |
 
 Снимки лежат в `snapshot-p0\`: `clean62`, `debug62`, `robots62`, `template62`,
 `myisam`, `upload`. Сравнения — в `snapshot-p0\compare\`: `self-clean62`
@@ -481,7 +484,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-89 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+98 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -496,7 +499,10 @@ php tools/bitrix/tests/smoke.php
 пропуск `local/cache`, размер и строки `init.php`; отчёт по дереву —
 `code.exposed` (`warning`, `info` при закрытии `.htaccess`), `code.suspicious`,
 `code.init_size`, чистое дерево (три `pass`) и снимок без раздела `tree`
-(три `no_data` с причиной);
+(три `no_data` с причиной); процесс сбора — версия, SAPI и `is_web`, дата
+сборки ядра из `version.php` и возраст; отчёт по ним — `php.web_version`
+(`pass` для 8.3, `warning` для 7.4, `no_data` при CLI), `core.age` (`warning`
+для старого ядра, `pass` для свежего, `no_data` без даты);
 отчёт без `runtime.json` —
 `no_data` вместо ложных «норма» и «внимание», блок «Не проверялось» из шести
 пунктов; карточка находки — домен, рекомендация, последствие, трудозатраты,

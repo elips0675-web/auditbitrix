@@ -5,6 +5,53 @@
 
 ---
 
+## 15.12.2026 — версия PHP веб-процесса и возраст ядра
+
+**Было:** пункт 3 бэклога: EOL PHP считался по версии CLI-процесса, а веб-процесс
+может быть другим; дата сборки ядра (`SM_VERSION_DATE`) не выводилась, возраст
+ядра не проверялся.
+
+**Сделано:**
+
+- `tools\bitrix\export-runtime.php` — две функции. `elv_runtime_php_process()`:
+  SAPI, версия PHP, `PHP_VERSION_ID` и флаг `is_web` (истина для всего, кроме
+  `cli`/`phpdbg`). `elv_runtime_core()`: версия `SM_VERSION`, дата
+  `SM_VERSION_DATE` (если ядро не загружено — читается как текст из
+  `bitrix/modules/main/classes/general/version.php`, без запуска файла),
+  возраст в днях. В `data/runtime.json` добавлены разделы `php` и `core`.
+- `tools\bitrix\make-report.php` — новые проверки `php.web_version` (версия
+  веб-процесса; при сборе из CLI — `no_data` с причиной «версия веб-процесса не
+  определена», а не подмена версией CLI) и `core.age` (`warning`, если ядру
+  больше 180 дней; без даты — `no_data`). `php.version` переформулирована как
+  «процесс сборки», чтобы две версии не путались.
+- `tests\smoke.php` — 9 новых проверок (89 → 98): версия и SAPI процесса,
+  дата ядра из `version.php` и возраст, отсутствие файла (`date: null`),
+  отчёт `php.web_version` (`pass` для 8.3 fpm, `warning` для 7.4, `no_data` при
+  CLI), отчёт `core.age` (`warning` для 300 дней, `pass` для 3 дней), снимок без
+  разделов `php`/`core` (два `no_data` с причиной).
+- Эталонный отчёт пересобран: 69 проверок (67 + 2 `no_data`), 47/100, 36 в
+  норме — оценка не поехала; `report.html` и `data/findings.json` в
+  `snapshot-2026-12-15\bitrix-snapshot\` обновлены, реестр — те же 35 строк.
+- Документация и бэклог: `tools\bitrix\README.md`, `CHANGELOG.md`, `AGENTS.md`,
+  `project-context.md`, `ЧИТАЙ.md`, `docs\Тест-план.md`, `docs\Бриф.md`,
+  `docs\README.md`, `templates\verify-checklist.md`; открытых пунктов 7
+  (1×P0, 2×P1, 4×P2).
+
+**Проверено:** `php -l` — 0 ошибок; smoke — 98/98; `scripts\gate.php` — exit 0,
+34 проверки, 0 провалов, зеркало 9 файлов; живой прогон на стенде 8081
+(`bitrix-new-web`, CLI из `/tmp/bitrix-tools`): `php` = `cli`/8.3.36/
+`is_web: false` → `php.web_version` = `no_data` («сбор из CLI»), `core` =
+26.1200.0 от 2026-10-28, 48 дней → `core.age` = `pass`; отчёт по этому
+`runtime.json` — 31/100, 70 проверок; эталонный снимок — 47/100, 69 проверок.
+
+**Не проверено:** `php.web_version` при сборе **через веб-страницу** живым
+прогоном не проверялась — только фикстурами smoke: на стенде `elv-audit.php`
+этим заходом не запускался. Возраст ядра проверен на стенде, где ядро свежее:
+ветка `warning` (> 180 дней) подтверждена только фикстурой. Ветка spawn на
+Linux, магазин и пересборка `report.pdf` — без изменений.
+
+---
+
 ## 15.12.2026 — живое дерево вне снимка: служебные пути, код в `local/`, `init.php`
 
 **Было:** пункт 2 бэклога: `upload.php_files` считал PHP в `upload/` по живому

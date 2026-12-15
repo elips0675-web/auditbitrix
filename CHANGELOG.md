@@ -49,6 +49,13 @@
   `require`/`include` в `local/php_interface/init.php` и
   `bitrix/php_interface/init.php`. Проверки отчёта — `code.exposed`,
   `code.suspicious`, `code.init_size`, домен «Код проекта».
+- `data/runtime.json`: раздел `php` — SAPI, версия PHP и `is_web` процесса
+  сбора: версия веб-процесса известна только при сборе через `elv-audit.php`,
+  CLI-прогон помечает `is_web: false`. Раздел `core` — версия ядра, дата
+  сборки `SM_VERSION_DATE` и возраст в днях (дата читается из константы, а без
+  загруженного ядра — из `version.php`). Проверки отчёта — `php.web_version`
+  (версия веб-процесса, `no_data` при сборе из CLI) и `core.age` (`warning`,
+  если ядру больше 180 дней).
 - Сравнение прогонов «до/после»: `compare-reports.php` показывает новые,
   закрытые и оставшиеся находки, смену критичности, дельту оценки и проверок
   по доменам; пишет HTML и JSON, оценку берёт из `summary` отчётов.
@@ -56,7 +63,7 @@
   выгружает 35 строк (17 находок + 18 ручных пунктов), статусы
   `open`/`fixed`/`accepted` — из `--statuses` JSON-карты; CSV для Excel
   (BOM, «;», CRLF), ручные пункты отдельным разделом.
-- `tests/smoke.php` — 89 проверок: robots по группам, фильтры снимка, статусы
+- `tests/smoke.php` — 98 проверок: robots по группам, фильтры снимка, статусы
   отчёта без runtime, поля карточки находки, причина у `no_data`, ручной
   чек-лист (слои, поля, id, статусы, наличие в `findings.json`), php-файлы в
   `upload/` по живому дереву, проверки отчёта `db.engine_myisam` /
@@ -64,8 +71,9 @@
   по runtime (размер, очередь `b_event`, администраторы без входа, чистая база
   и снимок без раздела `db`), живое дерево (служебные пути, закрытие
   `.htaccess`, `eval`/`base64_decode` в `local/`, пропуск кеша, `init.php`,
-  отчёт по разделу `tree`), сравнение отчётов и реестр работ (CSV, Markdown,
-  `--statuses`).
+  отчёт по разделу `tree`), процесс сбора и ядро (SAPI и версия PHP, дата
+  сборки из `version.php`, отчёт `php.web_version` и `core.age`), сравнение
+  отчётов и реестр работ (CSV, Markdown, `--statuses`).
 - Проектная обвязка: `ЧИТАЙ.md`, `AGENTS.md`, `project-context.md`,
   `docs\`, `templates\`, `prompts.md`, `scripts\gate.php` и `gate.bat`.
 
@@ -88,7 +96,7 @@
   `elv-audit-data/` исключаются по умолчанию.
 - Атомарная запись JSON, `SCRIPT_NAME` вместо `PHP_SELF`, метка с секундами в
   `.bat`, `run.lock` и детектор «прерван».
-- Эталонный снимок `snapshot-2026-12-15` пересобран: 47/100, 67 проверок,
+- Эталонный снимок `snapshot-2026-12-15` пересобран: 47/100, 69 проверок,
   36 в норме, 0 критичных; `db.size`, `db.event_queue` и `db.admins_login` на
   старом `runtime.json` дают `no_data`.
 

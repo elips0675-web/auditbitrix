@@ -69,7 +69,7 @@ footer p{margin:0 0 8px}
 <header class="page-head">
 <p class="eyebrow">Снимок проекта · технический отчёт</p>
 <h1>Аудит сайта на 1С-Битрикс</h1>
-<p class="lede">/var/www/html · сформировано 15.12.2026 18:48 UTC</p>
+<p class="lede">/var/www/html · сформировано 15.12.2026 18:55 UTC</p>
 <ul class="chips">
 <li>Ядро: 26.150.0</li>
 <li>PHP: 8.3.36</li>
@@ -82,12 +82,12 @@ footer p{margin:0 0 8px}
 <section id="summary"><h2>Сводка</h2><div class="summary">
 <div class="score"><b>47</b><small>из 100</small></div>
 <div class="score-bar"><div class="bar"><span style="width:47%"></span></div>
-<p class="formula">Проверок: 67, в норме: 36. Штраф: 53.</p></div></div>
+<p class="formula">Проверок: 69, в норме: 36. Штраф: 53.</p></div></div>
 <ul class="counts">
 <li class="c">критично: <b>0</b></li>
 <li class="w">внимание: <b>9</b></li>
 <li class="i">к сведению: <b>8</b></li>
-<li class="o">проверок в норме: <b>36</b> из 67</li>
+<li class="o">проверок в норме: <b>36</b> из 69</li>
 </ul>
 <p class="formula">Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного.</p></section>
 <section id="findings"><h2>Находки</h2>
@@ -285,7 +285,7 @@ footer p{margin:0 0 8px}
 <h3 class="layer">Инфраструктура и сервер <span>6</span></h3>
 <table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
 <tr><td>Вход по SSH: ключи, запрет пароля и root<div class="reason">нужен доступ к серверу: снимок читает только файлы сайта и схему БД</div></td><td>сервер: /etc/ssh/sshd_config, /var/log/auth.log, список ключей</td><td>вход по ключам, PasswordAuthentication и PermitRootLogin выключены</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
-<tr><td>PHP-FPM: пул, OPcache, лимиты памяти и времени<div class="reason">снимок видит только версию PHP CLI, а не настройки веб-процесса</div></td><td>сервер: php-fpm.d/*.conf, phpinfo() на сайте, панель хостинга</td><td>OPcache включён, memory_limit не ниже 256 МБ, display_errors выключен</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+<tr><td>PHP-FPM: пул, OPcache, лимиты памяти и времени<div class="reason">снимок видит версию процесса сбора, но не настройки пула PHP-FPM, OPcache и лимиты веб-процесса</div></td><td>сервер: php-fpm.d/*.conf, phpinfo() на сайте, панель хостинга</td><td>OPcache включён, memory_limit не ниже 256 МБ, display_errors выключен</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
 <tr><td>Тюнинг MySQL: буферы, медленные запросы, репликация<div class="reason">снимок видит размеры таблиц из information_schema, но не значения и статистику сервера</div></td><td>MySQL: SHOW VARIABLES, SHOW GLOBAL STATUS, slow_query_log</td><td>innodb_buffer_pool_size под размер базы, медленные запросы разобраны, репликация без отставания</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
 <tr><td>Резервные копии и проверка восстановления<div class="reason">наличие копии и её пригодность не видны по файлам и схеме</div></td><td>панель хостинга и бэкапов: последняя копия, тестовое восстановление</td><td>копия свежая, восстановление проверено на отдельной копии сайта</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
 <tr><td>Права на файлах: 777, владелец, umask<div class="reason">в снимке нет прав и владельцев файлов ОС</div></td><td>SSH: find . -perm -o+w, ls -la по upload/ и bitrix/</td><td>нет 777 на файлах и каталогах, владелец совпадает с пользователем PHP</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
@@ -293,7 +293,7 @@ footer p{margin:0 0 8px}
 </tbody></table>
 <h3 class="layer">Ядро и код <span>5</span></h3>
 <table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
-<tr><td>Обновления ядра и модулей, лицензия<div class="reason">версия ядра снимается, а состояние обновлений и лицензии — нет</div></td><td>админка: Marketplace → Обновление, Настройки → Лицензия</td><td>ядро и модули обновлены, лицензия активна, обновления не отложены</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Обновления ядра и модулей, лицензия<div class="reason">возраст ядра по дате сборки проверяется, а состояние обновлений, лицензия и отложенные обновления — нет</div></td><td>админка: Marketplace → Обновление, Настройки → Лицензия</td><td>ядро и модули обновлены, лицензия активна, обновления не отложены</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
 <tr><td>Ключевые сценарии: заявка, заказ, оплата, регистрация<div class="reason">результат виден только при ручной проверке: в файлах снимка его нет</div></td><td>сайт в браузере под тестовым пользователем, письма и статусы</td><td>сценарий проходит до конца, письма приходят, статусы меняются</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
 <tr><td>Почтовые отправки: тестовое письмо и журнал<div class="reason">отправку подтверждает только реальное письмо; состояние очереди b_event проверяет db.event_queue</div></td><td>админка: Настройки → Почта, журнал b_event, тестовое письмо</td><td>письма уходят, ошибок отправки нет</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
 <tr><td>Битые ссылки, 404 и цепочки редиректов<div class="reason">нужен обход сайта по HTTP, снимок коды ответов не видит</div></td><td>Яндекс.Вебмастер, access-логи, сканер ссылок по сайту</td><td>важные страницы отдают 200, цепочек 301 и мягких 404 нет</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
@@ -408,9 +408,11 @@ footer p{margin:0 0 8px}
 <tr><td>Код проекта собран</td><td><code>133 файлов</code></td><td class="st ok">норма</td></tr>
 <tr><td>Настроечный слой собран</td><td><code>да</code></td><td class="st ok">норма</td></tr>
 </tbody></table></details>
-<details class="group" open><summary>Инфраструктура <span>1 из 1</span></summary>
+<details class="group" open><summary>Инфраструктура <span>1 из 3</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
-<tr><td>Версия PHP поддерживается</td><td><code>8.3.36 (CLI; веб-версия не проверялась)</code></td><td class="st ok">норма</td></tr>
+<tr><td>Версия PHP процесса сборки поддерживается</td><td><code>8.3.36 (процесс сборки)</code></td><td class="st ok">норма</td></tr>
+<tr><td>Версия PHP веб-процесса: данные получены</td><td><code>нет данных: раздел php отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела php</div></td><td class="st skip">нет данных</td></tr>
+<tr><td>Дата сборки ядра известна</td><td><code>нет данных: SM_VERSION_DATE не определён</code><div class="reason">причина: константа SM_VERSION_DATE не определена, а bitrix/modules/main/classes/general/version.php не прочитан</div></td><td class="st skip">нет данных</td></tr>
 </tbody></table></details>
 <details class="group" open><summary>Не проверялось <span>0 из 6</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
