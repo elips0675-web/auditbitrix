@@ -69,7 +69,7 @@ footer p{margin:0 0 8px}
 <header class="page-head">
 <p class="eyebrow">Снимок проекта · технический отчёт</p>
 <h1>Аудит сайта на 1С-Битрикс</h1>
-<p class="lede">/var/www/html · сформировано 15.12.2026 18:33 UTC</p>
+<p class="lede">/var/www/html · сформировано 15.12.2026 18:48 UTC</p>
 <ul class="chips">
 <li>Ядро: 26.150.0</li>
 <li>PHP: 8.3.36</li>
@@ -82,12 +82,12 @@ footer p{margin:0 0 8px}
 <section id="summary"><h2>Сводка</h2><div class="summary">
 <div class="score"><b>47</b><small>из 100</small></div>
 <div class="score-bar"><div class="bar"><span style="width:47%"></span></div>
-<p class="formula">Проверок: 64, в норме: 36. Штраф: 53.</p></div></div>
+<p class="formula">Проверок: 67, в норме: 36. Штраф: 53.</p></div></div>
 <ul class="counts">
 <li class="c">критично: <b>0</b></li>
 <li class="w">внимание: <b>9</b></li>
 <li class="i">к сведению: <b>8</b></li>
-<li class="o">проверок в норме: <b>36</b> из 64</li>
+<li class="o">проверок в норме: <b>36</b> из 67</li>
 </ul>
 <p class="formula">Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного.</p></section>
 <section id="findings"><h2>Находки</h2>
@@ -361,6 +361,12 @@ footer p{margin:0 0 8px}
 <tr><td>upload/.htaccess существует</td><td><code>да</code></td><td class="st ok">норма</td></tr>
 <tr><td>PHP в upload не исполняется</td><td><code>запрещён</code></td><td class="st ok">норма</td></tr>
 <tr><td>bitrix/.htaccess закрывает служебный каталог</td><td><code>нет</code></td><td class="st info">к сведению</td></tr>
+</tbody></table></details>
+<details class="group" open><summary>Код проекта <span>0 из 3</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Служебные пути в корне: данные получены</td><td><code>нет данных: раздел tree.exposed отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела tree</div></td><td class="st skip">нет данных</td></tr>
+<tr><td>Код в local/: данные получены</td><td><code>нет данных: раздел tree.code отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела tree</div></td><td class="st skip">нет данных</td></tr>
+<tr><td>Размер init.php: данные получены</td><td><code>нет данных: раздел tree.init отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела tree</div></td><td class="st skip">нет данных</td></tr>
 </tbody></table></details>
 <details class="group" open><summary>Настройки PHP <span>2 из 4</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>

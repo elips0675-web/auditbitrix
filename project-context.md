@@ -27,7 +27,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
 | Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 76 проверок |
+| Тесты | собственный дымовой тест на PHP, 89 проверок |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -79,7 +79,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 |---|---|---|
 | `manifest.json` | JSON | `format: elv-bitrix-snapshot/1`, `collected_at`, `docroot`, `db_schema`, `counts`, `files`, `code_bytes`, версии ядра и PHP |
 | `bitrix_metadata.json` | JSON | версия, PHP, модули, типы инфоблоков, инфоблоки и свойства, HL-блоки, сайты, шаблоны |
-| `data/runtime.json` | JSON | активный шаблон, опции, безопасность, агенты, события, robots, sitemap, `.htaccess`, секции `.settings.php`, константы `dbconn`, размеры БД, очередь `b_event`, администраторы без входа |
+| `data/runtime.json` | JSON | активный шаблон, опции, безопасность, агенты, события, robots, sitemap, `.htaccess`, секции `.settings.php`, константы `dbconn`, размеры БД, очередь `b_event`, администраторы без входа, живое дерево (служебные пути, код в `local/`, `init.php`) |
 | `db_schema.sql` | SQL | только DDL; `INSERT INTO` быть не должно |
 | `file_tree.txt` | текст | относительные пути скопированного кода |
 | `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok), `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes` |

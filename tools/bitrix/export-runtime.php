@@ -18,7 +18,10 @@
  *   - bitrix/php_interface/dbconn.php: три константы без выполнения файла
  *     (BX_CRONTAB_SUPPORT, DBDebug, BX_FILE_PERMISSIONS), пароли не выгружаются;
  *   - база данных: размеры таблиц (information_schema), зависшая очередь
- *     b_event и администраторы без входа — только SELECT, логины не выгружаются.
+ *     b_event и администраторы без входа — только SELECT, логины не выгружаются;
+ *   - живое дерево вне снимка: служебные пути в корне (.git, .svn, .hg, .bzr,
+ *     .env), подозрительные вызовы в local/ (eval, base64_decode, gzinflate) и
+ *     размер init.php — только имена, счётчики и объём, без содержимого.
  *
  * Пароли, ключи, лицензии, crypto-опции и admin password hash не выгружаются:
  * значения фильтруются белым списком имён и маскируются по шаблонам секретов.
@@ -682,6 +685,181 @@ function elv_runtime_dbconn(string $docroot): array
 }
 
 /**
+ * Служебные пути в корне, которых не должно быть в веб-доступном каталоге:
+ * каталоги контроля версий и файл `.env`. Снимок их не копирует, поэтому
+ * проверяем живое дерево. Содержимое не читается: только тип, число файлов и
+ * объём; у `.git` обход ограничен, чтобы не тормозить на больших историях.
+ *
+ * @return array{checked:list<string>,found:list<array{name:string,type:string,files:int,bytes:int,truncated:bool}>,closed_by_htaccess:bool,htaccess_bytes:int}
+ */
+function elv_runtime_exposed_paths(string $docroot, int $maxFiles = 5000): array
+{
+    $names = ['.git', '.svn', '.hg', '.bzr', '.env'];
+    $out = ['checked' => $names, 'found' => [], 'closed_by_htaccess' => false, 'htaccess_bytes' => 0];
+    foreach ($names as $name) {
+        $path = $docroot . '/' . $name;
+        if (!file_exists($path)) {
+            continue;
+        }
+        $entry = ['name' => $name, 'type' => is_dir($path) ? 'dir' : 'file', 'files' => 0, 'bytes' => 0, 'truncated' => false];
+        if (!is_dir($path)) {
+            $entry['files'] = 1;
+            $entry['bytes'] = (int)@filesize($path);
+            $out['found'][] = $entry;
+            continue;
+        }
+        try {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($iterator as $file) {
+                $entry['files']++;
+                if ($file->isFile()) {
+                    $entry['bytes'] += (int)$file->getSize();
+                }
+                if ($entry['files'] >= $maxFiles) {
+                    $entry['truncated'] = true;
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+            $entry['truncated'] = true;
+        }
+        $out['found'][] = $entry;
+    }
+
+    $htaccess = $docroot . '/.htaccess';
+    if (is_file($htaccess) && is_readable($htaccess)) {
+        $text = (string)file_get_contents($htaccess);
+        $out['htaccess_bytes'] = strlen($text);
+        // Правило закрывает служебный каталог, если упоминает его имя:
+        // RewriteRule ^\.git, RedirectMatch 404 /\.git, <Files .env>.
+        $out['closed_by_htaccess'] = (bool)preg_match('/\.(git|svn|hg|bzr|env)(?:[\/\s"\'$*]|$)/i', $text);
+    }
+
+    return $out;
+}
+
+/**
+ * Подозрительные вызовы в пользовательском коде `local/`: eval, base64_decode,
+ * gzinflate — типовые обёртки вредоносных вставок и «защиты» лицензий.
+ *
+ * Снимок копирует `local/` в архив, но проверки по содержимому нужны по
+ * живому дереву: каталоги кеша и временных файлов в снимок не попадают.
+ * Файлы больше $maxBytes не читаются (только отмечаются в skipped), всего
+ * просматривается не больше $maxFiles файлов.
+ *
+ * @return array{present:bool,scanned:int,files_with_hits:int,matches:list<array{path:string,tokens:array<string,int>}>,skipped_large:int,truncated:bool,error?:string}
+ */
+function elv_runtime_code_scan(string $docroot, int $maxFiles = 5000, int $maxBytes = 524288, int $maxHits = 30): array
+{
+    $root = $docroot . '/local';
+    $out = [
+        'present' => is_dir($root),
+        'scanned' => 0,
+        'files_with_hits' => 0,
+        'matches' => [],
+        'skipped_large' => 0,
+        'truncated' => false,
+    ];
+    if (!$out['present']) {
+        return $out;
+    }
+    $skipDirs = ['local/cache', 'local/tmp'];
+    $extensions = ['php', 'phtml', 'inc', 'php5', 'php7', 'php8'];
+    $tokens = ['eval', 'base64_decode', 'gzinflate'];
+    try {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+            $rel = str_replace('\\', '/', (string)substr($file->getPathname(), strlen($docroot) + 1));
+            $skip = false;
+            foreach ($skipDirs as $dir) {
+                if (str_starts_with($rel, $dir . '/')) {
+                    $skip = true;
+                    break;
+                }
+            }
+            if ($skip) {
+                continue;
+            }
+            if (!in_array(strtolower($file->getExtension()), $extensions, true)) {
+                continue;
+            }
+            $out['scanned']++;
+            if ($out['scanned'] > $maxFiles) {
+                $out['truncated'] = true;
+                break;
+            }
+            if ((int)$file->getSize() > $maxBytes) {
+                $out['skipped_large']++;
+                continue;
+            }
+            $text = @file_get_contents($file->getPathname());
+            if (!is_string($text) || $text === '') {
+                continue;
+            }
+            $hits = [];
+            foreach ($tokens as $token) {
+                $count = preg_match_all('/\b' . preg_quote($token, '/') . '\s*\(/i', $text);
+                if ($count > 0) {
+                    $hits[$token] = (int)$count;
+                }
+            }
+            if ($hits === []) {
+                continue;
+            }
+            $out['files_with_hits']++;
+            if (count($out['matches']) < $maxHits) {
+                $out['matches'][] = [
+                    'path' => elv_runtime_safe_value('local.code', $rel, 200) ?? $rel,
+                    'tokens' => $hits,
+                ];
+            } else {
+                $out['truncated'] = true;
+            }
+        }
+    } catch (Throwable $e) {
+        $out['error'] = $e->getMessage();
+    }
+
+    return $out;
+}
+
+/**
+ * Файлы `init.php`: точка входа в пользовательский код ядра. Большой файл —
+ * не приговор, но типовой признак свалки автозагрузок и вставок.
+ *
+ * @return list<array{file:string,present:bool,bytes:int,lines:int,includes:int,sha256:?string}>
+ */
+function elv_runtime_init_files(string $docroot): array
+{
+    $files = ['local/php_interface/init.php', 'bitrix/php_interface/init.php'];
+    $out = [];
+    foreach ($files as $rel) {
+        $path = $docroot . '/' . $rel;
+        $entry = ['file' => $rel, 'present' => false, 'bytes' => 0, 'lines' => 0, 'includes' => 0, 'sha256' => null];
+        if (is_file($path) && is_readable($path)) {
+            $text = (string)file_get_contents($path);
+            $entry['present'] = true;
+            $entry['bytes'] = strlen($text);
+            $entry['lines'] = $text === ''
+                ? 0
+                : substr_count($text, "\n") + (str_ends_with($text, "\n") ? 0 : 1);
+            $entry['includes'] = preg_match_all('/\b(?:require|include)(?:_once)?\b/i', $text);
+            $entry['sha256'] = hash('sha256', $text);
+        }
+        $out[] = $entry;
+    }
+
+    return $out;
+}
+
+/**
  * Размеры таблиц из information_schema: только SELECT.
  *
  * TABLE_ROWS у InnoDB — оценка, поэтому в отчёте она подписана как «≈».
@@ -945,6 +1123,7 @@ function elv_bitrix_export_runtime(string $docroot): array
         'settings_php' => [],
         'dbconn' => [],
         'db' => [],
+        'tree' => [],
         'agents' => ['total' => 0, 'active' => 0, 'by_module' => [], 'items' => []],
         'events' => ['total' => 0, 'by_from_module' => [], 'items' => []],
         'warnings' => [],
@@ -1184,6 +1363,11 @@ function elv_bitrix_export_runtime(string $docroot): array
         'bitrix' => elv_runtime_htaccess($docroot, 'bitrix/.htaccess'),
     ];
     $result['upload'] = elv_runtime_upload_php($docroot);
+    $result['tree'] = [
+        'exposed' => elv_runtime_exposed_paths($docroot),
+        'code' => elv_runtime_code_scan($docroot),
+        'init' => elv_runtime_init_files($docroot),
+    ];
     $result['settings_php'] = elv_runtime_settings_php($docroot);
     $result['dbconn'] = elv_runtime_dbconn($docroot);
 

@@ -210,6 +210,7 @@ function elv_report_domain(string $group): array
         'Кеш' => ['performance', 'Кеш и производительность'],
         'Шаблон' => ['template', 'Шаблон'],
         'База данных' => ['data', 'База данных'],
+        'Код проекта' => ['code', 'Код проекта'],
         'Снимок' => ['snapshot', 'Полнота снимка'],
         'Инфраструктура' => ['infrastructure', 'Инфраструктура'],
         'Не проверялось' => ['manual', 'Ручная проверка'],
@@ -285,6 +286,10 @@ function elv_report_advice(string $group, string $severity): array
         'База данных' => [
             'Схема неполная: структура и связи не разбираются, оценки по таблицам неточны.',
             '≈0,5 ч DevOps',
+        ],
+        'Код проекта' => [
+            'В коде сайта есть следы, которых не должно быть: утечка исходников, обфускация или чуждая вставка.',
+            '≈1–2 ч разработчика',
         ],
         'Снимок' => [
             'Снимок неполный: часть проверок не выполнится, отчёт осторожнее обычного.',
@@ -1149,6 +1154,165 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
                 'recheck' => 'Открыть /bitrix/',
             ]
         );
+    }
+
+    // Живое дерево вне снимка: служебные пути в корне, подозрительный код
+    // в local/ и размер init.php. Снимок эти пути не копирует.
+    if ($runtime !== null) {
+        $tree = $runtime['tree'];
+
+        $exposed = is_array($tree['exposed'] ?? null) ? $tree['exposed'] : null;
+        if ($exposed === null) {
+            $b->check(
+                'code.exposed',
+                'Код проекта',
+                'Служебные пути в корне: данные получены',
+                'нет данных: раздел tree.exposed отсутствует',
+                false,
+                'info',
+                null,
+                'no_data',
+                'снимок собран инструментами без раздела tree'
+            );
+        } else {
+            $found = is_array($exposed['found'] ?? null) ? $exposed['found'] : [];
+            $closed = !empty($exposed['closed_by_htaccess']);
+            $names = [];
+            $details = [];
+            foreach ($found as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $name = (string)($item['name'] ?? '');
+                $names[] = $name;
+                $details[] = $name
+                    . ' (' . (int)($item['files'] ?? 0) . ' файлов, '
+                    . elv_report_size((int)($item['bytes'] ?? 0))
+                    . (!empty($item['truncated']) ? ', обход прерван' : '') . ')';
+            }
+            $b->check(
+                'code.exposed',
+                'Код проекта',
+                'Служебных путей в корне нет',
+                $names === [] ? 'нет' : implode(', ', $names),
+                $names === [],
+                $closed ? 'info' : 'warning',
+                [
+                    'title' => 'В корне сайта лежат служебные файлы',
+                    'object' => implode(', ', $names),
+                    'evidence' => implode('; ', $details)
+                        . '; .htaccess ' . ($closed ? 'упоминает эти имена' : 'не закрывает их'),
+                    'recommendation' => 'Убрать каталог контроля версий и .env из веб-доступного корня: перенести выше docroot или удалить. Если оставить нельзя — закрыть правилом в .htaccess и проверить ответ 404.',
+                    'recheck' => 'Открыть в браузере /.git/HEAD и /.env — должно быть 404 или 403',
+                ]
+            );
+        }
+
+        $code = is_array($tree['code'] ?? null) ? $tree['code'] : null;
+        if ($code === null) {
+            $b->check(
+                'code.suspicious',
+                'Код проекта',
+                'Код в local/: данные получены',
+                'нет данных: раздел tree.code отсутствует',
+                false,
+                'info',
+                null,
+                'no_data',
+                'снимок собран инструментами без раздела tree'
+            );
+        } elseif (empty($code['present'])) {
+            $b->check(
+                'code.suspicious',
+                'Код проекта',
+                'Подозрительных вызовов в local/ нет',
+                'каталога local/ нет — проверять нечего',
+                true,
+                'warning',
+                null,
+                'not_applicable'
+            );
+        } else {
+            $hits = is_array($code['matches'] ?? null) ? $code['matches'] : [];
+            $filesWithHits = (int)($code['files_with_hits'] ?? 0);
+            $calls = 0;
+            $samples = [];
+            foreach ($hits as $match) {
+                if (!is_array($match)) {
+                    continue;
+                }
+                $tokens = is_array($match['tokens'] ?? null) ? $match['tokens'] : [];
+                $parts = [];
+                foreach ($tokens as $token => $count) {
+                    $parts[] = $token . ' ×' . (int)$count;
+                    $calls += (int)$count;
+                }
+                $samples[] = (string)($match['path'] ?? '') . ': ' . implode(', ', $parts);
+            }
+            $value = $filesWithHits === 0
+                ? 'вызовов нет, файлов: ' . (int)($code['scanned'] ?? 0)
+                : 'файлов: ' . $filesWithHits . ', вызовов: ' . $calls
+                    . (!empty($code['truncated']) ? ' (список частичный)' : '');
+            $b->check(
+                'code.suspicious',
+                'Код проекта',
+                'В local/ нет eval, base64_decode и gzinflate',
+                $value,
+                $filesWithHits === 0,
+                'warning',
+                [
+                    'title' => 'В local/ есть eval, base64_decode или gzinflate',
+                    'object' => 'local/',
+                    'evidence' => implode('; ', array_slice($samples, 0, 5)),
+                    'recommendation' => 'Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».',
+                    'recheck' => 'grep -RnE "\\b(eval|base64_decode|gzinflate)\\s*\\(" local/',
+                ]
+            );
+        }
+
+        $init = is_array($tree['init'] ?? null) ? $tree['init'] : null;
+        if ($init === null) {
+            $b->check(
+                'code.init_size',
+                'Код проекта',
+                'Размер init.php: данные получены',
+                'нет данных: раздел tree.init отсутствует',
+                false,
+                'info',
+                null,
+                'no_data',
+                'снимок собран инструментами без раздела tree'
+            );
+        } else {
+            $limit = 131072;
+            $parts = [];
+            $big = [];
+            foreach ($init as $file) {
+                if (!is_array($file) || empty($file['present'])) {
+                    continue;
+                }
+                $bytes = (int)($file['bytes'] ?? 0);
+                $parts[] = (string)($file['file'] ?? '') . ' — ' . elv_report_size($bytes);
+                if ($bytes > $limit) {
+                    $big[] = (string)($file['file'] ?? '');
+                }
+            }
+            $b->check(
+                'code.init_size',
+                'Код проекта',
+                'init.php не разросся',
+                $parts === [] ? 'файлов init.php нет' : implode(', ', $parts),
+                $big === [],
+                'warning',
+                [
+                    'title' => 'init.php слишком большой',
+                    'object' => implode(', ', $big),
+                    'evidence' => 'больше 128 КБ: ' . implode(', ', $big),
+                    'recommendation' => 'Разнести логику из init.php по отдельным файлам и подключать их: в большом init.php трудно найти вставку, а его правка затрагивает весь сайт.',
+                    'recheck' => 'wc -c local/php_interface/init.php bitrix/php_interface/init.php',
+                ]
+            );
+        }
     }
 
     // 4. bitrix/.settings.php и PHP-настройки.

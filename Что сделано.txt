@@ -5,6 +5,61 @@
 
 ---
 
+## 15.12.2026 — живое дерево вне снимка: служебные пути, код в `local/`, `init.php`
+
+**Было:** пункт 2 бэклога: `upload.php_files` считал PHP в `upload/` по живому
+дереву, но доступность `/.git/`, вызовы `eval`/`base64_decode`/`gzinflate` в
+`local/` и размер `init.php` не проверялись; снимок эти пути исключает.
+
+**Сделано:**
+
+- `tools\bitrix\export-runtime.php` — три функции, без выполнения чужого кода:
+  `elv_runtime_exposed_paths()` (`.git`, `.svn`, `.hg`, `.bzr`, `.env` в корне:
+  тип, число файлов, объём с ограничением обхода; закрыты ли правилом в
+  корневом `.htaccess`), `elv_runtime_code_scan()` (файлы `local/` с вызовами
+  `eval`, `base64_decode`, `gzinflate`; `local/cache` и `local/tmp`
+  пропускаются, файлы больше 512 КБ только считаются, до 30 путей в выгрузке) и
+  `elv_runtime_init_files()` (`local/php_interface/init.php` и
+  `bitrix/php_interface/init.php`: размер, строки, число `require`/`include`,
+  sha256). В `data/runtime.json` добавлен раздел `tree`.
+- Содержимое файлов и пути за пределы корня не выгружаются: только имена,
+  счётчики и объём.
+- `tools\bitrix\make-report.php` — три проверки в новом домене «Код проекта»:
+  `code.exposed` (`warning`; `info`, если служебные пути закрыты правилом в
+  `.htaccess`), `code.suspicious` (`warning` при найденных вызовах,
+  `not_applicable` без каталога `local/`) и `code.init_size` (`warning` при
+  файле больше 128 КБ). При отсутствии раздела — `no_data` с причиной.
+- `tests\smoke.php` — 13 новых проверок (76 → 89): найденные `.git`/`.svn`/
+  `.env`, файлы и объём каталога, закрытие правилом `.htaccess`, `eval` и
+  `base64_decode` в `local/`, пропуск `local/cache`, размер и строки
+  `init.php`, три отчёта по дереву (`warning`, `info` при закрытии, чистое
+  дерево — `pass`), снимок без раздела `tree` (три `no_data`).
+- Эталонный отчёт пересобран: 67 проверок (64 + 3 `no_data`), 47/100, 36 в
+  норме — оценка не поехала. `report.html` и `data/findings.json` в
+  `snapshot-2026-12-15\bitrix-snapshot\` обновлены; реестр — те же 35 строк.
+- Документация: `tools\bitrix\README.md`, `CHANGELOG.md`, `AGENTS.md`,
+  `project-context.md`, `ЧИТАЙ.md`, `docs\Тест-план.md`, `docs\Бриф.md`,
+  `docs\README.md`, `templates\verify-checklist.md`. Бэклог: пункт закрыт,
+  осталось 8 (1×P0, 3×P1, 4×P2).
+
+**Проверено:** `php -l` — 0 ошибок; smoke — 89/89; `scripts\gate.php` — exit 0,
+34 проверки, 0 провалов, зеркало 9 файлов; живой прогон на стенде 8081
+(`bitrix-new-web`, CLI из `/tmp/bitrix-tools`): `code.exposed` — `pass`
+(служебных путей нет), `code.suspicious` — `warning` (1 файл, 1 вызов:
+`local/php_interface/include/nlb_push.php: base64_decode ×1` — разбор ключа
+VAPID, не вставка), `code.init_size` — `pass` (`init.php` 1,01 КБ, 26 строк,
+12 `require`/`include`); отчёт по этому `runtime.json` — 31/100, 68 проверок;
+эталонный снимок — 47/100, 67 проверок.
+
+**Не проверено:** `base64_decode` в штатном файле подтверждает, что проверка
+эвристическая — ложное срабатывание возможно и требует ручного разбора; `.git`
+и `.env` на стенде отсутствуют, поэтому `code.exposed` в живом прогоне дал
+`pass`, а находка проверена только фикстурой smoke; закрытие правилом
+`.htaccess` тоже проверено фикстурой, не живым сервером (на стенде служебных
+путей нет). Ветка spawn на Linux и пересборка `report.pdf` — без изменений.
+
+---
+
 ## 15.12.2026 — проект опубликован на GitHub
 
 **Было:** пункт 9 бэклога: каталог не под контролем версий, публикации нет;

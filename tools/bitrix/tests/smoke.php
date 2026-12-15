@@ -198,6 +198,64 @@ smoke_check(
     json_encode($expr['constants'][0] ?? [], JSON_UNESCAPED_UNICODE)
 );
 
+// 2d. Живое дерево вне снимка: служебные пути, код в local/, init.php.
+$treeSite = $root . '/tree-site';
+@mkdir($treeSite . '/.git/objects', 0777, true);
+@mkdir($treeSite . '/.svn', 0777, true);
+@mkdir($treeSite . '/local/php_interface/include', 0777, true);
+@mkdir($treeSite . '/local/cache', 0777, true);
+file_put_contents($treeSite . '/.git/HEAD', "ref: refs/heads/main\n");
+file_put_contents($treeSite . '/.git/objects/aa', str_repeat('x', 4096));
+file_put_contents($treeSite . '/.svn/entries', '12');
+file_put_contents($treeSite . '/.env', "APP_KEY=1\n");
+file_put_contents($treeSite . '/local/php_interface/init.php', "<?php\nrequire_once __DIR__ . '/a.php';\n");
+file_put_contents($treeSite . '/local/php_interface/include/x.php', "<?php\neval(\$a);\nbase64_decode(\$b);\n");
+file_put_contents($treeSite . '/local/cache/cached.php', "<?php eval(\$a);\n");
+
+$exposed = elv_runtime_exposed_paths($treeSite);
+$exposedNames = array_column($exposed['found'] ?? [], 'name');
+smoke_check(
+    'дерево: .git, .svn и .env найдены',
+    $exposedNames === ['.git', '.svn', '.env'],
+    implode(', ', $exposedNames)
+);
+smoke_check(
+    'дерево: .git считает файлы и объём',
+    (int)($exposed['found'][0]['files'] ?? 0) === 2 && (int)($exposed['found'][0]['bytes'] ?? 0) >= 4096,
+    json_encode($exposed['found'][0] ?? [], JSON_UNESCAPED_UNICODE)
+);
+smoke_check('дерево: .htaccess не закрывает пути', ($exposed['closed_by_htaccess'] ?? true) === false);
+file_put_contents($treeSite . '/.htaccess', "RewriteRule ^\\.git - [F,L]\n");
+$exposedClosed = elv_runtime_exposed_paths($treeSite);
+smoke_check(
+    'дерево: .htaccess упоминает служебный каталог',
+    ($exposedClosed['closed_by_htaccess'] ?? false) === true,
+    'closed_by_htaccess=' . var_export($exposedClosed['closed_by_htaccess'] ?? null, true)
+);
+
+$codeScan = elv_runtime_code_scan($treeSite);
+smoke_check(
+    'код: eval и base64_decode найдены',
+    (int)($codeScan['files_with_hits'] ?? 0) === 1
+        && (int)($codeScan['matches'][0]['tokens']['eval'] ?? 0) === 1
+        && (int)($codeScan['matches'][0]['tokens']['base64_decode'] ?? 0) === 1,
+    json_encode($codeScan['matches'] ?? [], JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'код: local/cache пропущен',
+    (int)($codeScan['scanned'] ?? -1) === 2,
+    'scanned=' . (int)($codeScan['scanned'] ?? -1)
+);
+$initFiles = elv_runtime_init_files($treeSite);
+smoke_check(
+    'init.php: размер, строки и include',
+    (int)($initFiles[0]['bytes'] ?? 0) > 0
+        && (int)($initFiles[0]['lines'] ?? 0) === 2
+        && (int)($initFiles[0]['includes'] ?? 0) === 1
+        && ($initFiles[1]['present'] ?? true) === false,
+    json_encode($initFiles, JSON_UNESCAPED_UNICODE)
+);
+
 // 3. Отчёт без runtime и DDL: no_data вместо ложных «норма» и «внимание».
 $payload = $root . '/payload';
 @mkdir($payload, 0777, true);
@@ -388,6 +446,119 @@ smoke_check(
     'размер: 0 байт и 1.5 КБ',
     elv_report_size(0) === '0 байт' && elv_report_size(1536) === '1.50 КБ',
     elv_report_size(0) . ', ' . elv_report_size(1536)
+);
+
+// 3d. Отчёт по живому дереву: служебные пути, код в local/, init.php.
+$treeRuntime = $runtimeBase;
+$treeRuntime['tree'] = [
+    'exposed' => [
+        'checked' => ['.git', '.env'],
+        'found' => [
+            ['name' => '.git', 'type' => 'dir', 'files' => 12, 'bytes' => 2 * 1024 * 1024, 'truncated' => false],
+            ['name' => '.env', 'type' => 'file', 'files' => 1, 'bytes' => 240, 'truncated' => false],
+        ],
+        'closed_by_htaccess' => false,
+        'htaccess_bytes' => 512,
+    ],
+    'code' => [
+        'present' => true,
+        'scanned' => 40,
+        'files_with_hits' => 1,
+        'matches' => [
+            ['path' => 'local/php_interface/include/x.php', 'tokens' => ['eval' => 2, 'base64_decode' => 1]],
+        ],
+        'skipped_large' => 0,
+        'truncated' => false,
+    ],
+    'init' => [
+        ['file' => 'local/php_interface/init.php', 'present' => true, 'bytes' => 200 * 1024, 'lines' => 400, 'includes' => 5, 'sha256' => 'abc'],
+        ['file' => 'bitrix/php_interface/init.php', 'present' => false, 'bytes' => 0, 'lines' => 0, 'includes' => 0, 'sha256' => null],
+    ],
+];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($treeRuntime, JSON_UNESCAPED_UNICODE));
+$treeReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$treeById = [];
+foreach ($treeReport['checks'] as $check) {
+    $treeById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт code.exposed: служебные пути — warning',
+    ($treeById['code.exposed']['status'] ?? '') === 'warning'
+        && ($treeById['code.exposed']['domain'] ?? '') === 'code'
+        && str_contains((string)($treeById['code.exposed']['value'] ?? ''), '.git'),
+    (string)($treeById['code.exposed']['status'] ?? '') . ' / ' . (string)($treeById['code.exposed']['value'] ?? '')
+);
+smoke_check(
+    'отчёт code.suspicious: eval в local — warning',
+    ($treeById['code.suspicious']['status'] ?? '') === 'warning'
+        && str_contains((string)($treeById['code.suspicious']['value'] ?? ''), 'вызовов: 3'),
+    (string)($treeById['code.suspicious']['value'] ?? '')
+);
+smoke_check(
+    'отчёт code.init_size: 200 КБ — warning',
+    ($treeById['code.init_size']['status'] ?? '') === 'warning'
+        && str_contains((string)($treeById['code.init_size']['value'] ?? ''), '200.0 КБ'),
+    (string)($treeById['code.init_size']['value'] ?? '')
+);
+
+// Служебные пути закрыты .htaccess: находка остаётся, но к сведению.
+$treeRuntime['tree']['exposed']['closed_by_htaccess'] = true;
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($treeRuntime, JSON_UNESCAPED_UNICODE));
+$closedReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$closedById = [];
+foreach ($closedReport['checks'] as $check) {
+    $closedById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт code.exposed: закрыто .htaccess — info',
+    ($closedById['code.exposed']['status'] ?? '') === 'info',
+    (string)($closedById['code.exposed']['status'] ?? '')
+);
+
+// Чистое дерево: путей нет, вызовов нет, init.php небольшой — всё проходит.
+$cleanTree = $runtimeBase;
+$cleanTree['tree'] = [
+    'exposed' => ['checked' => ['.git', '.env'], 'found' => [], 'closed_by_htaccess' => false, 'htaccess_bytes' => 0],
+    'code' => ['present' => true, 'scanned' => 10, 'files_with_hits' => 0, 'matches' => [], 'skipped_large' => 0, 'truncated' => false],
+    'init' => [
+        ['file' => 'local/php_interface/init.php', 'present' => true, 'bytes' => 2048, 'lines' => 40, 'includes' => 1, 'sha256' => 'abc'],
+    ],
+];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($cleanTree, JSON_UNESCAPED_UNICODE));
+$cleanTreeReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$cleanTreeById = [];
+foreach ($cleanTreeReport['checks'] as $check) {
+    $cleanTreeById[(string)$check['id']] = $check;
+}
+$cleanTreeStatuses = [];
+foreach (['code.exposed', 'code.suspicious', 'code.init_size'] as $id) {
+    if (($cleanTreeById[$id]['status'] ?? '') === 'pass') {
+        $cleanTreeStatuses[] = $id;
+    }
+}
+smoke_check(
+    'отчёт code.*: чистое дерево — три pass',
+    count($cleanTreeStatuses) === 3,
+    'не pass: ' . implode(', ', array_diff(['code.exposed', 'code.suspicious', 'code.init_size'], $cleanTreeStatuses))
+);
+
+// Снимок без раздела tree: честный no_data, а не «норма».
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($runtimeBase, JSON_UNESCAPED_UNICODE));
+$oldTreeReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$oldTreeById = [];
+foreach ($oldTreeReport['checks'] as $check) {
+    $oldTreeById[(string)$check['id']] = $check;
+}
+$treeNoData = [];
+foreach (['code.exposed', 'code.suspicious', 'code.init_size'] as $id) {
+    if (($oldTreeById[$id]['status'] ?? '') === 'no_data' && trim((string)($oldTreeById[$id]['reason'] ?? '')) !== '') {
+        $treeNoData[] = $id;
+    }
+}
+smoke_check(
+    'отчёт code.*: без раздела tree — три no_data с причиной',
+    count($treeNoData) === 3,
+    'не no_data: ' . implode(', ', array_diff(['code.exposed', 'code.suspicious', 'code.init_size'], $treeNoData))
 );
 
 // 4. Карточка находки: домен, рекомендация, последствие, трудозатраты, перепроверка.
