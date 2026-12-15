@@ -1,0 +1,147 @@
+# project-context — аудит сайтов на 1С-Битрикс
+
+Стек, структура, точки входа и ограничения. Правила поведения — `AGENTS.md`,
+полное описание инструментов — `tools\bitrix\README.md`.
+
+## 1. Назначение
+
+Снять с живого сайта на 1С-Битрикс то, что не видно по файлам: метаданные
+инфоблоков и HL-блоков, DDL без данных, опции, галки безопасности, агенты,
+события, robots, `.htaccess`, ``.settings.php`` (имена секций и флаги). Вместе с
+кастомным кодом это даёт карту «код → сущность → таблица → режим работы» и
+HTML-отчёт с оценкой и находками.
+
+Пользователи:
+
+- владелец сайта или студия — быстрый срез перед работами;
+- аналитик или ИИ-агент — данные для разбора без выгрузки ядра и картинок;
+- подрядчик — повторяемый отчёт «до/после».
+
+## 2. Стек и зависимости
+
+| Слой | Значение |
+|---|---|
+| Язык | PHP 8.0+; проверено на 8.3.30 (Windows) и 8.3.36 (стенд) |
+| Платформа | 1С-Битрикс: Управление сайтом 26.150.0 |
+| БД | MySQL 8.4; доступ через API Битрикса, запросы read-only |
+| Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
+| Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
+| Пакетные менеджеры | нет: ни Composer, ни npm |
+| Тесты | собственный дымовой тест на PHP, 76 проверок |
+| Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
+
+Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
+каталог.
+
+## 3. Структура
+
+| Путь | Роль |
+|---|---|
+| `tools\bitrix\make-snapshot.php` | оркестратор: метаданные, DDL, код, архив, манифест |
+| `tools\bitrix\export-meta.php` | метаданные: ядро, модули, инфоблоки, HL-блоки, сайты, шаблоны |
+| `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события |
+| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
+| `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
+| `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера |
+| `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
+| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, реестр, сравнение |
+| `snapshot-2026-12-15\` | эталонный снимок стенда 04 (данные, не код) |
+| `scripts\gate.php`, `gate.bat` | гейт проекта: состав, `php -l`, smoke, отчёт, зеркало |
+| `docs\` | карта, правила, бриф, тест-план, грабли, архив |
+| `templates\` | чек-лист проверки |
+
+## 4. Конвейер
+
+```text
+DOCUMENT_ROOT
+   │
+   ├─ export-meta.php ──────► bitrix_metadata.json
+   ├─ export-runtime.php ───► data/runtime.json
+   ├─ DDL (mysqldump / SHOW CREATE TABLE) ─► db_schema.sql (без INSERT)
+   ├─ копия кастомного кода ─► code/ (без upload, медиа, .git, дампов)
+   └─ manifest.json + file_tree.txt
+   │
+   ▼
+bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + data/findings.json
+```
+
+Снимок можно собрать без БД (`--skip-db`) и без runtime (`--skip-runtime`):
+отчёт тогда честно ставит `no_data`/`not_checked`, а не «норму».
+
+Повторный прогон после исправлений сравнивается с предыдущим:
+`compare-reports.php` даёт новые, закрытые и оставшиеся находки и дельту
+оценки, а `make-report.php --registry-csv/--registry-md` — реестр работ для
+акта приёмки.
+
+## 5. Форматы данных
+
+| Файл | Формат | Ключевое |
+|---|---|---|
+| `manifest.json` | JSON | `format: elv-bitrix-snapshot/1`, `collected_at`, `docroot`, `db_schema`, `counts`, `files`, `code_bytes`, версии ядра и PHP |
+| `bitrix_metadata.json` | JSON | версия, PHP, модули, типы инфоблоков, инфоблоки и свойства, HL-блоки, сайты, шаблоны |
+| `data/runtime.json` | JSON | активный шаблон, опции, безопасность, агенты, события, robots, sitemap, `.htaccess`, секции `.settings.php`, константы `dbconn`, размеры БД, очередь `b_event`, администраторы без входа |
+| `db_schema.sql` | SQL | только DDL; `INSERT INTO` быть не должно |
+| `file_tree.txt` | текст | относительные пути скопированного кода |
+| `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok), `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes` |
+| `report.html` | HTML | самодостаточный отчёт без внешних ресурсов |
+| `registry.csv` / `registry.md` | CSV / Markdown | реестр работ: № , раздел (`Авто`/`Вручную`), id, проблема, место, блок, критичность, рекомендация, последствие, трудозатраты, перепроверка, статус |
+| `comparison.json` | JSON | `format: elv-bitrix-comparison/1`, `before`/`after` (дата, docroot, summary), `delta`, `findings` (new, closed, remaining, severity_changed), `checks` (appeared, disappeared, status_changed), `domains` |
+| `compare.html` | HTML | сравнение «до/после» для человека: оценка, находки, проверки, домены |
+
+Оценка: `100 − 15×критичных − 5×внимание − 1×к сведению`, не ниже 0. Это не
+рейтинг сайта, а сводка найденного.
+
+## 6. Точки входа
+
+| Режим | Как запускается | Где результат |
+|---|---|---|
+| CLI | `php tools\bitrix\make-snapshot.php --docroot=… --out=…` | архив вне `DOCUMENT_ROOT`, затем `make-report.php` |
+| Windows | перетащить папку сайта на `tools\bitrix\snapshot-report.bat` | `tools\bitrix\snapshots\<дата_время>\` |
+| Веб | `elv-audit.php` в корне сайта, инструменты в `elv-audit/tools/` | `elv-audit-data/` (0700, deny) |
+| Отчёт | `php tools\bitrix\make-report.php --snapshot=…` | `report.html`, `data/findings.json` в снимке |
+| Сравнение | `php tools\bitrix\compare-reports.php --before=… --after=…` | `compare.html`, `data/comparison.json` рядом с отчётом «после» |
+| Реестр | `make-report.php --registry-csv=… --registry-md=…` | CSV для Excel и Markdown для акта |
+
+Веб-режим: ключ `ELV_AUDIT_KEY` заменяется в начале файла; вход по ключу с
+CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от параллельных прогонов,
+путь сайта скрыт до входа.
+
+## 7. Окружения
+
+| Окружение | Что есть | Ограничение |
+|---|---|---|
+| Windows, Laragon | PHP 8.3.30 CLI, `php -S`, `short_open_tag=1` | spawn-ветка (`proc_open`) отключена: `stream_select` с каналами не работает |
+| Docker-стенд `D:\bitrix doker` | Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4, хост БД `db`; на 8081 `bitrix-new` сайт работает | 8080 (`bitrix-web`) отдаёт «trial истёк»: лицензия не активирована; тесты 15.12.2026 шли на 8081 |
+| Linux-хостинг | PHP-FPM, `proc_open` разрешён | ветка spawn не проверялась |
+| Эталон `D:\info-main\00-Общее\tools\bitrix` | копия инструментов | синхронизация ручная, SHA-256 сверяет гейт |
+
+## 8. Ограничения и чувствительные места
+
+- Снимок — срез конфигурации, а не полный аудит: сервер и ОС, тюнинг БД,
+  бэкапы, интеграции, TLS/заголовки, нагрузка остаются ручными. Отчёт
+  перечисляет их в блоке «Не проверялось».
+- Ядро Битрикса грузится из `DOCUMENT_ROOT`; `bitrix/modules/main/include.php`
+  использует короткий тег `<?`, поэтому CLI без `-d short_open_tag=1` даёт
+  «CMain не определён».
+- `.settings.php` не копируется: в снимке только имена секций и флаги.
+- В снимок не попадают `upload/`, медиа, шрифты, архивы, дампы, `.git`,
+  `node_modules`, `elv-audit.php`, `elv-audit/`, `elv-audit-data/`.
+- Дымовой тест не видит живой Битрикс и БД: он проверяет парсеры и фильтры на
+  фикстурах. Полный прогон — только на стенде.
+- `report.pdf` в эталонном снимке остался от предыдущей версии отчёта
+  (открытый пункт P2).
+
+## 9. Зеркало
+
+`tools\bitrix` повторяется в `D:\info-main\00-Общее\tools\bitrix`, потому что
+база знаний использует те же инструменты. Правило: правишь здесь — копируешь
+туда, `scripts\gate.bat` сверяет SHA-256 и падает при расхождении. Обратная
+синхронизация не выполняется: источник — этот каталог.
+
+## 10. Ссылки
+
+- `README.md` — описание и запуск.
+- `AGENTS.md` — правила для агента.
+- `docs\README.md` — карта документации.
+- `docs\Тест-план.md` — уровни проверок и exit criteria.
+- `tools\bitrix\README.md` — полная документация инструментов.

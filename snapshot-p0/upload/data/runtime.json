@@ -1,0 +1,3926 @@
+{
+    "format": "elv-bitrix-runtime/2",
+    "collected_at": "2026-12-15T17:55:54+00:00",
+    "docroot": "/var/www/html",
+    "bitrix_version": "26.1200.0",
+    "sites": [
+        {
+            "LID": "s1",
+            "NAME": "Сайт по умолчанию",
+            "ACTIVE": "Y",
+            "DEF": "Y",
+            "DIR": "/",
+            "LANGUAGE_ID": "ru",
+            "SERVER_NAME": null,
+            "ACTIVE_TEMPLATE": "nlb_bootstrap",
+            "TEMPLATES": [
+                {
+                    "ID": 2,
+                    "TEMPLATE": "nlb_bootstrap",
+                    "SORT": 1,
+                    "CONDITION": null
+                }
+            ]
+        }
+    ],
+    "options": {
+        "total_by_module": {
+            "blog": 1,
+            "fileman": 1,
+            "forum": 1,
+            "landing": 1,
+            "location": 1,
+            "main": 55,
+            "main_sec": 2,
+            "messageservice": 1,
+            "rest": 4,
+            "search": 2,
+            "security": 2,
+            "socialservices": 6,
+            "vote": 3
+        },
+        "items": [
+            {
+                "MODULE_ID": "main",
+                "NAME": "control_file_duplicates",
+                "VALUE": "Y"
+            },
+            {
+                "MODULE_ID": "main",
+                "NAME": "optimize_css_files",
+                "VALUE": "Y"
+            },
+            {
+                "MODULE_ID": "main",
+                "NAME": "optimize_js_files",
+                "VALUE": "Y"
+            },
+            {
+                "MODULE_ID": "main",
+                "NAME": "secure_logout",
+                "VALUE": "Y"
+            },
+            {
+                "MODULE_ID": "main",
+                "NAME": "update_site",
+                "VALUE": "www.1c-bitrix.ru"
+            },
+            {
+                "MODULE_ID": "main",
+                "NAME": "update_use_https",
+                "VALUE": "Y"
+            },
+            {
+                "MODULE_ID": "main",
+                "NAME": "vendor",
+                "VALUE": "1c_bitrix"
+            },
+            {
+                "MODULE_ID": "main_sec",
+                "NAME": "sec_actualize_vendor_notifications",
+                "VALUE": "1797330920"
+            },
+            {
+                "MODULE_ID": "main_sec",
+                "NAME": "wwall_actualize_rules",
+                "VALUE": "1797356380"
+            }
+        ],
+        "known_absent": [
+            "main.secure_auth_forms",
+            "main.use_secure_password_cookies",
+            "main.agents_use_crontab",
+            "main.captcha_registration",
+            "main.captcha_restoring_password",
+            "main.session_auth_only",
+            "main.session_expand",
+            "main.session_show_message",
+            "main.store_password",
+            "main.new_user_registration",
+            "main.inactive_users_block_days",
+            "main.error_reporting",
+            "main.event_log_login_success",
+            "main.event_log_login_fail",
+            "main.event_log_logout",
+            "main.event_log_register",
+            "main.event_log_register_fail",
+            "main.event_log_password_request",
+            "main.event_log_password_change",
+            "main.event_log_user_delete",
+            "main.event_log_user_groups",
+            "security.filter_action",
+            "security.filter_stop",
+            "security.filter_duration",
+            "security.filter_log",
+            "security.ipcheck_allow_self_block",
+            "security.otp_enabled",
+            "security.otp_allow_remember",
+            "security.otp_allow_recovery_codes",
+            "security.otp_mandatory_using",
+            "security.otp_default_algo",
+            "security.antivirus_action",
+            "security.antivirus_timeout",
+            "security.session",
+            "security.redirect_action",
+            "security.redirect_log",
+            "security.redirect_href_sign",
+            "security.redirect_referer_check",
+            "security.redirect_url",
+            "security.security_event_db_active",
+            "security.security_event_syslog_active",
+            "security.security_event_file_active",
+            "security.checker_region_kernel",
+            "security.checker_region_root",
+            "security.checker_region_personal_root",
+            "security.checker_region_public",
+            "security.checker_exts",
+            "security.checker_time"
+        ]
+    },
+    "security": {
+        "checks": [
+            {
+                "key": "filter_action",
+                "label": "Проактивный фильтр включён (filter/clear, не none)",
+                "value": "filter",
+                "ok": true
+            },
+            {
+                "key": "filter_log",
+                "label": "Фильтр пишет события в журнал",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "otp_enabled",
+                "label": "Двухфакторная авторизация включена",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "otp_mandatory_using",
+                "label": "2FA обязательна для админов",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "otp_allow_recovery_codes",
+                "label": "Резервные коды 2FA разрешены",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "redirect_href_sign",
+                "label": "Внешние ссылки подписаны",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "redirect_referer_check",
+                "label": "Проверка Referer при редиректе",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "redirect_log",
+                "label": "Редиректы пишутся в журнал",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "session_db",
+                "label": "Сессии хранятся в БД",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "security_event_db_active",
+                "label": "События безопасности пишутся в БД",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "checker_region_kernel",
+                "label": "Проверка целостности ядра",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "checker_region_public",
+                "label": "Проверка целостности публичной части",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "captcha_registration",
+                "label": "CAPTCHA при регистрации",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "captcha_restoring_password",
+                "label": "CAPTCHA при восстановлении пароля",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "secure_logout",
+                "label": "Разлогин при смене IP/браузера",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "secure_auth_forms",
+                "label": "Формы входа защищены (secure_auth_forms)",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "use_secure_password_cookies",
+                "label": "Защищённые cookie паролей",
+                "value": "N",
+                "ok": false
+            },
+            {
+                "key": "session_auth_only",
+                "label": "Сессия только для авторизованных",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "update_use_https",
+                "label": "HTTPS для обновлений и авторизации",
+                "value": "Y",
+                "ok": true
+            },
+            {
+                "key": "event_log_login",
+                "label": "Журнал: успешный и неуспешный вход",
+                "value": "N",
+                "ok": false
+            }
+        ],
+        "checks_ok": 11,
+        "checks_total": 20,
+        "settings": {
+            "filter_action": "filter",
+            "filter_stop": "N",
+            "filter_duration": "30",
+            "filter_log": "Y",
+            "ipcheck_allow_self_block": "N",
+            "otp_enabled": "N",
+            "otp_allow_remember": "N",
+            "otp_allow_recovery_codes": "N",
+            "otp_mandatory_using": "N",
+            "otp_default_algo": "totp",
+            "antivirus_action": "notify_only",
+            "antivirus_timeout": "10",
+            "redirect_action": "show_message_and_stay",
+            "redirect_log": "Y",
+            "redirect_href_sign": "Y",
+            "redirect_referer_check": "Y",
+            "redirect_url": "",
+            "security_event_db_active": "Y",
+            "security_event_syslog_active": "N",
+            "security_event_file_active": "N",
+            "checker_region_kernel": "Y",
+            "checker_region_root": "Y",
+            "checker_region_personal_root": "Y",
+            "checker_region_public": "Y",
+            "checker_exts": "php,js,htaccess",
+            "checker_time": "30",
+            "use_https": "Y",
+            "secure_logout": "Y",
+            "secure_auth_forms": "N",
+            "use_secure_password_cookies": "N",
+            "captcha_registration": "N",
+            "captcha_restoring_password": "N",
+            "session_auth_only": "Y",
+            "session_expand": "Y",
+            "session_show_message": "Y",
+            "store_password": "Y",
+            "new_user_registration": "Y",
+            "session_store_in_db": "N",
+            "redirect_sid_set": true,
+            "ipcheck_disable_file_set": true,
+            "admin_lid_set": true,
+            "signer_default_key_set": false
+        },
+        "defaulted": [
+            "security.filter_action",
+            "security.filter_stop",
+            "security.filter_duration",
+            "security.filter_log",
+            "security.ipcheck_allow_self_block",
+            "security.otp_enabled",
+            "security.otp_allow_remember",
+            "security.otp_allow_recovery_codes",
+            "security.otp_mandatory_using",
+            "security.otp_default_algo",
+            "security.antivirus_action",
+            "security.antivirus_timeout",
+            "security.session",
+            "security.redirect_action",
+            "security.redirect_log",
+            "security.redirect_href_sign",
+            "security.redirect_referer_check",
+            "security.redirect_url",
+            "security.security_event_db_active",
+            "security.security_event_syslog_active",
+            "security.security_event_file_active",
+            "security.checker_region_kernel",
+            "security.checker_region_root",
+            "security.checker_region_personal_root",
+            "security.checker_region_public",
+            "security.checker_exts",
+            "security.checker_time",
+            "main.secure_auth_forms",
+            "main.use_secure_password_cookies",
+            "main.captcha_registration",
+            "main.captcha_restoring_password",
+            "main.session_auth_only",
+            "main.session_expand",
+            "main.session_show_message",
+            "main.store_password",
+            "main.new_user_registration"
+        ],
+        "event_log": {
+            "login_success": "N",
+            "login_fail": "N",
+            "logout": "N",
+            "register": "N",
+            "register_fail": "N",
+            "password_request": "N",
+            "password_change": "N",
+            "user_delete": "N",
+            "user_groups": "N"
+        },
+        "admin_policy_level": "low",
+        "admin_group_policy": null,
+        "counts": {
+            "ip_rules": 0,
+            "ip_rules_excl": 0,
+            "ip_rules_incl": 0,
+            "white_list": 0,
+            "waf_rules": 0,
+            "filter_masks": 0,
+            "frame_masks": 0,
+            "active_sessions": 0,
+            "users_with_2fa": 0,
+            "recovery_codes": 0,
+            "antivirus_findings": 0,
+            "sitecheck_results": 0,
+            "xscan_results": 0,
+            "users_total": 1,
+            "users_active": 1,
+            "admins": 1,
+            "groups_with_policy": 0
+        },
+        "users": {
+            "total": 1,
+            "active": 1,
+            "admins": 1
+        },
+        "notes": [
+            "defaulted — опции, которых нет в b_option: показано значение модуля по умолчанию, а не сохранённая настройка",
+            "для ipcheck_disable_file, redirect_sid, admin_lid, signer_default_key выгружается только флаг наличия",
+            "antivirus_action=notify_only означает, что антивирус только уведомляет, а не лечит"
+        ]
+    },
+    "cache": {
+        "optimize_css_files": "Y",
+        "optimize_js_files": "Y",
+        "agents_use_crontab": null,
+        "notes": [
+            "cache.type и session.* берутся из bitrix/.settings.php — в разделе settings_php видно, какие секции заданы",
+            "композитный кеш включается настройками сайта/компонентов и в b_option не хранится"
+        ]
+    },
+    "robots": {
+        "present": true,
+        "bytes": 677,
+        "sha256": "b4e8ed9c966e97fb7e75074f911b405d9698f39f20923fa71fc754d83369eaa5",
+        "lines": 19,
+        "comments": 5,
+        "user_agents": [
+            "*"
+        ],
+        "allow": [
+            "/"
+        ],
+        "disallow": [
+            "/bitrix/",
+            "/db/",
+            "/tools/",
+            "/search/",
+            "/auth/",
+            "/personal/",
+            "/*?section=",
+            "/*?past=",
+            "/*?PAGEN"
+        ],
+        "sitemap": [
+            "https://example.by/sitemap.xml"
+        ],
+        "host": [],
+        "clean_param": 1,
+        "groups": [
+            {
+                "user_agents": [
+                    "*"
+                ],
+                "allow": [
+                    "/"
+                ],
+                "disallow": [
+                    "/bitrix/",
+                    "/db/",
+                    "/tools/",
+                    "/search/",
+                    "/auth/",
+                    "/personal/",
+                    "/*?section=",
+                    "/*?past=",
+                    "/*?PAGEN"
+                ],
+                "blocks_all": false
+            }
+        ],
+        "primary_user_agents": [
+            "*"
+        ],
+        "blocks_all": false,
+        "blocks_all_bots": 0,
+        "closes_admin": true,
+        "closes_service": true,
+        "closes_dynamic": true
+    },
+    "sitemap": {
+        "files": [],
+        "files_total": 0,
+        "seo": {
+            "sitemap": 0,
+            "sitemap_entity": 0,
+            "sitemap_iblock": 0,
+            "search_engine": 3
+        },
+        "notes": [
+            "карта может быть статическим файлом в корне или генерироваться модулем seo (b_seo_sitemap)",
+            "файлы sitemap*.xml в снимок кода попадают только по одному — корневой sitemap.xml"
+        ]
+    },
+    "htaccess": {
+        "root": {
+            "file": ".htaccess",
+            "present": true,
+            "bytes": 855,
+            "sha256": "271cc5bc83a0da25039be807498f6474e10525275a668e5867369eeb720834b9",
+            "php_disabled": false,
+            "deny_all": false,
+            "no_indexes": true,
+            "limit_request_body": false,
+            "https_redirect": false,
+            "rewrite_rules": 2,
+            "headers": [],
+            "content": "Options -Indexes\r\nErrorDocument 404 /404.php\r\n\r\n<IfModule mod_rewrite.c>\r\n\tOptions +FollowSymLinks\r\n\tRewriteEngine On\r\n\tRewriteCond %{REQUEST_FILENAME} !-f\r\n\tRewriteCond %{REQUEST_FILENAME} !-l\r\n\tRewriteCond %{REQUEST_FILENAME} !-d\r\n\tRewriteCond %{REQUEST_FILENAME} !/bitrix/urlrewrite.php$\r\n\tRewriteRule ^(.*)$ /bitrix/urlrewrite.php [L]\r\n\tRewriteRule .* - [E=REMOTE_USER:%{HTTP:Authorization}]\r\n</IfModule>\r\n\r\n<IfModule mod_dir.c>\r\n\tDirectoryIndex index.php index.html\r\n</IfModule>\r\n\r\n<IfModule mod_negotiation.c>\r\n\tOptions -MultiViews\r\n</IfModule>\r\n\r\n<IfModule mod_expires.c>\r\n\tExpiresActive on\r\n\tExpiresByType image/jpeg \"access plus 3 day\"\r\n\tExpiresByType image/gif \"access plus 3 day\"\r\n\tExpiresByType image/png \"access plus 3 day\"\r\n\tExpiresByType text/css \"access plus 3 day\"\r\n\tExpiresByType application/javascript \"access plus 3 day\"\r\n</IfModule>\r\n"
+        },
+        "upload": {
+            "file": "upload/.htaccess",
+            "present": true,
+            "bytes": 280,
+            "sha256": "b594707ee860180230d67ba39e6d2da7ff3888a89c727b37032fa66f7d3f4b14",
+            "php_disabled": true,
+            "deny_all": false,
+            "no_indexes": false,
+            "limit_request_body": false,
+            "https_redirect": false,
+            "rewrite_rules": 0,
+            "headers": [],
+            "content": "<IfModule mod_mime.c>\r\n\t<Files ~ \\.(php|php3|php4|php5|php6|php7|phtm|phtml|pl|asp|aspx|cgi|dll|exe|shtm|shtml|fcg|fcgi|fpl|asmx|pht|py|psp|rb|var)>\r\n\t\tSetHandler text/plain\r\n\t\tForceType text/plain\r\n\t</Files>\r\n</IfModule>\r\n<IfModule mod_php.c>\r\n\tphp_flag engine off\r\n</IfModule>\r\n"
+        },
+        "bitrix": {
+            "file": "bitrix/.htaccess",
+            "present": false,
+            "bytes": 0,
+            "sha256": null,
+            "php_disabled": false,
+            "deny_all": false,
+            "no_indexes": false,
+            "limit_request_body": false,
+            "https_redirect": false,
+            "rewrite_rules": 0,
+            "headers": [],
+            "content": null
+        }
+    },
+    "settings_php": {
+        "present": true,
+        "sections": [
+            "cache_flags",
+            "cookies",
+            "exception_handling",
+            "connections",
+            "crypto",
+            "messenger"
+        ],
+        "absent_defaults": [
+            "cache",
+            "log",
+            "http_client",
+            "services",
+            "pull",
+            "queue",
+            "session",
+            "smtp",
+            "uid"
+        ],
+        "safe_values": {
+            "cookies.secure": false,
+            "cookies.http_only": true,
+            "exception_handling.debug": false
+        },
+        "connections": [
+            {
+                "name": "default",
+                "host": "remote",
+                "database_set": true,
+                "login_set": true,
+                "password_set": true
+            }
+        ],
+        "redacted": [
+            "connections.default.password",
+            "connections.default.login",
+            "crypto.crypto_key"
+        ]
+    },
+    "agents": {
+        "total": 44,
+        "active": 44,
+        "by_module": {
+            "clouds": 2,
+            "forum": 2,
+            "landing": 4,
+            "location": 1,
+            "main": 12,
+            "messageservice": 2,
+            "rest": 11,
+            "search": 2,
+            "security": 2,
+            "seo": 3,
+            "subscribe": 1,
+            "ui": 1,
+            "vote": 1
+        },
+        "items": [
+            {
+                "ID": 12,
+                "MODULE_ID": "clouds",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:23",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CCloudStorage::CleanUp();"
+            },
+            {
+                "ID": 48,
+                "MODULE_ID": "clouds",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2027-02-13 13:13:21",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CCloudStorage::ResizeImageCleanAgent();"
+            },
+            {
+                "ID": 13,
+                "MODULE_ID": "forum",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:24",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CForumStat::CleanUp();"
+            },
+            {
+                "ID": 14,
+                "MODULE_ID": "forum",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:24",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CForumFiles::CleanUp();"
+            },
+            {
+                "ID": 15,
+                "MODULE_ID": "landing",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 7200,
+                "NEXT_EXEC": "2026-12-15 22:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Landing\\Agent::clearRecycle();"
+            },
+            {
+                "ID": 16,
+                "MODULE_ID": "landing",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2026-12-15 21:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Landing\\Agent::clearFiles(30);"
+            },
+            {
+                "ID": 17,
+                "MODULE_ID": "landing",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:24",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Landing\\Agent::sendRestStatistic();"
+            },
+            {
+                "ID": 18,
+                "MODULE_ID": "landing",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:24",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Landing\\Agent::clearTempFiles();"
+            },
+            {
+                "ID": 20,
+                "MODULE_ID": "location",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:38:08",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Location\\Infrastructure\\Service\\RecentAddressesService::cleanUp();"
+            },
+            {
+                "ID": 1,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2026-12-15 21:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CCaptchaAgent\",\"DeleteOldCaptcha\"],\"arguments\":[3600]}"
+            },
+            {
+                "ID": 2,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 03:00:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CSiteCheckerTest::CommonTest();"
+            },
+            {
+                "ID": 3,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 03:10:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CEvent::CleanUpAgent();"
+            },
+            {
+                "ID": 4,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 03:15:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CUser::CleanUpHitAuthAgent();"
+            },
+            {
+                "ID": 5,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 03:20:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CUndo::CleanUpOld();"
+            },
+            {
+                "ID": 6,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 03:25:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CUserCounter::DeleteOld();"
+            },
+            {
+                "ID": 7,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 03:30:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Main\\UI\\Viewer\\FilePreviewTable::deleteOldAgent();"
+            },
+            {
+                "ID": 8,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 04:15:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CUser::AuthActionsCleanUpAgent();"
+            },
+            {
+                "ID": 9,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 04:20:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CUser::CleanUpAgent();"
+            },
+            {
+                "ID": 10,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 04:25:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CUser::DeactivateAgent();"
+            },
+            {
+                "ID": 11,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 04:30:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CEventLog::CleanUpAgent();"
+            },
+            {
+                "ID": 46,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 04:35:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"Bitrix\\\\Main\\\\UI\\\\EntitySelector\\\\EntityUsageCleanupAgent\",\"run\"],\"arguments\":[]}"
+            },
+            {
+                "ID": 21,
+                "MODULE_ID": "messageservice",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "Y",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 00:00:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\MessageService\\Queue::cleanUpAgent();"
+            },
+            {
+                "ID": 22,
+                "MODULE_ID": "messageservice",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "Y",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 00:00:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\MessageService\\IncomingMessage::cleanUpAgent();"
+            },
+            {
+                "ID": 23,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Rest\\Marketplace\\Client::getNumUpdates();"
+            },
+            {
+                "ID": 24,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\EventOfflineTable::cleanProcessAgent();"
+            },
+            {
+                "ID": 25,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\LogTable::cleanUpAgent();"
+            },
+            {
+                "ID": 26,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\Configuration\\Helper::sendStatisticAgent();"
+            },
+            {
+                "ID": 27,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2026-12-15 21:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\UsageStatTable::sendAgent();"
+            },
+            {
+                "ID": 28,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2026-12-15 21:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\UsageStatTable::cleanUpAgent();"
+            },
+            {
+                "ID": 29,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\Marketplace\\Notification::checkAgent();"
+            },
+            {
+                "ID": 30,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\Marketplace\\Immune::load();"
+            },
+            {
+                "ID": 31,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:22",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\Configuration\\Structure::clearContentAgent();"
+            },
+            {
+                "ID": 32,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 604800,
+                "NEXT_EXEC": "2026-12-22 13:35:22",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\Helper::recoveryAgents();"
+            },
+            {
+                "ID": 49,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:23",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\Infrastructure\\Agent\\DeferredBatch\\Cleanup::execute();"
+            },
+            {
+                "ID": 33,
+                "MODULE_ID": "search",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 10,
+                "RETRY_COUNT": 0,
+                "NAME": "CSearchSuggest::CleanUpAgent();"
+            },
+            {
+                "ID": 34,
+                "MODULE_ID": "search",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:25",
+                "SORT": 10,
+                "RETRY_COUNT": 0,
+                "NAME": "CSearchStatistic::CleanUpAgent();"
+            },
+            {
+                "ID": 35,
+                "MODULE_ID": "security",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 1800,
+                "NEXT_EXEC": "2026-12-15 21:09:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CSecuritySession::CleanUpAgent();"
+            },
+            {
+                "ID": 36,
+                "MODULE_ID": "security",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2026-12-15 21:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CSecurityIPRule::CleanUpAgent();"
+            },
+            {
+                "ID": 37,
+                "MODULE_ID": "seo",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2026-12-15 21:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Seo\\Engine\\YandexDirect::updateAgent();"
+            },
+            {
+                "ID": 38,
+                "MODULE_ID": "seo",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 13:35:22",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Seo\\Adv\\LogTable::clean();"
+            },
+            {
+                "ID": 39,
+                "MODULE_ID": "seo",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2026-12-15 21:39:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "Bitrix\\Seo\\Adv\\Auto::checkQuantityAgent();"
+            },
+            {
+                "ID": 40,
+                "MODULE_ID": "subscribe",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "Y",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-16 03:00:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CSubscription::CleanUp();"
+            },
+            {
+                "ID": 42,
+                "MODULE_ID": "ui",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 1800,
+                "NEXT_EXEC": "2026-12-15 21:09:42",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\UI\\FileUploader\\TempFileAgent::clearOldRecords();"
+            },
+            {
+                "ID": 53,
+                "MODULE_ID": "vote",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 60,
+                "NEXT_EXEC": "2026-12-15 20:53:15",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"Bitrix\\\\Vote\\\\Integration\\\\Im\\\\PollLifecycleDeliveryAgent\",\"run\"],\"arguments\":[]}"
+            }
+        ]
+    },
+    "events": {
+        "total": 352,
+        "by_from_module": {
+            "ai": 4,
+            "bitrix24": 2,
+            "blog": 1,
+            "catalog": 2,
+            "clouds": 10,
+            "cluster": 1,
+            "conversion": 6,
+            "crm": 2,
+            "fileman": 2,
+            "forum": 5,
+            "humanresources": 4,
+            "iblock": 29,
+            "im": 9,
+            "imconnector": 2,
+            "intranet": 2,
+            "landing": 1,
+            "mail": 3,
+            "main": 166,
+            "mobile": 2,
+            "mobileapp": 1,
+            "perfmon": 9,
+            "pull": 1,
+            "rest": 37,
+            "sale": 10,
+            "search": 5,
+            "sender": 4,
+            "seo": 1,
+            "socialnetwork": 24,
+            "socialservices": 3,
+            "timeman": 3,
+            "ui": 1
+        },
+        "items": [
+            {
+                "FROM_MODULE_ID": "ai",
+                "MESSAGE_ID": "onBeforeCompletions",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Ai",
+                "TO_METHOD": "onBeforeCompletions",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "ai",
+                "MESSAGE_ID": "onQueueJobExecute",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Copilot\\EventHandler",
+                "TO_METHOD": "onQueueJobExecute",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "ai",
+                "MESSAGE_ID": "onQueueJobFail",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Copilot\\EventHandler",
+                "TO_METHOD": "onQueueJobFail",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "ai",
+                "MESSAGE_ID": "onTuningLoad",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Ai",
+                "TO_METHOD": "onTuningLoad",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "bitrix24",
+                "MESSAGE_ID": "onAfterPortalBlockedByLicenseScanner",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Bitrix24",
+                "TO_METHOD": "onAfterPortalBlockedByLicenseScanner",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "bitrix24",
+                "MESSAGE_ID": "onDomainChange",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Service",
+                "TO_METHOD": "changeRegisteredDomain",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "blog",
+                "MESSAGE_ID": "OnPostAdd",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Internals\\ConversionHandlers",
+                "TO_METHOD": "onPostAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "catalog",
+                "MESSAGE_ID": "OnProductSetAvailableUpdate",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Adv\\Auto",
+                "TO_METHOD": "checkQuantity",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "catalog",
+                "MESSAGE_ID": "OnProductUpdate",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Adv\\Auto",
+                "TO_METHOD": "checkQuantity",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_HotBox",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_AmazonS3",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_GoogleStorage",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_OpenStackStorage",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_S3",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_Yandex",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_RackSpaceCloudFiles",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_ClodoRU",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_Selectel",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_Selectel_S3",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "cluster",
+                "MESSAGE_ID": "OnGetTableList",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "search",
+                "TO_METHOD": "OnGetTableList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "conversion",
+                "MESSAGE_ID": "OnGetAttributeTypes",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\ConversionHandler",
+                "TO_METHOD": "onGetAttributeTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "conversion",
+                "MESSAGE_ID": "OnGetCounterTypes",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Internals\\ConversionHandlers",
+                "TO_METHOD": "onGetCounterTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "conversion",
+                "MESSAGE_ID": "OnGetCounterTypes",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "\\Bitrix\\Forum\\Internals\\ConversionHandlers",
+                "TO_METHOD": "onGetCounterTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "conversion",
+                "MESSAGE_ID": "OnGetRateTypes",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Internals\\ConversionHandlers",
+                "TO_METHOD": "onGetRateTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "conversion",
+                "MESSAGE_ID": "OnGetRateTypes",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "\\Bitrix\\Forum\\Internals\\ConversionHandlers",
+                "TO_METHOD": "onGetRateTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "conversion",
+                "MESSAGE_ID": "OnSetDayContextAttributes",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\ConversionHandler",
+                "TO_METHOD": "onSetDayContextAttributes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "crm",
+                "MESSAGE_ID": "onAfterCrmCompanyAdd",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Crm",
+                "TO_METHOD": "onAfterCompanyChange",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "crm",
+                "MESSAGE_ID": "onAfterCrmCompanyUpdate",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Crm",
+                "TO_METHOD": "onAfterCompanyChange",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "fileman",
+                "MESSAGE_ID": "OnBeforeHTMLEditorScriptRuns",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "CSeoEventHandlers",
+                "TO_METHOD": "OnBeforeHTMLEditorScriptRuns",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "fileman",
+                "MESSAGE_ID": "OnIncludeHTMLEditorScript",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "CSeoEventHandlers",
+                "TO_METHOD": "OnIncludeHTMLEditorScript",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "forum",
+                "MESSAGE_ID": "onAfterMessageAdd",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "\\Bitrix\\Forum\\Internals\\ConversionHandlers",
+                "TO_METHOD": "onMessageAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "forum",
+                "MESSAGE_ID": "onAfterTopicAdd",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "\\Bitrix\\Forum\\Internals\\ConversionHandlers",
+                "TO_METHOD": "onTopicAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "forum",
+                "MESSAGE_ID": "onAfterTopicAdd",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Sitemap\\Source\\Forum",
+                "TO_METHOD": "addTopic",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "forum",
+                "MESSAGE_ID": "onAfterTopicDelete",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Sitemap\\Source\\Forum",
+                "TO_METHOD": "deleteTopic",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "forum",
+                "MESSAGE_ID": "onAfterTopicUpdate",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Sitemap\\Source\\Forum",
+                "TO_METHOD": "updateTopic",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "humanresources",
+                "MESSAGE_ID": "OnMemberAdded",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Access\\Auth\\HrAccessEventHandler",
+                "TO_METHOD": "onMemberAdded",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "humanresources",
+                "MESSAGE_ID": "OnMemberAdded",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "Bitrix\\Ui\\EntityForm\\Scope",
+                "TO_METHOD": "handleMemberAddedToDepartment",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "humanresources",
+                "MESSAGE_ID": "OnMemberDeleted",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Access\\Auth\\HrAccessEventHandler",
+                "TO_METHOD": "onMemberDeleted",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "humanresources",
+                "MESSAGE_ID": "OnMemberUpdated",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Access\\Auth\\HrAccessEventHandler",
+                "TO_METHOD": "onMemberUpdated",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnAfterIBlockElementAdd",
+                "TO_MODULE_ID": "photogallery",
+                "TO_CLASS": "CPhotogalleryElement",
+                "TO_METHOD": "OnAfterIBlockElementAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnAfterIBlockElementAdd",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\SitemapIblock",
+                "TO_METHOD": "addElement",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnAfterIBlockElementDelete",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Sitemap\\Source\\Iblock",
+                "TO_METHOD": "deleteElement",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnAfterIBlockElementUpdate",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Sitemap\\Source\\Iblock",
+                "TO_METHOD": "updateElement",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnAfterIBlockSectionAdd",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\SitemapIblock",
+                "TO_METHOD": "addSection",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "onAfterIBlockSectionDelete",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Iblock",
+                "TO_METHOD": "onAfterIBlockSectionDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnAfterIBlockSectionDelete",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Sitemap\\Source\\Iblock",
+                "TO_METHOD": "deleteSection",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnAfterIBlockSectionUpdate",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\Sitemap\\Source\\Iblock",
+                "TO_METHOD": "updateSection",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnBeforeIBlockElementDelete",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumTopic",
+                "TO_METHOD": "OnBeforeIBlockElementDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnBeforeIBlockElementDelete",
+                "TO_MODULE_ID": "photogallery",
+                "TO_CLASS": "CPhotogalleryElement",
+                "TO_METHOD": "OnBeforeIBlockElementDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnBeforeIBlockSectionAdd",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Access\\Auth\\AccessEventHandler",
+                "TO_METHOD": "onBeforeIBlockSectionAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnBeforeIBlockSectionDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Access\\Auth\\AccessEventHandler",
+                "TO_METHOD": "onBeforeIBlockSectionDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnBeforeIBlockSectionUpdate",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Access\\Auth\\AccessEventHandler",
+                "TO_METHOD": "onBeforeIBlockSectionUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CIBlockPropertyMapGoogle",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CIBlockPropertyVideo",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CIBlockPropertyMapYandex",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "highloadblock",
+                "TO_CLASS": "CIBlockPropertyDirectory",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertyDate",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 10
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertyDateTime",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 20
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertyXmlID",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 30
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertyFileMan",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 40
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertyHTML",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 50
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertyElementList",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 60
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertySequence",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 70
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertyElementAutoComplete",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 80
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertySKU",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 90
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockPropertySectionAutoComplete",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CIBlockPropertyUserID",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CIBlockPropertyTopicID",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnAfterConfirmNotify",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\NotifyIm",
+                "TO_METHOD": "receive",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnAfterMessagesAdd",
+                "TO_MODULE_ID": "vote",
+                "TO_CLASS": "Bitrix\\Vote\\Integration\\Im\\ImVoteEventHandler",
+                "TO_METHOD": "onImMessageAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnAfterMessagesDelete",
+                "TO_MODULE_ID": "vote",
+                "TO_CLASS": "Bitrix\\Vote\\Integration\\Im\\ImVoteEventHandler",
+                "TO_METHOD": "onDeleteByEntityId",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnAnswerNotify",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogNotifySchema",
+                "TO_METHOD": "CBlogEventsIMCallback",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnGetNotifySchema",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogNotifySchema",
+                "TO_METHOD": "OnGetNotifySchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnGetNotifySchema",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumNotifySchema",
+                "TO_METHOD": "OnGetNotifySchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnGetNotifySchema",
+                "TO_MODULE_ID": "photogallery",
+                "TO_CLASS": "CPhotogalleryNotifySchema",
+                "TO_METHOD": "OnGetNotifySchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnGetNotifySchema",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\Integration\\Im\\NotifySchema",
+                "TO_METHOD": "onGetNotifySchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "im",
+                "MESSAGE_ID": "OnGetNotifySchema",
+                "TO_MODULE_ID": "vote",
+                "TO_CLASS": "CVoteNotifySchema",
+                "TO_METHOD": "OnGetNotifySchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "imconnector",
+                "MESSAGE_ID": "onReceivedStatusDelivery",
+                "TO_MODULE_ID": "messageservice",
+                "TO_CLASS": "\\Bitrix\\MessageService\\Sender\\Sms\\Wazzup",
+                "TO_METHOD": "onReceivedStatusDelivered",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "imconnector",
+                "MESSAGE_ID": "OnReceivedStatusReading",
+                "TO_MODULE_ID": "messageservice",
+                "TO_CLASS": "\\Bitrix\\MessageService\\Sender\\Sms\\Wazzup",
+                "TO_METHOD": "onReceivedStatusRead",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "intranet",
+                "MESSAGE_ID": "onBuildBindingMenu",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Intranet",
+                "TO_METHOD": "onBuildBindingMenu",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "intranet",
+                "MESSAGE_ID": "onSettingsProvidersCollect",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "Bitrix\\Landing\\Vibe\\Integration\\Intranet\\EventHandler",
+                "TO_METHOD": "onSettingsProvidersCollect",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "landing",
+                "MESSAGE_ID": "onBuildSourceList",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Landing",
+                "TO_METHOD": "onSourceBuildHandler",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "mail",
+                "MESSAGE_ID": "onForwardReceivedBLOG_POST",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Internals\\MailHandler",
+                "TO_METHOD": "handleForwardReceivedBlogPost",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "mail",
+                "MESSAGE_ID": "OnGetFilterList",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumEMail",
+                "TO_METHOD": "OnGetSocNetFilterList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "mail",
+                "MESSAGE_ID": "onReplyReceivedBLOG_POST",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Internals\\MailHandler",
+                "TO_METHOD": "handleReplyReceivedBlogPost",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "\\Bitrix\\Main\\Localization\\Language::OnAfterAdd",
+                "TO_MODULE_ID": "translate",
+                "TO_CLASS": "\\Bitrix\\Translate\\Index\\Internals\\PhraseFts",
+                "TO_METHOD": "onLanguageAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "\\Bitrix\\Main\\Localization\\Language::OnAfterDelete",
+                "TO_MODULE_ID": "translate",
+                "TO_CLASS": "\\Bitrix\\Translate\\Index\\Internals\\PhraseFts",
+                "TO_METHOD": "onLanguageDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAdminIBlockElementEdit",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvTabEngine",
+                "TO_METHOD": "eventHandler",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAdminInformerInsertItems",
+                "TO_MODULE_ID": "bitrixcloud",
+                "TO_CLASS": "CBitrixCloudBackup",
+                "TO_METHOD": "OnAdminInformerInsertItems",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAdminInformerInsertItems",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CMpNotifications",
+                "TO_METHOD": "OnAdminInformerInsertItemsHandlerMP",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAdminInformerInsertItems",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityFilter",
+                "TO_METHOD": "OnAdminInformerInsertItems",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAdminInformerInsertItems",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecuritySiteChecker",
+                "TO_METHOD": "OnAdminInformerInsertItems",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAdminListDisplay",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnAdminListDisplay",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterAddRating",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CRatingsComponentsBlog",
+                "TO_METHOD": "OnAfterAddRating",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterAddRating",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CRatingsComponentsForum",
+                "TO_METHOD": "OnAfterAddRating",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterAddRating",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingsComponentsMain",
+                "TO_METHOD": "OnAfterAddRating",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterAddRatingRule",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingRulesMain",
+                "TO_METHOD": "OnAfterAddRatingRule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterEpilog",
+                "TO_MODULE_ID": "messageservice",
+                "TO_CLASS": "\\Bitrix\\MessageService\\Queue",
+                "TO_METHOD": "run",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterFileDeleteDuplicate",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnAfterFileDeleteDuplicate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterFileDeleteDuplicate",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Update\\Block\\DuplicateImages",
+                "TO_METHOD": "onAfterFileDeleteDuplicate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterFileSave",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnAfterFileSave",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterLanguageAdd",
+                "TO_MODULE_ID": "translate",
+                "TO_CLASS": "\\Bitrix\\Translate\\Index\\Internals\\PhraseFts",
+                "TO_METHOD": "onLanguageAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterRegisterModule",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "blog",
+                "TO_METHOD": "installUserFields",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterRegisterModule",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "forum",
+                "TO_METHOD": "InstallUserFields",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterRegisterModule",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Engine\\ScopeManager",
+                "TO_METHOD": "onChangeRegisterModule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterRegisterModule",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Marketplace\\TagTable",
+                "TO_METHOD": "onAfterRegisterModule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterResizeImage",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnAfterResizeImage",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Main\\EventHandlers\\MarketTrialNotificationEventHandler",
+                "TO_METHOD": "onSubscriptionStatusChanged",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid_date",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Marketplace\\Client",
+                "TO_METHOD": "onChangeSubscriptionDate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid_date",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Main\\EventHandlers\\MarketTrialNotificationEventHandler",
+                "TO_METHOD": "onSubscriptionActivationCompleted",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid_date",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Integration\\Main\\EventHandler",
+                "TO_METHOD": "onSubscriptionChange",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUnRegisterModule",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Engine\\ScopeManager",
+                "TO_METHOD": "onChangeRegisterModule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUnRegisterModule",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Marketplace\\TagTable",
+                "TO_METHOD": "onAfterUnRegisterModule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUpdateRating",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CRatingsComponentsBlog",
+                "TO_METHOD": "OnAfterUpdateRating",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUpdateRating",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CRatingsComponentsForum",
+                "TO_METHOD": "OnAfterUpdateRating",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUpdateRating",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingsComponentsMain",
+                "TO_METHOD": "OnAfterUpdateRating",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUpdateRatingRule",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingRulesMain",
+                "TO_METHOD": "OnAfterUpdateRatingRule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserAdd",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatings",
+                "TO_METHOD": "OnAfterUserRegister",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserDelete",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Main\\EventHandlers\\UserEventHandler",
+                "TO_METHOD": "onAfterUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserDelete",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityUser",
+                "TO_METHOD": "onUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserLogout",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServEventHandlers",
+                "TO_METHOD": "OnUserLogout",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserTypeAdd",
+                "TO_MODULE_ID": "highloadblock",
+                "TO_CLASS": "\\Bitrix\\Highloadblock\\HighloadBlockTable",
+                "TO_METHOD": "onAfterUserTypeAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserTypeAdd",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "onAfterUserTypeAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserTypeAdd",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\ORM\\Entity",
+                "TO_METHOD": "onUserTypeChange",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserTypeDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "OnAfterUserTypeDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserTypeDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\ORM\\Entity",
+                "TO_METHOD": "onUserTypeChange",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserTypeUpdate",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\ORM\\Entity",
+                "TO_METHOD": "onUserTypeChange",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserUpdate",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumUser",
+                "TO_METHOD": "OnAfterUserUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserUpdate",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "CSearchUser",
+                "TO_METHOD": "OnAfterUserUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserUpdate",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityUser",
+                "TO_METHOD": "onAfterUserUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnApplicationsBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Rest\\APAuth\\Application",
+                "TO_METHOD": "onApplicationsBuildList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAuthProvidersBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Access\\Auth\\AccessAuthProvider",
+                "TO_METHOD": "getProviders",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeLangDelete",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumNew",
+                "TO_METHOD": "OnBeforeLangDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeLangDelete",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlock",
+                "TO_METHOD": "OnBeforeLangDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeLangDelete",
+                "TO_MODULE_ID": "subscribe",
+                "TO_CLASS": "CRubric",
+                "TO_METHOD": "OnBeforeLangDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeLocalRedirect",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityRedirect",
+                "TO_METHOD": "BeforeLocalRedirect",
+                "SORT": 1
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforePhpMail",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Mail\\Sender",
+                "TO_METHOD": "applyCustomSmtp",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeProlog",
+                "TO_MODULE_ID": "b24connector",
+                "TO_CLASS": "\\Bitrix\\B24Connector\\Helper",
+                "TO_METHOD": "onBeforeProlog",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeProlog",
+                "TO_MODULE_ID": "bitrix.sitecorporate",
+                "TO_CLASS": "CSiteCorporate",
+                "TO_METHOD": "ShowPanel",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeProlog",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnBeforeProlog",
+                "SORT": 90
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeProlog",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "",
+                "TO_METHOD": "",
+                "SORT": 10
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeProlog",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "CRestEventHandlers",
+                "TO_METHOD": "OnBeforeProlog",
+                "SORT": 49
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeProlog",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityFilter",
+                "TO_METHOD": "OnBeforeProlog",
+                "SORT": 5
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeProlog",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvSession",
+                "TO_METHOD": "checkSession",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeResizeImage",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnBeforeResizeImage",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "onBeforeSiteDelete",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Site",
+                "TO_METHOD": "onBeforeMainSiteDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeUserTypeAdd",
+                "TO_MODULE_ID": "highloadblock",
+                "TO_CLASS": "\\Bitrix\\Highloadblock\\HighloadBlockTable",
+                "TO_METHOD": "OnBeforeUserTypeAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeUserTypeAdd",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "OnBeforeUserTypeAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeUserTypeDelete",
+                "TO_MODULE_ID": "highloadblock",
+                "TO_CLASS": "\\Bitrix\\Highloadblock\\HighloadBlockTable",
+                "TO_METHOD": "OnBeforeUserTypeDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBeforeUserTypeDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "OnBeforeUserTypeDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBuildFilterFactoryMethods",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Filter\\FactoryMain",
+                "TO_METHOD": "onBuildFilterFactoryMethods",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBuildGlobalMenu",
+                "TO_MODULE_ID": "b24connector",
+                "TO_CLASS": "\\Bitrix\\B24Connector\\Helper",
+                "TO_METHOD": "onBuildGlobalMenu",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnBuildGlobalMenu",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnBuildGlobalMenu",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnChangeFile",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CMain",
+                "TO_METHOD": "OnChangeFileComponent",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnChangeFile",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "CSearch",
+                "TO_METHOD": "OnChangeFile",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnChangePermissions",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "CSearch",
+                "TO_METHOD": "OnChangeFilePermissions",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "onDeleteUserFieldValues",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "onDeleteUserFieldValues",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEndBufferContent",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityRedirect",
+                "TO_METHOD": "EndBufferContent",
+                "SORT": 1
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEndBufferContent",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityXSSDetect",
+                "TO_METHOD": "OnEndBufferContent",
+                "SORT": 9999
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEpilog",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "CSearchStatistic",
+                "TO_METHOD": "OnEpilog",
+                "SORT": 90
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditHandlers",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CEventFileman",
+                "TO_METHOD": "MakeFilemanObject",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditHandlers",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CEventForum",
+                "TO_METHOD": "MakeForumObject",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditHandlers",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CEventIBlock",
+                "TO_METHOD": "MakeIBlockObject",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditHandlers",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CEventMain",
+                "TO_METHOD": "MakeMainObject",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CEventFileman",
+                "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumEventLog",
+                "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlock",
+                "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CEventMain",
+                "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityFilter",
+                "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "\\Bitrix\\Security\\Mfa\\Otp",
+                "TO_METHOD": "getAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityAntiVirus",
+                "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnFileCopy",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnFileCopy",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnFileDelete",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumFiles",
+                "TO_METHOD": "OnFileDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnFileDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UI\\Viewer\\FilePreviewTable",
+                "TO_METHOD": "onFileDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnFileDelete",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Avatar\\Mask\\Item",
+                "TO_METHOD": "onFileDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnFileSave",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnFileSave",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnFindExternalUser",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServAuthDB",
+                "TO_METHOD": "OnFindExternalUser",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetFileSRC",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnGetFileSRC",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingContentOwner",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CRatingsComponentsBlog",
+                "TO_METHOD": "OnGetRatingContentOwner",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingContentOwner",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CRatingsComponentsForum",
+                "TO_METHOD": "OnGetRatingContentOwner",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingContentOwner",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CRatingsComponentsIBlock",
+                "TO_METHOD": "OnGetRatingContentOwner",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingContentOwner",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingsComponentsMain",
+                "TO_METHOD": "OnGetRatingContentOwner",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingRuleConfigs",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingRulesMain",
+                "TO_METHOD": "OnGetRatingRuleConfigs",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingRuleObjects",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingRulesMain",
+                "TO_METHOD": "OnGetRatingRuleObjects",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingsConfigs",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CRatingsComponentsBlog",
+                "TO_METHOD": "OnGetRatingConfigs",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingsConfigs",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CRatingsComponentsForum",
+                "TO_METHOD": "OnGetRatingConfigs",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingsConfigs",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingsComponentsMain",
+                "TO_METHOD": "OnGetRatingConfigs",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingsObjects",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CRatingsComponentsBlog",
+                "TO_METHOD": "OnGetRatingObject",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingsObjects",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CRatingsComponentsForum",
+                "TO_METHOD": "OnGetRatingObject",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGetRatingsObjects",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingsComponentsMain",
+                "TO_METHOD": "OnGetRatingObject",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "onGetUserFieldValues",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "onGetUserFieldValues",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGroupDelete",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CFileman",
+                "TO_METHOD": "OnGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGroupDelete",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumNew",
+                "TO_METHOD": "OnGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGroupDelete",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockRightsStorage",
+                "TO_METHOD": "OnGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGroupDelete",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlock",
+                "TO_METHOD": "OnGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGroupDelete",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "CSearch",
+                "TO_METHOD": "OnGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnGroupDelete",
+                "TO_MODULE_ID": "subscribe",
+                "TO_CLASS": "CPosting",
+                "TO_METHOD": "OnGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnLangDelete",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlock",
+                "TO_METHOD": "OnLangDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnLangDelete",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "CSearch",
+                "TO_METHOD": "OnLangDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnLanguageDelete",
+                "TO_MODULE_ID": "translate",
+                "TO_CLASS": "\\Bitrix\\Translate\\Index\\Internals\\PhraseFts",
+                "TO_METHOD": "onLanguageDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnMakeFileArray",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnMakeFileArray",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnModuleInstalled",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CFileman",
+                "TO_METHOD": "ClearComponentsListCache",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnModuleUpdate",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CFileman",
+                "TO_METHOD": "OnModuleUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnModuleUpdate",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "UpdateTools",
+                "TO_METHOD": "SetUpdateResult",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnPanelCreate",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CFileman",
+                "TO_METHOD": "OnPanelCreate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnPanelCreate",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUndo",
+                "TO_METHOD": "CheckNotifyMessage",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnPanelCreate",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "CSeoEventHandlers",
+                "TO_METHOD": "SeoOnPanelCreate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnPanelCreate",
+                "TO_MODULE_ID": "translate",
+                "TO_CLASS": "\\Bitrix\\Translate\\Ui\\Panel",
+                "TO_METHOD": "onPanelCreate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnPhysicalFileDelete",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorage",
+                "TO_METHOD": "OnFileDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnSetRatingsConfigs",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CRatingsComponentsBlog",
+                "TO_METHOD": "OnSetRatingConfigs",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnSetRatingsConfigs",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CRatingsComponentsForum",
+                "TO_METHOD": "OnSetRatingConfigs",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnSetRatingsConfigs",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatingsComponentsMain",
+                "TO_METHOD": "OnSetRatingConfigs",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnSiteDelete",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSitePath",
+                "TO_METHOD": "DeleteBySiteID",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "onSiteDelete",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Site",
+                "TO_METHOD": "onMainSiteDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnTaskOperationsChanged",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockRightsStorage",
+                "TO_METHOD": "OnTaskOperationsChanged",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUpdateCheck",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "UpdateTools",
+                "TO_METHOD": "SetUpdateError",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "onUpdateUserFieldValues",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "onUpdateUserFieldValues",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "onUserConsentProviderList",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Site\\Cookies",
+                "TO_METHOD": "onUserConsentProviderList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\BlogUser",
+                "TO_METHOD": "onUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumUser",
+                "TO_METHOD": "OnUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockRightsStorage",
+                "TO_METHOD": "OnUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CRatings",
+                "TO_METHOD": "OnUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "CSearchUser",
+                "TO_METHOD": "DeleteByUserID",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServAuthDB",
+                "TO_METHOD": "OnUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "subscribe",
+                "TO_CLASS": "CSubscription",
+                "TO_METHOD": "OnUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserDelete",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Main\\User",
+                "TO_METHOD": "onDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserLogin",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "UpdateTools",
+                "TO_METHOD": "CheckUpdates",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserLogin",
+                "TO_MODULE_ID": "vote",
+                "TO_CLASS": "Bitrix\\Vote\\User",
+                "TO_METHOD": "onUserLogin",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserLogout",
+                "TO_MODULE_ID": "subscribe",
+                "TO_CLASS": "CSubscription",
+                "TO_METHOD": "OnUserLogout",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CUserTypeVideo",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "\\Bitrix\\Fileman\\UserField\\Address",
+                "TO_METHOD": "getUserTypeDescription",
+                "SORT": 154
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "highloadblock",
+                "TO_CLASS": "CUserTypeHlblock",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeString",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 110
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeInteger",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 120
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeDouble",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 130
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeDateTime",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 140
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeDate",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 145
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeBoolean",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 150
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeUrl",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 155
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeFile",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 160
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeEnum",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 170
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeIBlockSection",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 180
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeIBlockElement",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 190
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserTypeStringFormatted",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\UrlPreview\\UrlPreviewUserType",
+                "TO_METHOD": "getUserTypeDescription",
+                "SORT": 210
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "Bitrix\\UI\\UserField\\Types\\RichTextType",
+                "TO_METHOD": "getUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "vote",
+                "TO_CLASS": "Bitrix\\Vote\\Uf\\VoteUserType",
+                "TO_METHOD": "getUserTypeDescription",
+                "SORT": 200
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeRightsCheck",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlockSection",
+                "TO_METHOD": "UserTypeRightsCheck",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeRightsCheck",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUser",
+                "TO_METHOD": "UserTypeRightsCheck",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "onVirtualClassBuildList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "Bitrix\\Iblock\\IblockTable",
+                "TO_METHOD": "compileAllEntities",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "mobile",
+                "MESSAGE_ID": "onMobileMenuStructureBuilt",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Mobile",
+                "TO_METHOD": "onMobileMenuStructureBuilt",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "mobile",
+                "MESSAGE_ID": "onMobileMenuStructureBuilt",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\MobileMenuManager",
+                "TO_METHOD": "onMobileMenuStructureBuilt",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "mobileapp",
+                "MESSAGE_ID": "OnBeforeAdminMobileMenuBuild",
+                "TO_MODULE_ID": "bitrixcloud",
+                "TO_CLASS": "CBitrixCloudMobile",
+                "TO_METHOD": "OnBeforeAdminMobileMenuBuild",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "clouds",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "iblock",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CTableSchema",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "perfmon",
+                "TO_CLASS": "perfmon",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "rest",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "search",
+                "TO_CLASS": "search",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "socialservices",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "subscribe",
+                "TO_CLASS": "subscribe",
+                "TO_METHOD": "OnGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "perfmon",
+                "MESSAGE_ID": "OnGetTableSchema",
+                "TO_MODULE_ID": "translate",
+                "TO_CLASS": "translate",
+                "TO_METHOD": "onGetTableSchema",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "pull",
+                "MESSAGE_ID": "OnGetDependentModule",
+                "TO_MODULE_ID": "mobileapp",
+                "TO_CLASS": "CMobileAppPullSchema",
+                "TO_METHOD": "OnGetDependentModule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "\\Bitrix\\Rest\\APAuth\\Password::OnDelete",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\APAuth\\PermissionTable",
+                "TO_METHOD": "onPasswordDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onBeforeApplicationUninstall",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Publicaction",
+                "TO_METHOD": "beforeRestApplicationDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onFindMethodDescription",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Engine\\RestManager",
+                "TO_METHOD": "onFindMethodDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestAppDelete",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Publicaction",
+                "TO_METHOD": "restApplicationDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestAppDelete",
+                "TO_MODULE_ID": "messageservice",
+                "TO_CLASS": "\\Bitrix\\MessageService\\RestService",
+                "TO_METHOD": "onRestAppDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestAppDelete",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\App",
+                "TO_METHOD": "onRestAppDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestAppInstall",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Rest\\EventHandlers\\RestAppInstall\\ResolveAppInstallRequestHandler",
+                "TO_METHOD": "handle",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestAppInstall",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\App",
+                "TO_METHOD": "OnRestAppInstall",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestApplicationConfigurationClear",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Configuration\\AppConfiguration",
+                "TO_METHOD": "onEventClearController",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationEntity",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Transfer\\AppConfiguration",
+                "TO_METHOD": "getEntityList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestApplicationConfigurationEntity",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Configuration\\AppConfiguration",
+                "TO_METHOD": "getEntityList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationEntity",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\MaskManifest",
+                "TO_METHOD": "onRestApplicationConfigurationEntity",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationExport",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Transfer\\AppConfiguration",
+                "TO_METHOD": "onEventExportController",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestApplicationConfigurationExport",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Configuration\\AppConfiguration",
+                "TO_METHOD": "onEventExportController",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationExport",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\MaskManifest",
+                "TO_METHOD": "onRestApplicationConfigurationExport",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationFinish",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Transfer\\AppConfiguration",
+                "TO_METHOD": "onFinish",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationGetManifest",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Transfer\\AppConfiguration",
+                "TO_METHOD": "getManifestList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestApplicationConfigurationGetManifest",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Configuration\\AppConfiguration",
+                "TO_METHOD": "getManifestList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationGetManifest",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\MaskManifest",
+                "TO_METHOD": "onRestApplicationConfigurationGetManifest",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationGetManifestSetting",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Transfer\\AppConfiguration",
+                "TO_METHOD": "onInitManifest",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationGetManifestSetting",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\MaskManifest",
+                "TO_METHOD": "onRestApplicationConfigurationGetManifestSetting",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationImport",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Transfer\\AppConfiguration",
+                "TO_METHOD": "onEventImportController",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestApplicationConfigurationImport",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Configuration\\AppConfiguration",
+                "TO_METHOD": "onEventImportController",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestApplicationConfigurationImport",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\MaskManifest",
+                "TO_METHOD": "onRestApplicationConfigurationImport",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestAppUpdate",
+                "TO_MODULE_ID": "messageservice",
+                "TO_CLASS": "\\Bitrix\\MessageService\\RestService",
+                "TO_METHOD": "onRestAppUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestCheckAuth",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\OAuth\\Auth",
+                "TO_METHOD": "onRestCheckAuth",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestCheckAuth",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\SessionAuth\\Auth",
+                "TO_METHOD": "onRestCheckAuth",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestCheckAuth",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\APAuth\\Auth",
+                "TO_METHOD": "onRestCheckAuth",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumRestService",
+                "TO_METHOD": "OnRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "onRestServiceBuildDescription",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Publicaction",
+                "TO_METHOD": "restBase",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Rest\\Handlers",
+                "TO_METHOD": "onRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "messageservice",
+                "TO_CLASS": "\\Bitrix\\MessageService\\RestService",
+                "TO_METHOD": "onRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Api\\User",
+                "TO_METHOD": "onRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "CBitrixRestEntity",
+                "TO_METHOD": "OnRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Api\\Placement",
+                "TO_METHOD": "onRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Api\\UserFieldType",
+                "TO_METHOD": "onRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Api\\Event",
+                "TO_METHOD": "onRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "OnBasketOrder",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvSession",
+                "TO_METHOD": "onBasketOrder",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "onBuildDiscountConditionInterfaceControls",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Discount\\UserConditionControl",
+                "TO_METHOD": "onBuildDiscountConditionInterfaceControls",
+                "SORT": 1000
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "OnOrderSave",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvSession",
+                "TO_METHOD": "onOrderSave",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "OnSaleBasketItemSaved",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Analytics\\Catalog",
+                "TO_METHOD": "catchCatalogBasket",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "onSaleDeductOrder",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvSession",
+                "TO_METHOD": "onSaleDeductOrder",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "onSaleDeliveryOrder",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvSession",
+                "TO_METHOD": "onSaleDeliveryOrder",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "OnSaleOrderPaid",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Analytics\\Catalog",
+                "TO_METHOD": "catchCatalogOrderPayment",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "OnSaleOrderSaved",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\Analytics\\Catalog",
+                "TO_METHOD": "catchCatalogOrder",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "onSalePayOrder",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvSession",
+                "TO_METHOD": "onSalePayOrder",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sale",
+                "MESSAGE_ID": "onSaleStatusOrder",
+                "TO_MODULE_ID": "seo",
+                "TO_CLASS": "\\Bitrix\\Seo\\AdvSession",
+                "TO_METHOD": "onSaleStatusOrder",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "search",
+                "MESSAGE_ID": "BeforeIndex",
+                "TO_MODULE_ID": "photogallery",
+                "TO_CLASS": "CRatingsComponentsPhotogallery",
+                "TO_METHOD": "BeforeIndex",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "search",
+                "MESSAGE_ID": "OnReindex",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSearch",
+                "TO_METHOD": "OnSearchReindex",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "search",
+                "MESSAGE_ID": "OnReindex",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumNew",
+                "TO_METHOD": "OnReindex",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "search",
+                "MESSAGE_ID": "OnReindex",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlock",
+                "TO_METHOD": "OnSearchReindex",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "search",
+                "MESSAGE_ID": "OnSearchGetURL",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "CIBlock",
+                "TO_METHOD": "OnSearchGetURL",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sender",
+                "MESSAGE_ID": "OnConnectorList",
+                "TO_MODULE_ID": "form",
+                "TO_CLASS": "\\Bitrix\\Form\\SenderEventHandler",
+                "TO_METHOD": "onConnectorListForm",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sender",
+                "MESSAGE_ID": "OnConnectorList",
+                "TO_MODULE_ID": "iblock",
+                "TO_CLASS": "\\Bitrix\\Iblock\\SenderEventHandler",
+                "TO_METHOD": "onConnectorListIblock",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sender",
+                "MESSAGE_ID": "OnConnectorList",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "\\Bitrix\\Main\\SenderEventHandler",
+                "TO_METHOD": "onConnectorListUser",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "sender",
+                "MESSAGE_ID": "OnConnectorList",
+                "TO_MODULE_ID": "subscribe",
+                "TO_CLASS": "Bitrix\\Subscribe\\SenderEventHandler",
+                "TO_METHOD": "onConnectorListSubscriber",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "seo",
+                "MESSAGE_ID": "onExtensionInstall",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Hook\\Page\\PixelFb",
+                "TO_METHOD": "changeBusinessPixel",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnBeforeSocNetFeaturesPermsAdd",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSearch",
+                "TO_METHOD": "OnBeforeSocNetFeaturesPermsAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnBeforeSocNetFeaturesPermsUpdate",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSearch",
+                "TO_METHOD": "OnBeforeSocNetFeaturesPermsUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onContentViewed",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Integration\\Socialnetwork\\ContentViewHandler",
+                "TO_METHOD": "onContentViewed",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onContentViewed",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "\\Bitrix\\Forum\\Integration\\Socialnetwork\\ContentViewHandler",
+                "TO_METHOD": "onContentViewed",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onFillSocNetFeaturesList",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\SocialNetwork",
+                "TO_METHOD": "onFillSocNetFeaturesList",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onFillSocNetMenu",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\SocialNetwork",
+                "TO_METHOD": "onFillSocNetMenu",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onLogCommentIndexGetContent",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Integration\\Socialnetwork\\LogComment",
+                "TO_METHOD": "onIndexGetContent",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onLogCommentIndexGetContent",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "\\Bitrix\\Forum\\Integration\\Socialnetwork\\LogComment",
+                "TO_METHOD": "onIndexGetContent",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onLogIndexGetContent",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "\\Bitrix\\Blog\\Integration\\Socialnetwork\\Log",
+                "TO_METHOD": "onIndexGetContent",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onLogIndexGetContent",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "\\Bitrix\\Forum\\Integration\\Socialnetwork\\Log",
+                "TO_METHOD": "onIndexGetContent",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetFeaturesAdd",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSearch",
+                "TO_METHOD": "SetSoNetFeatureIndexSearch",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetFeaturesPermsAdd",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSearch",
+                "TO_METHOD": "SetSoNetFeaturePermIndexSearch",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetFeaturesPermsUpdate",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSearch",
+                "TO_METHOD": "SetSoNetFeaturePermIndexSearch",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetFeaturesUpdate",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSearch",
+                "TO_METHOD": "SetSoNetFeatureIndexSearch",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onSocNetFeaturesUpdate",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\SocialNetwork",
+                "TO_METHOD": "onSocNetFeaturesUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetGroupDelete",
+                "TO_MODULE_ID": "blog",
+                "TO_CLASS": "CBlogSoNetPost",
+                "TO_METHOD": "OnGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetGroupDelete",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumUser",
+                "TO_METHOD": "OnSocNetGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "onSocNetGroupDelete",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "\\Bitrix\\Landing\\Connector\\SocialNetwork",
+                "TO_METHOD": "onSocNetGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetGroupDelete",
+                "TO_MODULE_ID": "photogallery",
+                "TO_CLASS": "\\Bitrix\\Photogallery\\Integration\\Socialnetwork\\Group",
+                "TO_METHOD": "onSocNetGroupDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetLogCommentDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserCounter",
+                "TO_METHOD": "OnSocNetLogCommentDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetLogDelete",
+                "TO_MODULE_ID": "main",
+                "TO_CLASS": "CUserCounter",
+                "TO_METHOD": "OnSocNetLogDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetLogFormatEvent",
+                "TO_MODULE_ID": "forum",
+                "TO_CLASS": "CForumMessage",
+                "TO_METHOD": "OnSocNetLogFormatEvent",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetUserToGroupAdd",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "Bitrix\\Ui\\EntityForm\\Scope",
+                "TO_METHOD": "handleMemberAddedToSocialGroup",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialnetwork",
+                "MESSAGE_ID": "OnSocNetUserToGroupUpdate",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "Bitrix\\Ui\\EntityForm\\Scope",
+                "TO_METHOD": "handleMemberAddedToSocialGroup",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialservices",
+                "MESSAGE_ID": "OnFindSocialservicesUser",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServAuthManager",
+                "TO_METHOD": "checkAbandonedUser",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialservices",
+                "MESSAGE_ID": "OnFindSocialservicesUser",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServAuthManager",
+                "TO_METHOD": "checkOldUser",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "socialservices",
+                "MESSAGE_ID": "OnUserInitialize",
+                "TO_MODULE_ID": "intranet",
+                "TO_CLASS": "CIntranetEventHandlers",
+                "TO_METHOD": "OnAfterUserInitialize",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "timeman",
+                "MESSAGE_ID": "OnAfterTMDayStart",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServAuthDB",
+                "TO_METHOD": "OnAfterTMDayStart",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "timeman",
+                "MESSAGE_ID": "OnAfterTMReportDailyAdd",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServAuthDB",
+                "TO_METHOD": "OnAfterTMReportDailyAdd",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "timeman",
+                "MESSAGE_ID": "OnTimeManShow",
+                "TO_MODULE_ID": "socialservices",
+                "TO_CLASS": "CSocServEventHandlers",
+                "TO_METHOD": "OnTimeManShow",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "ui",
+                "MESSAGE_ID": "onUIFormInitialize",
+                "TO_MODULE_ID": "location",
+                "TO_CLASS": "\\Bitrix\\Location\\Infrastructure\\EventHandler",
+                "TO_METHOD": "onUIFormInitialize",
+                "SORT": 100
+            }
+        ]
+    },
+    "warnings": [],
+    "upload": {
+        "present": true,
+        "scanned": 128,
+        "count": 1,
+        "php": [
+            "upload/audit-p0-test.php"
+        ],
+        "truncated": false
+    }
+}

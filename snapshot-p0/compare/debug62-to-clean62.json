@@ -1,0 +1,327 @@
+{
+    "format": "elv-bitrix-comparison/1",
+    "generated_at": "2026-12-15T18:03:58+00:00",
+    "before": {
+        "collected_at": "2026-12-15T17:56:35+00:00",
+        "docroot": "/var/www/html",
+        "summary": {
+            "score": 31,
+            "penalty": 69,
+            "critical": 1,
+            "warning": 9,
+            "info": 9,
+            "checks": 62,
+            "checks_ok": 35
+        }
+    },
+    "after": {
+        "collected_at": "2026-12-15T17:56:22+00:00",
+        "docroot": "/var/www/html",
+        "summary": {
+            "score": 46,
+            "penalty": 54,
+            "critical": 0,
+            "warning": 9,
+            "info": 9,
+            "checks": 62,
+            "checks_ok": 36
+        }
+    },
+    "delta": {
+        "score": 15,
+        "checks": 0,
+        "checks_ok": 1,
+        "critical": -1,
+        "warning": 0,
+        "info": 0
+    },
+    "findings": {
+        "new": [],
+        "closed": [
+            {
+                "id": "settings_php.debug",
+                "title": "Включена отладка исключений",
+                "severity": "critical",
+                "object": "bitrix/.settings.php → exception_handling.debug",
+                "recommendation": "Выключить debug на проде: он показывает пути, SQL и стек ошибок посетителю.",
+                "effort": "≈0,5 ч DevOps"
+            }
+        ],
+        "remaining": [
+            {
+                "id": "security.otp_enabled",
+                "title": "Двухфакторная авторизация выключена",
+                "severity": "warning",
+                "object": "Опция otp_enabled модуля security/main",
+                "recommendation": "Включить двухфакторную авторизацию и проверить вход на одном администраторе.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.otp_mandatory_using",
+                "title": "2FA не обязательна для администраторов",
+                "severity": "warning",
+                "object": "Опция otp_mandatory_using модуля security/main",
+                "recommendation": "Сделать 2FA обязательной для групп администраторов.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.otp_allow_recovery_codes",
+                "title": "Резервные коды 2FA запрещены",
+                "severity": "info",
+                "object": "Опция otp_allow_recovery_codes модуля security/main",
+                "recommendation": "Разрешить резервные коды: иначе потеря телефона блокирует вход администратора.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.session_db",
+                "title": "Сессии не хранятся в БД",
+                "severity": "info",
+                "object": "Опция session_db модуля security/main",
+                "recommendation": "Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.captcha_registration",
+                "title": "CAPTCHA при регистрации выключена",
+                "severity": "warning",
+                "object": "Опция captcha_registration модуля security/main",
+                "recommendation": "Включить CAPTCHA при регистрации или защитить форму внешним сервисом.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.captcha_restoring_password",
+                "title": "CAPTCHA при восстановлении пароля выключена",
+                "severity": "warning",
+                "object": "Опция captcha_restoring_password модуля security/main",
+                "recommendation": "Включить CAPTCHA при восстановлении пароля.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.secure_auth_forms",
+                "title": "Формы входа не защищены (secure_auth_forms)",
+                "severity": "warning",
+                "object": "Опция secure_auth_forms модуля security/main",
+                "recommendation": "Включить защиту форм входа (secure_auth_forms).",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.use_secure_password_cookies",
+                "title": "Cookie паролей без Secure",
+                "severity": "info",
+                "object": "Опция use_secure_password_cookies модуля security/main",
+                "recommendation": "Включить Secure-cookie для паролей, если сайт работает по HTTPS.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.event_log_login",
+                "title": "Журнал входов выключен",
+                "severity": "warning",
+                "object": "Опция event_log_login модуля security/main",
+                "recommendation": "Включить журнал успешных и неуспешных входов.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "sitemap.present",
+                "title": "robots.txt ссылается на карту, которой нет",
+                "severity": "warning",
+                "object": "https://example.by/sitemap.xml",
+                "recommendation": "Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.",
+                "effort": "≈0,5 ч SEO-специалиста"
+            },
+            {
+                "id": "htaccess.https_redirect",
+                "title": "В .htaccess нет редиректа на HTTPS",
+                "severity": "info",
+                "object": "/.htaccess",
+                "recommendation": "Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.",
+                "effort": "≈0,5 ч DevOps"
+            },
+            {
+                "id": "htaccess.limit_request_body",
+                "title": "Нет LimitRequestBody",
+                "severity": "info",
+                "object": "/.htaccess",
+                "recommendation": "Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.",
+                "effort": "≈0,5 ч DevOps"
+            },
+            {
+                "id": "htaccess.bitrix",
+                "title": "Нет bitrix/.htaccess",
+                "severity": "info",
+                "object": "/bitrix/.htaccess",
+                "recommendation": "Закрыть прямой доступ к служебным скриптам (deny from all), если веб-сервер это позволяет.",
+                "effort": "≈0,5 ч DevOps"
+            },
+            {
+                "id": "settings_php.cookies_secure",
+                "title": "Cookie не помечены Secure при работе по HTTPS",
+                "severity": "warning",
+                "object": "bitrix/.settings.php → cookies",
+                "recommendation": "Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.",
+                "effort": "≈0,5 ч DevOps"
+            },
+            {
+                "id": "settings_php.db_local",
+                "title": "База данных на отдельном сервере",
+                "severity": "info",
+                "object": "bitrix/.settings.php → connections",
+                "recommendation": "Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.",
+                "effort": "≈0,5 ч DevOps"
+            },
+            {
+                "id": "agents.crontab",
+                "title": "Агенты работают на хитах",
+                "severity": "info",
+                "object": "Настройки → Агенты → «Выполнять по cron»",
+                "recommendation": "Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.",
+                "effort": "≈1 ч разработчика"
+            },
+            {
+                "id": "security.sitecheck",
+                "title": "«Проверка системы» не запускалась",
+                "severity": "info",
+                "object": "Модуль main → Проверка системы",
+                "recommendation": "Запустить штатную проверку: она находит расхождения версий и прав.",
+                "effort": "≈0,5 ч администратора"
+            },
+            {
+                "id": "security.admin_policy",
+                "title": "Политика безопасности админов не задана",
+                "severity": "warning",
+                "object": "b_group.ID = 1 → SECURITY_POLICY",
+                "recommendation": "Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.",
+                "effort": "≈0,5 ч администратора"
+            }
+        ],
+        "severity_changed": []
+    },
+    "checks": {
+        "appeared": [],
+        "disappeared": [],
+        "status_changed": [
+            {
+                "id": "settings_php.debug",
+                "label": "Отладка исключений выключена",
+                "group": "Настройки PHP",
+                "status": "pass",
+                "value": "выключена",
+                "status_before": "critical"
+            }
+        ]
+    },
+    "domains": [
+        {
+            "group": "Безопасность",
+            "findings_before": 11,
+            "findings_after": 11,
+            "checks_before": 25,
+            "checks_after": 25,
+            "pass_before": 12,
+            "pass_after": 12
+        },
+        {
+            "group": "Файлы и веб-сервер",
+            "findings_before": 3,
+            "findings_after": 3,
+            "checks_before": 9,
+            "checks_after": 9,
+            "pass_before": 6,
+            "pass_after": 6
+        },
+        {
+            "group": "Настройки PHP",
+            "findings_before": 3,
+            "findings_after": 2,
+            "checks_before": 4,
+            "checks_after": 4,
+            "pass_before": 1,
+            "pass_after": 2
+        },
+        {
+            "group": "Индексация",
+            "findings_before": 1,
+            "findings_after": 1,
+            "checks_before": 4,
+            "checks_after": 4,
+            "pass_before": 3,
+            "pass_after": 3
+        },
+        {
+            "group": "Агенты",
+            "findings_before": 1,
+            "findings_after": 1,
+            "checks_before": 3,
+            "checks_after": 3,
+            "pass_before": 2,
+            "pass_after": 2
+        },
+        {
+            "group": "Шаблон",
+            "findings_before": 0,
+            "findings_after": 0,
+            "checks_before": 1,
+            "checks_after": 1,
+            "pass_before": 1,
+            "pass_after": 1
+        },
+        {
+            "group": "События",
+            "findings_before": 0,
+            "findings_after": 0,
+            "checks_before": 2,
+            "checks_after": 2,
+            "pass_before": 2,
+            "pass_after": 2
+        },
+        {
+            "group": "Снимок",
+            "findings_before": 0,
+            "findings_after": 0,
+            "checks_before": 2,
+            "checks_after": 2,
+            "pass_before": 2,
+            "pass_after": 2
+        },
+        {
+            "group": "Не проверялось",
+            "findings_before": 0,
+            "findings_after": 0,
+            "checks_before": 6,
+            "checks_after": 6,
+            "pass_before": 0,
+            "pass_after": 0
+        },
+        {
+            "group": "Кеш",
+            "findings_before": 0,
+            "findings_after": 0,
+            "checks_before": 2,
+            "checks_after": 2,
+            "pass_before": 2,
+            "pass_after": 2
+        },
+        {
+            "group": "Инфраструктура",
+            "findings_before": 0,
+            "findings_after": 0,
+            "checks_before": 1,
+            "checks_after": 1,
+            "pass_before": 1,
+            "pass_after": 1
+        },
+        {
+            "group": "База данных",
+            "findings_before": 0,
+            "findings_after": 0,
+            "checks_before": 3,
+            "checks_after": 3,
+            "pass_before": 3,
+            "pass_after": 3
+        }
+    ],
+    "notes": [
+        "Находка сравнивается по id: новый id — «появилась», пропавший — «закрыта», тот же id с другой критичностью — «изменилась».",
+        "Изменение оценки берётся из summary отчётов, а не пересчитывается: отчёт остаётся единственным источником оценки.",
+        "Новые проверки могут появиться из-за версии инструментов, а не из-за правок сайта: смотрите блок «Проверки»."
+    ]
+}

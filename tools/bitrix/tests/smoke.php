@@ -1,0 +1,613 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Дымовой тест инструментов: robots по группам, фильтры снимка, статусы отчёта.
+ *
+ *   php tools/bitrix/tests/smoke.php
+ *
+ * Ничего не трогает на сайте: собирает фикстуры во временном каталоге.
+ * Код выхода 0 — все проверки прошли, 1 — есть провал.
+ */
+
+require_once __DIR__ . '/../export-meta.php';
+require_once __DIR__ . '/../export-runtime.php';
+require_once __DIR__ . '/../make-snapshot.php';
+require_once __DIR__ . '/../make-report.php';
+require_once __DIR__ . '/../compare-reports.php';
+
+$fail = 0;
+$total = 0;
+
+function smoke_check(string $label, bool $ok, string $detail = ''): void
+{
+    global $fail, $total;
+    $total++;
+    if (!$ok) {
+        $fail++;
+    }
+    echo ($ok ? 'OK   ' : 'FAIL ') . $label . ($detail !== '' ? ' — ' . $detail : '') . PHP_EOL;
+}
+
+function smoke_rm(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $file) {
+        $file->isDir() && !$file->isLink() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
+    }
+    @rmdir($dir);
+}
+
+$root = rtrim(sys_get_temp_dir(), '/\\') . '/elv-smoke-' . bin2hex(random_bytes(4));
+@mkdir($root, 0777, true);
+
+// 1. robots.txt: правила считаются по группам User-agent.
+$robotsCases = [
+    'badbot' => [
+        "User-agent: *\nDisallow: /bitrix/\nAllow: /\n\nUser-agent: BadBot\nDisallow: /\n",
+        ['blocks_all' => false, 'blocks_all_bots' => 1, 'closes_admin' => true],
+    ],
+    'all-closed' => ["User-agent: *\nDisallow: /\n", ['blocks_all' => true, 'blocks_all_bots' => 0]],
+    'allow-root' => ["User-agent: *\nDisallow: /\nAllow: /\n", ['blocks_all' => false]],
+    'no-ua' => ["Disallow: /bitrix/\nDisallow: /search\n", ['blocks_all' => false, 'closes_admin' => true, 'closes_service' => true, 'user_agents' => ['*']]],
+    'yandex-closed' => ["User-agent: *\nDisallow:\n\nUser-agent: Yandex\nDisallow: /\n", ['blocks_all' => true]],
+];
+foreach ($robotsCases as $name => [$text, $expect]) {
+    $dir = $root . '/robots-' . $name;
+    @mkdir($dir, 0777, true);
+    file_put_contents($dir . '/robots.txt', $text);
+    $parsed = elv_runtime_parse_robots($dir);
+    foreach ($expect as $key => $want) {
+        smoke_check(
+            'robots ' . $name . ': ' . $key,
+            ($parsed[$key] ?? null) === $want,
+            'ждали ' . json_encode($want, JSON_UNESCAPED_UNICODE) . ', получили ' . json_encode($parsed[$key] ?? null, JSON_UNESCAPED_UNICODE)
+        );
+    }
+    smoke_check('robots ' . $name . ': группы разобраны', ($parsed['groups'] ?? []) !== []);
+}
+
+// 2. Снимок: кеш-каталоги и аудит-файлы не попадают в архив, классы остаются.
+$site = $root . '/site';
+@mkdir($site . '/bitrix/templates/.default', 0777, true);
+@mkdir($site . '/local/modules/vendor/lib/cache', 0777, true);
+@mkdir($site . '/local/php_interface', 0777, true);
+@mkdir($site . '/local/cache', 0777, true);
+@mkdir($site . '/local/tmp', 0777, true);
+@mkdir($site . '/upload', 0777, true);
+@mkdir($site . '/elv-audit/tools', 0777, true);
+file_put_contents($site . '/local/modules/vendor/lib/cache/Class.php', "<?php class V { const OK = 1; }\n");
+file_put_contents($site . '/local/php_interface/init.php', "<?php // agent\n");
+file_put_contents($site . '/local/cache/page.html', 'cache');
+file_put_contents($site . '/local/tmp/x.tmp', 'tmp');
+file_put_contents($site . '/upload/big.php', 'php');
+file_put_contents($site . '/.env', 'SECRET=1');
+file_put_contents($site . '/index.php', 'public');
+file_put_contents($site . '/elv-audit.php', "<?php const ELV_AUDIT_KEY = 'smoke-test-key';\n");
+file_put_contents($site . '/elv-audit/tools/make-snapshot.php', 'tool');
+
+$archive = $root . '/snapshot.tar.gz';
+$code = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $site,
+    '--out=' . $archive,
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--no-report',
+]);
+smoke_check('снимок собран', $code === 0 && is_file($archive), 'код ' . $code);
+
+$entries = [];
+if (is_file($archive)) {
+    try {
+        foreach (new RecursiveIteratorIterator(new PharData($archive)) as $file) {
+            $entries[] = str_replace('\\', '/', $file->getPathname());
+        }
+    } catch (Throwable $e) {
+        smoke_check('архив читается', false, $e->getMessage());
+    }
+}
+$joined = implode("\n", $entries);
+smoke_check('local/.../lib/cache/Class.php сохранён', str_contains($joined, 'lib/cache/Class.php'));
+smoke_check('local/cache не попал', !str_contains($joined, '/local/cache/'));
+smoke_check('local/tmp не попал', !str_contains($joined, '/local/tmp/'));
+smoke_check('.env не попал', !str_contains($joined, '/.env'));
+smoke_check('upload не попал', !str_contains($joined, '/upload/'));
+smoke_check('elv-audit.php не попал', !str_contains($joined, '/elv-audit.php'));
+smoke_check('elv-audit/ не попал', !str_contains($joined, '/elv-audit/'));
+
+// 2b. Живое дерево upload: PHP-файлы считаются, чистый каталог даёт 0.
+$uploadScan = elv_runtime_upload_php($site);
+smoke_check(
+    'upload: php-файл найден',
+    ($uploadScan['present'] ?? false) === true && ($uploadScan['count'] ?? -1) === 1,
+    json_encode($uploadScan, JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'upload: путь в списке',
+    str_contains((string)($uploadScan['php'][0] ?? ''), 'upload/big.php'),
+    (string)($uploadScan['php'][0] ?? '')
+);
+$cleanSite = $root . '/clean-site';
+@mkdir($cleanSite . '/upload/iblock', 0777, true);
+file_put_contents($cleanSite . '/upload/iblock/a.jpg', 'img');
+$cleanScan = elv_runtime_upload_php($cleanSite);
+smoke_check(
+    'upload: чистый каталог — 0 php',
+    ($cleanScan['present'] ?? false) === true && ($cleanScan['count'] ?? -1) === 0,
+    json_encode($cleanScan, JSON_UNESCAPED_UNICODE)
+);
+$missingScan = elv_runtime_upload_php($root . '/missing-site');
+smoke_check('upload: каталога нет — present=false', ($missingScan['present'] ?? true) === false);
+
+// 2c. dbconn.php: константы читаются как текст, пароли в выгрузку не попадают.
+$dbconnSite = $root . '/dbconn-site';
+@mkdir($dbconnSite . '/bitrix/php_interface', 0777, true);
+file_put_contents(
+    $dbconnSite . '/bitrix/php_interface/dbconn.php',
+    "<?php\n\$DBLogin = 'root';\n\$DBPassword = 'secret-pass-123';\n"
+    . "define('BX_CRONTAB_SUPPORT', true);\ndefine('DBDebug', false);\ndefine('BX_FILE_PERMISSIONS', 0644);\n"
+);
+$dbconn = elv_runtime_dbconn($dbconnSite);
+$dbconnByName = [];
+foreach (($dbconn['constants'] ?? []) as $constant) {
+    $dbconnByName[(string)$constant['name']] = $constant;
+}
+smoke_check(
+    'dbconn: три константы найдены',
+    ($dbconn['present'] ?? false) === true && count($dbconnByName) === 3,
+    'найдено ' . count($dbconnByName)
+);
+smoke_check(
+    'dbconn: значения true/false/0644',
+    ($dbconnByName['BX_CRONTAB_SUPPORT']['value'] ?? null) === true
+        && ($dbconnByName['DBDebug']['value'] ?? null) === false
+        && ($dbconnByName['BX_FILE_PERMISSIONS']['value'] ?? null) === 420
+        && ($dbconnByName['BX_FILE_PERMISSIONS']['literal'] ?? '') === '0644',
+    json_encode($dbconnByName, JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'dbconn: пароль в выгрузке отсутствует',
+    !str_contains(json_encode($dbconn, JSON_UNESCAPED_UNICODE), 'secret-pass-123')
+        && !str_contains(json_encode($dbconn, JSON_UNESCAPED_UNICODE), 'DBPassword'),
+    'в выгрузке есть строка пароля'
+);
+$dbconnMissing = elv_runtime_dbconn($root . '/missing-site');
+smoke_check('dbconn: файла нет — present=false', ($dbconnMissing['present'] ?? true) === false);
+$exprSite = $root . '/dbconn-expr';
+@mkdir($exprSite . '/bitrix/php_interface', 0777, true);
+file_put_contents(
+    $exprSite . '/bitrix/php_interface/dbconn.php',
+    "<?php\ndefine('DBDebug', getenv('DB_DEBUG'));\n"
+);
+$expr = elv_runtime_dbconn($exprSite);
+smoke_check(
+    'dbconn: выражение не вычисляется',
+    is_array($expr['constants'][0] ?? null)
+        && array_key_exists('value', $expr['constants'][0])
+        && $expr['constants'][0]['value'] === null
+        && ($expr['constants'][0]['literal'] ?? '') === 'expression',
+    json_encode($expr['constants'][0] ?? [], JSON_UNESCAPED_UNICODE)
+);
+
+// 3. Отчёт без runtime и DDL: no_data вместо ложных «норма» и «внимание».
+$payload = $root . '/payload';
+@mkdir($payload, 0777, true);
+if (is_file($archive)) {
+    try {
+        (new PharData($archive))->extractTo($payload);
+    } catch (Throwable $e) {
+        smoke_check('архив распакован', false, $e->getMessage());
+    }
+}
+$snapshotDir = $payload . '/bitrix-snapshot';
+if (is_dir($snapshotDir)) {
+    elv_report_generate($snapshotDir);
+    $findings = json_decode((string)file_get_contents($snapshotDir . '/data/findings.json'), true);
+    $byId = [];
+    foreach (($findings['checks'] ?? []) as $check) {
+        $byId[(string)$check['id']] = $check;
+    }
+    foreach (['security.checks', 'security.checks_total', 'robots.data', 'db.schema'] as $id) {
+        smoke_check('отчёт ' . $id . ': no_data', ($byId[$id]['status'] ?? '') === 'no_data', (string)($byId[$id]['status'] ?? ''));
+    }
+    $notChecked = 0;
+    $falseSecurityFinding = false;
+    foreach (($findings['checks'] ?? []) as $check) {
+        if (($check['status'] ?? '') === 'not_checked') {
+            $notChecked++;
+        }
+    }
+    foreach (($findings['findings'] ?? []) as $finding) {
+        if (($finding['title'] ?? '') === 'Чек-лист безопасности не собран') {
+            $falseSecurityFinding = true;
+        }
+    }
+    smoke_check('блок «Не проверялось»: 6 пунктов', $notChecked === 6, 'найдено ' . $notChecked);
+    smoke_check('нет находки про отсутствие runtime', !$falseSecurityFinding);
+    smoke_check('checks_ok не считает no_data нормой', (int)($findings['summary']['checks_ok'] ?? 0) === 2, 'checks_ok=' . (int)($findings['summary']['checks_ok'] ?? 0));
+} else {
+    smoke_check('снимок распакован', false);
+}
+
+// 3b. Отчёт: MyISAM в DDL и php в upload дают ожидаемые проверки.
+$checksSnap = $root . '/checks-snapshot';
+@mkdir($checksSnap . '/data', 0777, true);
+file_put_contents($checksSnap . '/manifest.json', json_encode([
+    'format' => 'elv-bitrix-snapshot/1',
+    'db_schema' => 'mysqldump',
+    'counts' => ['db_tables' => 1],
+    'files' => 1,
+    'code_bytes' => 1,
+], JSON_UNESCAPED_UNICODE));
+file_put_contents(
+    $checksSnap . '/db_schema.sql',
+    "CREATE TABLE `b_demo` (\n  `ID` int NOT NULL\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;\n"
+);
+file_put_contents($checksSnap . '/data/runtime.json', json_encode([
+    'htaccess' => [
+        'root' => ['present' => true, 'rewrite_rules' => 1, 'no_indexes' => true, 'limit_request_body' => true],
+        'upload' => ['present' => true, 'php_disabled' => true, 'bytes' => 100],
+        'bitrix' => ['present' => true],
+    ],
+    'upload' => ['present' => true, 'scanned' => 2, 'count' => 1, 'php' => ['upload/x.php'], 'truncated' => false],
+], JSON_UNESCAPED_UNICODE));
+$checkReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$checkById = [];
+foreach ($checkReport['checks'] as $check) {
+    $checkById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт db.engine_myisam: MyISAM найден',
+    ($checkById['db.engine_myisam']['status'] ?? '') === 'warning',
+    (string)($checkById['db.engine_myisam']['status'] ?? '')
+);
+smoke_check(
+    'отчёт upload.php_files: php в upload найден',
+    ($checkById['upload.php_files']['status'] ?? '') === 'warning',
+    (string)($checkById['upload.php_files']['status'] ?? '')
+);
+
+// 3c. База данных по runtime: размеры, зависшая очередь, администраторы.
+$runtimeBase = [
+    'htaccess' => [
+        'root' => ['present' => true, 'rewrite_rules' => 1, 'no_indexes' => true, 'limit_request_body' => true],
+        'upload' => ['present' => true, 'php_disabled' => true, 'bytes' => 100],
+        'bitrix' => ['present' => true],
+    ],
+    'upload' => ['present' => true, 'scanned' => 2, 'count' => 0, 'php' => [], 'truncated' => false],
+];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($runtimeBase + [
+    'db' => [
+        'size' => [
+            'available' => true,
+            'database' => 'elv_test',
+            'tables' => 457,
+            'rows_approx' => 120000,
+            'data_bytes' => 3 * 1024 * 1024,
+            'index_bytes' => 1024 * 1024,
+            'total_bytes' => 4 * 1024 * 1024,
+            'top' => [
+                ['name' => 'b_iblock_element', 'engine' => 'InnoDB', 'rows' => 90000, 'data_bytes' => 2 * 1024 * 1024, 'index_bytes' => 1024 * 1024, 'total_bytes' => 3 * 1024 * 1024],
+            ],
+        ],
+        'event_queue' => [
+            'present' => true,
+            'total' => 12,
+            'pending' => 4,
+            'stuck' => 2,
+            'older_than_hours' => 24,
+            'oldest_pending' => '2026-12-10 03:00:00',
+        ],
+        'admins' => [
+            'available' => true,
+            'admins' => 3,
+            'never_logged_in' => [5],
+            'stale' => [['id' => 3, 'days' => 240]],
+            'stale_days' => 180,
+        ],
+    ],
+], JSON_UNESCAPED_UNICODE));
+$dbReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$dbById = [];
+foreach ($dbReport['checks'] as $check) {
+    $dbById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт db.size: размер и крупнейшая таблица',
+    ($dbById['db.size']['status'] ?? '') === 'pass'
+        && str_contains((string)($dbById['db.size']['value'] ?? ''), '4.00 МБ')
+        && str_contains((string)($dbById['db.size']['value'] ?? ''), 'b_iblock_element'),
+    (string)($dbById['db.size']['value'] ?? '')
+);
+smoke_check(
+    'отчёт db.event_queue: зависшая очередь — warning',
+    ($dbById['db.event_queue']['status'] ?? '') === 'warning'
+        && str_contains((string)($dbById['db.event_queue']['value'] ?? ''), 'зависло 2'),
+    (string)($dbById['db.event_queue']['value'] ?? '')
+);
+smoke_check(
+    'отчёт db.admins_login: администратор без входа — warning',
+    ($dbById['db.admins_login']['status'] ?? '') === 'warning'
+        && str_contains((string)($dbById['db.admins_login']['value'] ?? ''), 'без входа: 1'),
+    (string)($dbById['db.admins_login']['value'] ?? '')
+);
+
+// Чистая база: очередь пуста, все администраторы входили — проверки проходят.
+$cleanDb = $runtimeBase;
+$cleanDb['db'] = [
+    'size' => ['available' => true, 'tables' => 1, 'rows_approx' => 0, 'data_bytes' => 0, 'index_bytes' => 0, 'total_bytes' => 0, 'top' => []],
+    'event_queue' => ['present' => true, 'total' => 0, 'pending' => 0, 'stuck' => 0, 'older_than_hours' => 24, 'oldest_pending' => null],
+    'admins' => ['available' => true, 'admins' => 2, 'never_logged_in' => [], 'stale' => [], 'stale_days' => 180],
+];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($cleanDb, JSON_UNESCAPED_UNICODE));
+$cleanDbReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$cleanDbById = [];
+foreach ($cleanDbReport['checks'] as $check) {
+    $cleanDbById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт db.event_queue: пустая очередь — pass',
+    ($cleanDbById['db.event_queue']['status'] ?? '') === 'pass',
+    (string)($cleanDbById['db.event_queue']['status'] ?? '')
+);
+smoke_check(
+    'отчёт db.admins_login: все входили — pass',
+    ($cleanDbById['db.admins_login']['status'] ?? '') === 'pass',
+    (string)($cleanDbById['db.admins_login']['status'] ?? '')
+);
+
+// Снимок без раздела db: честный no_data, а не «норма».
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($runtimeBase, JSON_UNESCAPED_UNICODE));
+$oldDbReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
+$oldDbById = [];
+foreach ($oldDbReport['checks'] as $check) {
+    $oldDbById[(string)$check['id']] = $check;
+}
+$noDataIds = [];
+foreach (['db.size', 'db.event_queue', 'db.admins_login'] as $id) {
+    if (($oldDbById[$id]['status'] ?? '') === 'no_data' && trim((string)($oldDbById[$id]['reason'] ?? '')) !== '') {
+        $noDataIds[] = $id;
+    }
+}
+$missingNoData = array_values(array_diff(['db.size', 'db.event_queue', 'db.admins_login'], $noDataIds));
+smoke_check(
+    'отчёт db.*: без раздела db — три no_data с причиной',
+    $missingNoData === [],
+    $missingNoData === [] ? '' : 'не no_data: ' . implode(', ', $missingNoData)
+);
+smoke_check(
+    'размер: 0 байт и 1.5 КБ',
+    elv_report_size(0) === '0 байт' && elv_report_size(1536) === '1.50 КБ',
+    elv_report_size(0) . ', ' . elv_report_size(1536)
+);
+
+// 4. Карточка находки: домен, рекомендация, последствие, трудозатраты, перепроверка.
+$b = new ElvReportBuilder();
+$b->check('smoke.finding', 'Безопасность', 'Тестовая проверка', 'плохо', false, 'warning', [
+    'title' => 'Тестовая находка',
+    'recommendation' => 'Включить настройку',
+    'recheck' => 'Открыть настройки',
+]);
+$card = $b->findings[0] ?? [];
+$missing = [];
+foreach (['domain', 'recommendation', 'effect', 'effort', 'recheck'] as $field) {
+    if (trim((string)($card[$field] ?? '')) === '') {
+        $missing[] = $field;
+    }
+}
+smoke_check('карточка находки: поля заполнены', $missing === [], 'пусто: ' . implode(', ', $missing));
+smoke_check('карточка находки: домен группы', ($card['domain'] ?? '') === 'security', 'domain=' . (string)($card['domain'] ?? ''));
+
+$b->check('smoke.no_data', 'Не проверялось', 'Тест без данных', 'нет доступа', false, 'info', null, 'no_data');
+$noData = $b->checks[array_key_last($b->checks)];
+smoke_check('no_data: причина указана', trim((string)($noData['reason'] ?? '')) !== '');
+
+$b->check('smoke.not_checked', 'Не проверялось', 'Тест без проверки', 'нет SSH', false, 'info', null, 'not_checked', 'нет доступа к серверу');
+$notChecked = $b->checks[array_key_last($b->checks)];
+smoke_check('not_checked: причина из аргумента', ($notChecked['reason'] ?? '') === 'нет доступа к серверу', (string)($notChecked['reason'] ?? ''));
+
+// 5. Ручной чек-лист: слои, поля, статусы, уникальность, раздел в отчёте.
+$layers = elv_report_manual_layers();
+$manualItems = elv_report_manual_checklist();
+$manualMissing = [];
+$manualIds = [];
+$manualStatuses = [];
+$layerHits = [];
+foreach ($manualItems as $index => $item) {
+    foreach (['id', 'layer', 'item', 'where', 'expect', 'status', 'why'] as $field) {
+        if (trim((string)($item[$field] ?? '')) === '') {
+            $manualMissing[] = $index . ':' . $field;
+        }
+    }
+    $manualIds[] = (string)($item['id'] ?? '');
+    $manualStatuses[(string)($item['status'] ?? '')] = true;
+    $layerHits[(string)($item['layer'] ?? '')] = true;
+}
+smoke_check('ручной чек-лист: поля заполнены', $manualMissing === [], 'пусто: ' . implode(', ', $manualMissing));
+smoke_check('ручной чек-лист: 18 пунктов в 4 слоях', count($manualItems) === 18 && count($layerHits) === count($layers), 'пунктов ' . count($manualItems) . ', слоёв ' . count($layerHits));
+smoke_check('ручной чек-лист: id уникальны', count(array_unique($manualIds)) === count($manualIds));
+smoke_check('ручной чек-лист: статусы manual и not_checked', isset($manualStatuses['manual'], $manualStatuses['not_checked']) && count($manualStatuses) === 2, implode(', ', array_keys($manualStatuses)));
+$findings = is_array($findings ?? null) ? $findings : [];
+$manualInReport = is_array($findings['manual']['items'] ?? null) ? $findings['manual']['items'] : [];
+smoke_check('отчёт: ручной чек-лист в findings.json', count($manualInReport) === count($manualItems), 'в отчёте ' . count($manualInReport));
+
+// 6. Сравнение отчётов: новые, закрытые, оставшиеся, смена критичности и проверок.
+$cmpBefore = [
+    'snapshot' => ['collected_at' => '2026-01-01T00:00:00+00:00', 'docroot' => '/site'],
+    'summary' => ['score' => 40, 'checks' => 10, 'checks_ok' => 5, 'critical' => 1, 'warning' => 2, 'info' => 1],
+    'checks' => [
+        ['id' => 'a', 'group' => 'Безопасность', 'label' => 'A', 'value' => 'x', 'status' => 'pass'],
+        ['id' => 'b', 'group' => 'Безопасность', 'label' => 'B', 'value' => 'y', 'status' => 'warning'],
+        ['id' => 'gone', 'group' => 'Кеш', 'label' => 'Gone', 'value' => 'z', 'status' => 'pass'],
+    ],
+    'findings' => [
+        ['id' => 'f.keep', 'group' => 'Безопасность', 'severity' => 'warning', 'title' => 'Keep', 'object' => 'o1', 'recommendation' => 'r1', 'effort' => 'e1'],
+        ['id' => 'f.closed', 'group' => 'Безопасность', 'severity' => 'critical', 'title' => 'Closed', 'object' => 'o2', 'recommendation' => 'r2', 'effort' => 'e2'],
+        ['id' => 'f.sev', 'group' => 'Кеш', 'severity' => 'info', 'title' => 'Sev', 'object' => 'o3', 'recommendation' => 'r3', 'effort' => 'e3'],
+    ],
+];
+$cmpAfter = [
+    'snapshot' => ['collected_at' => '2026-01-02T00:00:00+00:00', 'docroot' => '/site'],
+    'summary' => ['score' => 55, 'checks' => 11, 'checks_ok' => 6, 'critical' => 0, 'warning' => 3, 'info' => 1],
+    'checks' => [
+        ['id' => 'a', 'group' => 'Безопасность', 'label' => 'A', 'value' => 'x', 'status' => 'pass'],
+        ['id' => 'b', 'group' => 'Безопасность', 'label' => 'B', 'value' => 'y', 'status' => 'info'],
+        ['id' => 'new', 'group' => 'Кеш', 'label' => 'New', 'value' => 'v', 'status' => 'pass'],
+    ],
+    'findings' => [
+        ['id' => 'f.keep', 'group' => 'Безопасность', 'severity' => 'warning', 'title' => 'Keep', 'object' => 'o1', 'recommendation' => 'r1', 'effort' => 'e1'],
+        ['id' => 'f.sev', 'group' => 'Кеш', 'severity' => 'warning', 'title' => 'Sev', 'object' => 'o3', 'recommendation' => 'r3', 'effort' => 'e3'],
+        ['id' => 'f.new', 'group' => 'Кеш', 'severity' => 'critical', 'title' => 'New', 'object' => 'o4', 'recommendation' => 'r4', 'effort' => 'e4'],
+    ],
+];
+$cmp = elv_compare_reports($cmpBefore, $cmpAfter);
+$cmpIds = static function (array $rows): array {
+    return array_map(static fn(array $row): string => (string)($row['id'] ?? ''), $rows);
+};
+smoke_check('сравнение: новая находка', $cmpIds($cmp['findings']['new']) === ['f.new'], implode(',', $cmpIds($cmp['findings']['new'])));
+smoke_check('сравнение: закрытая находка', $cmpIds($cmp['findings']['closed']) === ['f.closed'], implode(',', $cmpIds($cmp['findings']['closed'])));
+smoke_check('сравнение: оставшаяся находка', $cmpIds($cmp['findings']['remaining']) === ['f.keep'], implode(',', $cmpIds($cmp['findings']['remaining'])));
+$sev = $cmp['findings']['severity_changed'][0] ?? [];
+smoke_check(
+    'сравнение: смена критичности',
+    count($cmp['findings']['severity_changed']) === 1 && ($sev['id'] ?? '') === 'f.sev'
+        && ($sev['severity_before'] ?? '') === 'info' && ($sev['severity'] ?? '') === 'warning',
+    (string)($sev['id'] ?? '') . ': ' . (string)($sev['severity_before'] ?? '') . '→' . (string)($sev['severity'] ?? '')
+);
+smoke_check(
+    'сравнение: дельта из summary',
+    (int)($cmp['delta']['score'] ?? 0) === 15 && (int)($cmp['delta']['critical'] ?? 0) === -1
+        && (int)($cmp['delta']['checks'] ?? 0) === 1 && (int)($cmp['delta']['checks_ok'] ?? 0) === 1,
+    json_encode($cmp['delta'], JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'сравнение: проверки появились, исчезли, сменили статус',
+    $cmpIds($cmp['checks']['appeared']) === ['new']
+        && $cmpIds($cmp['checks']['disappeared']) === ['gone']
+        && ($cmp['checks']['status_changed'][0]['id'] ?? '') === 'b'
+        && ($cmp['checks']['status_changed'][0]['status_before'] ?? '') === 'warning',
+    'appeared ' . count($cmp['checks']['appeared']) . ', disappeared ' . count($cmp['checks']['disappeared']) . ', changed ' . count($cmp['checks']['status_changed'])
+);
+$domains = [];
+foreach ($cmp['domains'] as $domain) {
+    $domains[(string)$domain['group']] = $domain;
+}
+smoke_check(
+    'сравнение: домены считают находки и проверки',
+    (int)($domains['Кеш']['findings_before'] ?? -1) === 1 && (int)($domains['Кеш']['findings_after'] ?? -1) === 2
+        && (int)($domains['Безопасность']['checks_before'] ?? -1) === 2 && (int)($domains['Безопасность']['checks_after'] ?? -1) === 2,
+    json_encode(array_keys($domains), JSON_UNESCAPED_UNICODE)
+);
+$self = elv_compare_reports($checkReport, $checkReport);
+smoke_check(
+    'сравнение: отчёт сам с собой — без изменений',
+    $self['findings']['new'] === [] && $self['findings']['closed'] === []
+        && $self['findings']['severity_changed'] === [] && $self['checks']['status_changed'] === []
+        && $self['checks']['appeared'] === [] && $self['checks']['disappeared'] === []
+        && (int)$self['delta']['score'] === 0,
+    'new ' . count($self['findings']['new']) . ', closed ' . count($self['findings']['closed'])
+);
+try {
+    $loaded = elv_compare_load($checksSnap);
+    smoke_check('сравнение: снимок читается по каталогу', ($loaded['format'] ?? '') === ELV_REPORT_FORMAT, (string)($loaded['format'] ?? ''));
+} catch (Throwable $e) {
+    smoke_check('сравнение: снимок читается по каталогу', false, $e->getMessage());
+}
+$cmpHtml = elv_compare_render_html($cmp);
+$cmpJson = elv_compare_json($cmp);
+$cmpDecoded = json_decode($cmpJson, true);
+smoke_check(
+    'сравнение: HTML и JSON собираются',
+    str_contains($cmpHtml, 'Сравнение отчётов')
+        && str_contains($cmpHtml, 'Новые находки')
+        && ($cmpDecoded['format'] ?? '') === ELV_COMPARE_FORMAT
+        && (int)($cmpDecoded['delta']['score'] ?? 0) === 15,
+    'HTML ' . strlen($cmpHtml) . ' байт, JSON ' . strlen($cmpJson) . ' байт'
+);
+
+// 7. Реестр работ: строки, статусы, CSV для Excel и Markdown.
+$registryRows = elv_report_registry_rows($checkReport);
+$registrySum = elv_report_registry_summary($registryRows);
+smoke_check(
+    'реестр: находки + ручной чек-лист',
+    count($registryRows) === count($checkReport['findings']) + count($checkReport['manual']['items'])
+        && $registrySum['auto'] === count($checkReport['findings'])
+        && $registrySum['manual'] === count($checkReport['manual']['items']),
+    'строк ' . count($registryRows) . ', авто ' . $registrySum['auto'] . ', ручных ' . $registrySum['manual']
+);
+smoke_check(
+    'реестр: по умолчанию находки открыты',
+    $registrySum['open'] === count($checkReport['findings']) && $registrySum['fixed'] === 0 && $registrySum['accepted'] === 0,
+    json_encode($registrySum, JSON_UNESCAPED_UNICODE)
+);
+$statusMap = [];
+$findingIds = array_map(static fn(array $finding): string => (string)($finding['id'] ?? ''), $checkReport['findings']);
+if (isset($findingIds[0])) {
+    $statusMap[$findingIds[0]] = 'fixed';
+}
+if (isset($findingIds[1])) {
+    $statusMap[$findingIds[1]] = 'accepted';
+}
+$statusMap['missing.finding'] = 'fixed';
+$statusMap[$findingIds[0] . '_typo'] = 'bogus';
+$statusPage = elv_report_registry_rows($checkReport, $statusMap);
+$statusSum = elv_report_registry_summary($statusPage);
+smoke_check(
+    'реестр: статусы из карты, неизвестные id и значения игнорируются',
+    $statusSum['fixed'] === 1 && $statusSum['accepted'] === 1
+        && $statusSum['open'] === count($checkReport['findings']) - 2
+        && count($statusPage) === count($registryRows),
+    json_encode($statusSum, JSON_UNESCAPED_UNICODE)
+);
+$csv = elv_report_registry_csv($statusPage);
+$csvLines = explode("\r\n", rtrim($csv, "\r\n"));
+smoke_check(
+    'реестр CSV: BOM, «;», CRLF, шапка и строки',
+    str_starts_with($csv, "\xEF\xBB\xBF")
+        && count($csvLines) === count($statusPage) + 1
+        && str_contains($csvLines[0], 'Проблема;Где;')
+        && str_contains($csv, 'исправлен')
+        && str_contains($csv, 'принят'),
+    'строк ' . count($csvLines) . ', BOM ' . (str_starts_with($csv, "\xEF\xBB\xBF") ? 'да' : 'нет')
+);
+$md = elv_report_registry_md($statusPage, $checkReport);
+smoke_check(
+    'реестр Markdown: два раздела и статусы',
+    str_contains($md, '# Реестр работ и акт приёмки')
+        && str_contains($md, '## Находки автоматических проверок')
+        && str_contains($md, '## Ручной чек-лист')
+        && substr_count($md, "\n| ") === count($statusPage) + 2
+        && str_contains($md, 'исправлен'),
+    substr_count($md, "\n| ") . ' строк таблиц'
+);
+try {
+    smoke_check(
+        'реестр: --statuses из JSON-строки',
+        elv_report_registry_parse_statuses('{"a":"fixed","b":"bad","c":"accepted"}') === ['a' => 'fixed', 'c' => 'accepted']
+    );
+    $statusFile = $root . '/statuses.json';
+    file_put_contents($statusFile, '{"x":"accepted"}');
+    smoke_check('реестр: --statuses из файла', elv_report_registry_parse_statuses($statusFile) === ['x' => 'accepted']);
+} catch (Throwable $e) {
+    smoke_check('реестр: --statuses разбирается', false, $e->getMessage());
+}
+try {
+    elv_report_registry_parse_statuses('не json');
+    smoke_check('реестр: битый --statuses отвергается', false);
+} catch (RuntimeException) {
+    smoke_check('реестр: битый --statuses отвергается', true);
+}
+
+smoke_rm($root);
+
+echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;
+exit($fail === 0 ? 0 : 1);

@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Оптимизация nlb — мануал</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fafafa;--fg:#1a1a1a;--muted:#666;--line:#e5e5e5;--accent:#0066cc;--code-bg:#f3f3f3;--sidebar:#fff;--warn-bg:#fff8e6;--ok-bg:#e8f5e9;--bad-bg:#ffebee;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+.wrap{display:flex;min-height:100vh}
+aside{width:320px;min-width:320px;height:100vh;position:sticky;top:0;overflow-y:auto;background:var(--sidebar);border-right:1px solid var(--line);padding:20px 16px}
+aside h1{font-size:18px;margin:0 0 12px}
+aside input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:12px;background:#fff}
+aside ul{list-style:none;padding:0;margin:0}
+aside li{margin:2px 0}
+aside li.sub{padding-left:16px;font-size:14px}
+aside a{color:var(--fg);text-decoration:none;display:block;padding:4px 8px;border-radius:4px;font-size:15px}
+aside a:hover,aside a.active{background:var(--code-bg);color:var(--accent)}
+main{max-width:920px;padding:40px 48px;flex:1;min-width:0}
+main h1{font-size:32px;margin-top:0;border-bottom:2px solid var(--line);padding-bottom:12px}
+main h2{font-size:24px;margin-top:48px;padding-top:24px;border-top:1px solid var(--line);scroll-margin-top:16px}
+main h3{font-size:19px;margin-top:28px;scroll-margin-top:16px}
+main h4{font-size:16px;margin-top:20px}
+main p{margin:12px 0}
+main code{background:var(--code-bg);padding:2px 6px;border-radius:4px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+main pre{background:var(--code-bg);padding:14px 16px;border-radius:8px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line)}
+main pre code{background:none;padding:0;font-size:13px}
+main table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+main th,main td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+main th{background:var(--code-bg);font-weight:600}
+main tr:nth-child(even) td{background:#fcfcfc}
+main blockquote{border-left:4px solid var(--accent);margin:16px 0;padding:8px 16px;background:#f0f6ff;color:#1a1a1a}
+main blockquote p{margin:4px 0}
+main a{color:var(--accent);text-decoration:none}
+main a:hover{text-decoration:underline}
+main ul,main ol{margin:10px 0;padding-left:24px}
+main li{margin:4px 0}
+main hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+main img{max-width:100%}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;font-weight:600;margin-left:4px;vertical-align:middle}
+.b-ok{background:var(--ok-bg);color:#1b5e20}
+.b-bad{background:var(--bad-bg);color:#b71c1c}
+.b-warn{background:var(--warn-bg);color:#7a5a00}
+.back-top{position:fixed;right:20px;bottom:20px;background:var(--accent);color:#fff;border:none;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.2);display:none;z-index:10}
+.back-top.show{display:block}
+@media(max-width:900px){.wrap{display:block}aside{width:auto;height:auto;position:relative;border-right:0;border-bottom:1px solid var(--line);max-height:50vh}main{padding:20px 16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<aside>
+<h1>Оптимизация nlb</h1>
+<input id="search" type="search" placeholder="Поиск по меню…">
+<ul id="toc">
+<li><a href="#readme">Главная (README)</a></li>
+<li><a href="#audit">Аудит 26.10.2026</a></li>
+<li><a href="#webp">WebP/AVIF + сжатие</a></li>
+<li><a href="#lazy">Lazy-load</a></li>
+<li><a href="#unused-js">Удаление JS-модулей</a></li>
+<li><a href="#cache">Композит + кэш</a></li>
+<li><a href="#brotli">Brotli + HTTP/3</a></li>
+<li><a href="#critical-css">Critical CSS</a></li>
+<li><a href="#preload">Preload / hints</a></li>
+<li><a href="#fonts">Шрифты</a></li>
+<li><a href="#widgets">Jivo и виджеты</a></li>
+<li><a href="#seo">SEO + доступность</a></li>
+<li><a href="#agentic">Agentic Browsing</a></li>
+<li><a href="#security-ssl">Заголовки + SSL</a></li>
+<li><a href="#security-audit">Аудит безопасности</a></li>
+<li><a href="#minification">Минификация JS/CSS</a></li>
+<li><a href="#perf-checklist">Performance checklist</a></li>
+<li><a href="#full-checklist">Полный чеклист</a></li>
+<li><a href="#hide-files">Закрытие файлов</a></li>
+<li><a href="#audit-checklist">Чеклист с источниками</a></li>
+<li><a href="#not-covered">Что не покрыто</a></li>
+<li><a href="#opcache">OPcache + PHP-FPM</a></li>
+<li><a href="#mysql">MySQL tuning</a></li>
+<li><a href="#cdn">CDN + AVIF</a></li>
+<li><a href="#containment">CSS containment</a></li>
+<li><a href="#2fa">2FA + Fail2ban + WAF</a></li>
+<li><a href="#aide">AIDE / SELinux / SSH</a></li>
+<li><a href="#session">Session / SRI / CSP</a></li>
+<li><a href="#email">Email + DNS security</a></li>
+<li><a href="#vuln">Vulnerability scanning</a></li>
+<li><a href="#nmap">Nmap</a></li>
+<li><a href="#changelog">Changelog</a></li>
+</ul>
+</aside>
+<main>
+
+<h1 id="top">Оптимизация nlb — полный мануал</h1>
+<blockquote><p><strong>Аудит от 26.10.2026</strong> — после редизайна сайта (новый шаблон <code>/local/templates/index_2026/</code>).</p></blockquote>
+
+<h2 id="readme">Главная (README)</h2>
+
+<p><strong>Аудит от 26.10.2026</strong> — после редизайна сайта. Прошлый разбор писался под старый шаблон (46 баллов, 92 картинки, 826 КБ шаблонного JS, Google Fonts). Часть проблем уже закрыта — новый шаблон заметно чище. Но главный резерв (изображения) остался нетронутым, а вес страницы даже вырос из-за одного PNG на 4,2 МБ.</p>
+
+<h3>Что уже сделано</h3>
+<table>
+<thead><tr><th>Было</th><th>Стало (26.10.2026)</th></tr></thead>
+<tbody>
+<tr><td>Шаблонный JS-бандл 826 КБ</td><td>1,2 КБ, минифицирован</td></tr>
+<tr><td>Шаблонный CSS большой блокирующий</td><td>1 КБ + 4 локальных файла</td></tr>
+<tr><td>Google Fonts с внешних доменов</td><td>Self-hosted Raleway + Lora, WOFF2, swap</td></tr>
+<tr><td>Cache-Control короткий</td><td>30 дней (<code>max-age=2592000</code>)</td></tr>
+<tr><td>megavenue.by грузился</td><td>убран</td></tr>
+<tr><td>HTTP/1.1?</td><td>HTTP/2 + TLS 1.3 работают</td></tr>
+<tr><td><code>/bitrix/</code>, <code>/upload/</code>, <code>.git</code> открыты</td><td>403, <code>/adminer.php</code> — 404</td></tr>
+<tr><td>TTFB ~0,9 с</td><td>0,47 с</td></tr>
+</tbody>
+</table>
+
+<h3>Замеры главной (десктоп, Resource Timing)</h3>
+<table>
+<thead><tr><th>Метрика</th><th>Значение</th></tr></thead>
+<tbody>
+<tr><td>Вес (transfer)</td><td><strong>8 364 КБ</strong></td></tr>
+<tr><td>Изображения</td><td><strong>7 972 КБ</strong> — 95% веса, 30 запросов</td></tr>
+<tr><td>JS</td><td>683 КБ decoded / 213 КБ transfer</td></tr>
+<tr><td>CSS</td><td>199 КБ decoded / 47 КБ transfer (все блокирующие)</td></tr>
+<tr><td>Шрифты</td><td>131 КБ, 4 файла WOFF2</td></tr>
+<tr><td>HTML</td><td>220 КБ raw / 60 КБ gzip</td></tr>
+<tr><td>Запросов всего</td><td>60</td></tr>
+<tr><td>TTFB</td><td>471 мс</td></tr>
+<tr><td>FCP (десктоп)</td><td>1 056 мс</td></tr>
+<tr><td><code>&lt;img&gt;</code> / с lazy</td><td>37 / <strong>0</strong></td></tr>
+</tbody>
+</table>
+
+<h3>Lighthouse 13.3 — мобильный</h3>
+<table>
+<thead><tr><th>Категория</th><th>Балл</th></tr></thead>
+<tbody>
+<tr><td>Performance</td><td><span class="badge b-warn">89</span></td></tr>
+<tr><td>Accessibility</td><td><span class="badge b-warn">83</span></td></tr>
+<tr><td>Best Practices</td><td><span class="badge b-ok">100</span></td></tr>
+<tr><td>SEO</td><td><span class="badge b-warn">83</span></td></tr>
+<tr><td>Agentic Browsing</td><td>1/2</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Метрика</th><th>Значение</th></tr></thead>
+<tbody>
+<tr><td>LCP</td><td>2,3 с</td></tr>
+<tr><td>FCP</td><td>1,4 с</td></tr>
+<tr><td>TBT</td><td><strong>390 мс</strong> — главный резерв балла</td></tr>
+<tr><td>CLS</td><td>0</td></tr>
+<tr><td>SI</td><td>1,5 с</td></tr>
+</tbody>
+</table>
+
+<h3>Диагностика Lighthouse</h3>
+<table>
+<thead><tr><th>Диагностика</th><th>Значение</th><th>Куда смотреть</th></tr></thead>
+<tbody>
+<tr><td>Improve image delivery</td><td>−5 141 KiB</td><td><a href="#webp">WebP</a></td></tr>
+<tr><td>Reduce unused JavaScript</td><td>−190 KiB</td><td><a href="#unused-js">JS-модули</a></td></tr>
+<tr><td>Minify JavaScript</td><td>−75 KiB</td><td><a href="#unused-js">protobuf</a></td></tr>
+<tr><td>Minimize main-thread work</td><td>3,0 с</td><td><a href="#unused-js">JS</a>, <a href="#widgets">Jivo</a></td></tr>
+<tr><td>Render-blocking requests</td><td>−170 мс</td><td><a href="#critical-css">Critical CSS</a></td></tr>
+<tr><td>Reduce unused CSS</td><td>−15 KiB</td><td>Coverage → bitrix.css</td></tr>
+<tr><td>Efficient cache lifetimes</td><td>−139 KiB</td><td><a href="#cache">Cache</a></td></tr>
+<tr><td>Back/forward cache</td><td>2 причины</td><td><a href="#cache">no-store</a>, <a href="#widgets">Jivo</a></td></tr>
+<tr><td>Non-composited animations</td><td>1 элемент</td><td><a href="#containment">transform/opacity</a></td></tr>
+<tr><td>LCP request discovery</td><td>—</td><td><a href="#preload">preload hero</a></td></tr>
+</tbody>
+</table>
+
+<p><strong>Почему 89 при 8 МБ картинок.</strong> Performance в Lighthouse — LCP (25%), TBT (30%), CLS (25%), FCP (10%), SI (10%). Вес страницы балл не снижает — важно, когда отрисовался LCP-элемент и сколько JS заблокировало поток. LCP здесь — текстовый hero, а не тяжёлый PNG. Но 8 МБ — реальный трафик, мобильный интернет и полевые CWV. Балл 89 их не отменяет.</p>
+
+<h3>Что осталось — по приоритету</h3>
+<table>
+<thead><tr><th>#</th><th>Задача</th><th>Эффект</th><th>Трудоёмкость</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Убрать Pull/protobuf/dexie/rest, отложить Jivo</td><td>TBT 390 → ~150–250 мс, +3–6 баллов</td><td>1–2 часа</td></tr>
+<tr><td>2</td><td>WebP/AVIF + ресайз</td><td>−5,1 МБ доставки</td><td>1 день</td></tr>
+<tr><td>3</td><td>lazy + decoding</td><td>−5–6 МБ с первого экрана</td><td>1–2 часа</td></tr>
+<tr><td>4</td><td>Brotli</td><td>−40–60 КБ CSS/JS/HTML</td><td>30 мин</td></tr>
+<tr><td>5</td><td>Cache-Control год + immutable</td><td>−139 КиБ повторно</td><td>30 мин</td></tr>
+<tr><td>6</td><td>Композит / кэш HTML</td><td>TTFB 0,47 → 0,1–0,2 с</td><td>1–2 часа</td></tr>
+<tr><td>7</td><td>Critical CSS + preload</td><td>FCP −170 мс, LCP 2,3 → 2,0</td><td>1 день</td></tr>
+<tr><td>8</td><td>SEO: description, canonical, OG, H1, sitemap</td><td>SEO 83 → 100</td><td>2–4 часа</td></tr>
+<tr><td>9</td><td>Доступность: link-name, alt, контраст</td><td>A11y 95+, Agentic 2/2</td><td>1 день</td></tr>
+<tr><td>10</td><td>llms.txt (после починки .txt)</td><td>Agentic 3/3</td><td>30 мин</td></tr>
+<tr><td>11</td><td>Заголовки: HSTS, CSP, Referrer-Policy</td><td>SecurityHeaders A</td><td>2 часа</td></tr>
+<tr><td>12</td><td>MIME шрифтов</td><td>надёжность</td><td>15 мин</td></tr>
+</tbody>
+</table>
+
+<h3>Реалистичный прогноз</h3>
+<table>
+<thead><tr><th>Что делаем</th><th>Performance</th><th>Другие</th></tr></thead>
+<tbody>
+<tr><td>Сейчас</td><td>89</td><td>A11y 83, SEO 83, Agentic 1/2</td></tr>
+<tr><td>−JS + отложить Jivo</td><td>92–94</td><td>—</td></tr>
+<tr><td>+ critical CSS, preload, композит</td><td>94–96</td><td>—</td></tr>
+<tr><td>+ Brotli, годовой кэш</td><td>95–97</td><td>—</td></tr>
+<tr><td>Картинки WebP + lazy</td><td>почти без роста</td><td>трафик −7 МБ</td></tr>
+<tr><td>SEO-правки</td><td>—</td><td>SEO 100</td></tr>
+<tr><td>Доступность</td><td>—</td><td>A11y 95+, Agentic 2/2</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="audit">Аудит 26.10.2026</h2>
+<p>Повторный аудит после редизайна. Сравнение с первым разбором (46 баллов Lighthouse, старый шаблон) и список того, что осталось.</p>
+
+<h3>Методика</h3>
+<ul>
+<li><code>curl</code> с <code>Accept-Encoding: gzip, br</code> — заголовки, размеры, MIME, кэш.</li>
+<li>Resource Timing в Chrome — реальные transfer/decoded, число запросов, TTFB/FCP/DCL/load.</li>
+<li>Lighthouse 13.3 (Chrome, мобильная эмуляция Moto G / Slow 4G) — Performance, LCP/FCP/TBT/CLS/SI, A11y, BP, SEO, Agentic Browsing.</li>
+<li>Python <code>ssl</code> + ALPN — HTTP/2, TLS 1.3.</li>
+<li>Проверка статусов служебных путей: <code>/bitrix/admin/</code>, <code>/upload/</code>, <code>/adminer.php</code>, <code>/.git/config</code>.</li>
+</ul>
+
+<h3>По типам ресурсов</h3>
+<table>
+<thead><tr><th>Тип</th><th>Запросов</th><th>Transfer</th><th>Decoded</th></tr></thead>
+<tbody>
+<tr><td>Изображения</td><td>30</td><td>7 972 КБ</td><td>7 963 КБ</td></tr>
+<tr><td>JS</td><td>12</td><td>213 КБ</td><td>683 КБ</td></tr>
+<tr><td>CSS</td><td>6</td><td>47 КБ</td><td>199 КБ</td></tr>
+<tr><td>Шрифты</td><td>4</td><td>131 КБ</td><td>130 КБ</td></tr>
+<tr><td>HTML</td><td>1</td><td>60 КБ gzip</td><td>220 КБ</td></tr>
+</tbody>
+</table>
+
+<h3>Что изменилось после редизайна</h3>
+<table>
+<thead><tr><th>Параметр</th><th>Было</th><th>Стало</th><th>Вывод</th></tr></thead>
+<tbody>
+<tr><td>Шаблонный JS</td><td>826 КБ</td><td>1,2 КБ</td><td><span class="badge b-ok">закрыто</span></td></tr>
+<tr><td>Шрифты</td><td>Google Fonts</td><td>self-hosted</td><td><span class="badge b-ok">закрыто</span></td></tr>
+<tr><td>Cache-Control</td><td>короткий</td><td>30 дней</td><td><span class="badge b-warn">частично</span></td></tr>
+<tr><td>megavenue</td><td>грузился</td><td>убран</td><td><span class="badge b-ok">закрыто</span></td></tr>
+<tr><td>TTFB</td><td>~0,9 с</td><td>0,47 с</td><td><span class="badge b-warn">лучше</span></td></tr>
+<tr><td>HTTP/2 + TLS 1.3</td><td>?</td><td>работает</td><td><span class="badge b-ok">ок</span></td></tr>
+<tr><td>HTML-кэш</td><td>—</td><td>no-store</td><td><span class="badge b-bad">плохо</span></td></tr>
+<tr><td>Lazy-load</td><td>0</td><td>0</td><td><span class="badge b-bad">без изменений</span></td></tr>
+<tr><td>WebP/AVIF</td><td>0</td><td>0</td><td><span class="badge b-bad">без изменений</span></td></tr>
+</tbody>
+</table>
+
+<h3>Изображения: полный список главной</h3>
+<table>
+<thead><tr><th>Файл</th><th>Размер</th><th>Разрешение</th><th>Проблема</th></tr></thead>
+<tbody>
+<tr><td><code>OON.png</code></td><td>4 277 КБ</td><td>1920×1079</td><td>PNG для фото</td></tr>
+<tr><td><code>Af_105_let_BGU.png</code></td><td>781 КБ</td><td>800×566</td><td>PNG для фото</td></tr>
+<tr><td><code>sl_Fieliks_Humien.jpg</code></td><td>714 КБ</td><td>800×450</td><td>пережат</td></tr>
+<tr><td><code>Vernost_rodine.jpg</code></td><td>290 КБ</td><td>800×450</td><td>велик</td></tr>
+<tr><td><code>af_pesniar.jpg</code></td><td>263 КБ</td><td>800×603</td><td>велик</td></tr>
+<tr><td><code>hero-bg-side-2.jpg</code> (CSS)</td><td>194 КБ</td><td>—</td><td>фон, не preload</td></tr>
+</tbody>
+</table>
+<p>Уникальных файлов — 29 на 7 769 КБ. Остальное — дубли в DOM: hero/слайдер дважды (десктоп/мобилка).</p>
+
+<h3>JS: что грузится</h3>
+<table>
+<thead><tr><th>Файл</th><th>Decoded</th><th>Нужен публичке?</th></tr></thead>
+<tbody>
+<tr><td><code>core.min.js</code></td><td>177 КБ</td><td>да</td></tr>
+<tr><td><code>protobuf.js</code></td><td>268 КБ</td><td>нет (Pull)</td></tr>
+<tr><td><code>dexie.bundle.min.js</code></td><td>100 КБ</td><td>нет (Pull)</td></tr>
+<tr><td><code>pull.client.min.js</code></td><td>49 КБ</td><td>нет (Pull)</td></tr>
+<tr><td><code>rest.client.min.js</code></td><td>9 КБ</td><td>нет</td></tr>
+<tr><td><code>site.js</code></td><td>37 КБ</td><td>да</td></tr>
+<tr><td><code>auth.js</code></td><td>11 КБ</td><td>да</td></tr>
+</tbody>
+</table>
+<p>Лишнего: 426 КБ decoded / ~100 КБ gzip.</p>
+
+<h3>CSS: что блокирует</h3>
+<table>
+<thead><tr><th>Файл</th><th>Decoded</th><th>Gzip</th></tr></thead>
+<tbody>
+<tr><td>main.css</td><td>95 КБ</td><td>~20 КБ</td></tr>
+<tr><td>bitrix.css</td><td>75 КБ</td><td>~12 КБ</td></tr>
+<tr><td>fonts-local.css</td><td>21 КБ</td><td>~5 КБ</td></tr>
+<tr><td>a11y-2026.css</td><td>9 КБ</td><td>~2 КБ</td></tr>
+<tr><td>шаблонный бандл</td><td>1 КБ</td><td>—</td></tr>
+</tbody>
+</table>
+<p>Итого 199 КБ decoded / 47 КБ gzip, все render-blocking. FCP 1 056 мс.</p>
+
+<h3>Заголовки и сервер</h3>
+<pre><code>HTTP/1.1 200 OK                ← curl без h2; реально ALPN h2
+Server: nginx
+Content-Encoding: gzip         ← Brotli не включён
+Cache-Control: no-store, no-cache, must-revalidate   ← HTML
+Expires: Thu, 19 Nov 1981 08:52:00 GMT
+X-Powered-CMS: Bitrix Site Manager (hash)
+Vary: HTTPS
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN</code></pre>
+<p>Статика: <code>Cache-Control: max-age=2592000</code> (30 дней), без <code>immutable</code>, без <code>Vary: Accept-Encoding</code>.</p>
+<p>Шрифты: <code>Content-Type: application/force-download</code> (неверный MIME). TLS: <code>TLSv1.3</code>, <code>TLS_AES_256_GCM_SHA384</code>, ALPN <code>h2</code>. HSTS отсутствует.</p>
+
+<h3>Как повторить замеры</h3>
+<pre><code># заголовки и вес HTML
+curl -sI https://nlb/
+curl -s -o /dev/null -H "Accept-Encoding: gzip" -w "%{size_download}\n" https://nlb/
+
+# сжатие
+curl -sI -H "Accept-Encoding: br" https://nlb/ | grep -i content-encoding
+
+# HTTP/2 + TLS
+python -c "import ssl,socket;c=ssl.create_default_context();c.set_alpn_protocols(['h2','http/1.1']);s=c.wrap_socket(socket.create_connection(('nlb',443)),server_hostname='nlb');print(s.selected_alpn_protocol(),s.version())"</code></pre>
+
+<hr>
+
+<h2 id="webp">WebP/AVIF + сжатие изображений</h2>
+<p>Изображения — 7 972 КБ из 8 364 КБ (95%). Lighthouse оценивает экономию от <strong>Improve image delivery</strong> в <strong>5 141 КиБ</strong>.</p>
+
+<h3>Что конвертировать в первую очередь</h3>
+<table>
+<thead><tr><th>Файл</th><th>Сейчас</th><th>WebP q80</th><th>Экономия</th></tr></thead>
+<tbody>
+<tr><td>OON.png (1920×1079)</td><td>4 277 КБ</td><td>~200–250 КБ</td><td>~4 МБ</td></tr>
+<tr><td>Af_105_let_BGU.png</td><td>781 КБ</td><td>~70–90 КБ</td><td>~700 КБ</td></tr>
+<tr><td>sl_Fieliks_Humien.jpg</td><td>714 КБ</td><td>~90–120 КБ</td><td>~600 КБ</td></tr>
+<tr><td>hero-bg-side-2.jpg</td><td>194 КБ</td><td>~40–60 КБ</td><td>~140 КБ</td></tr>
+</tbody>
+</table>
+
+<h3>Nginx: правильная отдача WebP</h3>
+<pre><code># В http-блоке
+map $http_accept $webp_suffix {
+    default        "";
+    "~*image/webp" ".webp";
+}
+
+server {
+    location ~* ^/(upload|local/templates)/.+\.(jpe?g|png)$ {
+        add_header Vary "Accept, Accept-Encoding";
+        try_files $uri$webp_suffix $uri =404;
+        expires 365d;
+        add_header Cache-Control "public, immutable";
+    }
+    location ~* \.webp$ {
+        expires 365d;
+        add_header Cache-Control "public, immutable";
+    }
+}</code></pre>
+<blockquote><p>Не используй <code>try_files $uri.webp $uri</code> — отдаст WebP даже тем, кто его не принимает.</p></blockquote>
+
+<h3>Битрикс: CFile::ResizeImageGet с WebP</h3>
+<pre><code>$img = CFile::ResizeImageGet(
+    $arItem["PREVIEW_PICTURE"],
+    ["width" =&gt; 800, "height" =&gt; 450],
+    BX_RESIZE_IMAGE_EXACT,
+    true,
+    false,
+    false,
+    ["convert_to_webp" =&gt; true]
+);
+?&gt;
+&lt;img src="&lt;?= $img["src"] ?&gt;"
+     width="&lt;?= $img["width"] ?&gt;" height="&lt;?= $img["height"] ?&gt;"
+     alt="&lt;?= htmlspecialchars($arItem["NAME"]) ?&gt;"
+     loading="lazy" decoding="async"&gt;</code></pre>
+
+<h3>AVIF</h3>
+<pre><code>map $http_accept $img_suffix {
+    default          "";
+    "~*image/avif"   ".avif";
+    "~*image/webp"   ".webp";
+}</code></pre>
+<p>Порядок в <code>map</code>: AVIF проверяется первым.</p>
+
+<h3>Проверка</h3>
+<pre><code>curl -sI -H "Accept: image/webp" https://nlb/upload/.../OON.png | grep -i content-type
+curl -s -o /dev/null -w "%{size_download}\n" https://nlb/</code></pre>
+<p>Цель: главная ≤ 1,5 МБ transfer, ни одна картинка не тяжелее 250 КБ.</p>
+
+<hr>
+
+<h2 id="lazy">Ленивая загрузка изображений</h2>
+<p><code>lazy</code> не поднимает балл (он считается по LCP/TBT/CLS), но снимает с первого экрана 5–6 МБ из 8.</p>
+
+<h3>Что сейчас</h3>
+<table>
+<thead><tr><th>Страница</th><th><code>&lt;img&gt;</code></th><th>С lazy</th><th>Ниже экрана</th></tr></thead>
+<tbody>
+<tr><td>Главная</td><td>37</td><td>0</td><td>11</td></tr>
+<tr><td>/content/news/</td><td>22</td><td>0</td><td>17</td></tr>
+</tbody>
+</table>
+
+<h3>Правило</h3>
+<ul>
+<li>Первый экран — без <code>lazy</code>, при необходимости <code>fetchpriority="high"</code>.</li>
+<li>Всё ниже — <code>loading="lazy" decoding="async"</code>.</li>
+<li>Всем — <code>width</code>/<code>height</code> (защита от сдвигов).</li>
+</ul>
+
+<h3>Быстро: хук OnEndBufferContent</h3>
+<pre><code>AddEventHandler("main", "OnEndBufferContent", function (&amp;$content) {
+    if (defined("ADMIN_SECTION") || defined("BX_AJAX")) return;
+    if (stripos($content, "&lt;/body&gt;") === false) return;
+
+    $count = 0;
+    $content = preg_replace_callback('/&lt;img\b[^&gt;]*&gt;/i', function ($m) use (&amp;$count) {
+        $count++;
+        $tag = $m[0];
+        if ($count &lt;= 2) return $tag;              // герб/флаг в шапке
+        if (stripos($tag, 'loading=') !== false) return $tag;
+        $tag = preg_replace('/\s*\/?&gt;$/', '', $tag);
+        return $tag . ' loading="lazy" decoding="async"&gt;';
+    }, $content);
+});</code></pre>
+<p>Проверка: <code>curl -s https://nlb/ | grep -c 'loading="lazy"'</code> → ~35.</p>
+
+<h3>Чего не делать</h3>
+<ul>
+<li>Не ставить <code>lazy</code> на LCP-картинку (hero-фон) — ухудшит LCP.</li>
+<li>Не ставить на логотип в шапке.</li>
+<li>Не заменять <code>width</code>/<code>height</code> на <code>lazy</code> — разные задачи.</li>
+</ul>
+
+<hr>
+
+<h2 id="unused-js">Удаление лишних JS-модулей</h2>
+<table>
+<thead><tr><th>Файл</th><th>Decoded</th><th>Зачем</th></tr></thead>
+<tbody>
+<tr><td>protobuf.js</td><td>268 КБ</td><td>сериализация для Push &amp; Pull</td></tr>
+<tr><td>dexie.bundle.min.js</td><td>100 КБ</td><td>IndexedDB для Pull</td></tr>
+<tr><td>pull.client.min.js</td><td>49 КБ</td><td>чат/уведомления</td></tr>
+<tr><td>rest.client.min.js</td><td>9 КБ</td><td>REST-клиент</td></tr>
+<tr><td><strong>Итого</strong></td><td><strong>426 КБ decoded</strong></td><td>на публичке не нужны</td></tr>
+</tbody>
+</table>
+<p>Lighthouse: <strong>Reduce unused JavaScript — 190 КиБ</strong>, <strong>Minify JavaScript — 75 КиБ</strong>, main-thread 3,0 с, 4 long task. Это ровно этот стек.</p>
+
+<h3>Способ 2: отключить модуль Pull (надёжно)</h3>
+<p><strong>Настройки → Модули → Push &amp; Pull</strong> → деактивировать, если нет чата на Битриксе, живых уведомлений, живого поиска на Pull. Jivo — отдельный виджет, от Pull не зависит. Затем очистить кэш.</p>
+
+<h3>Способ 1: убрать из HTML (обратимо)</h3>
+<pre><code>AddEventHandler("main", "OnEndBufferContent", function (&amp;$content) {
+    if (defined("ADMIN_SECTION") || defined("BX_AJAX")) return;
+    $patterns = [
+        '#&lt;script[^&gt;]*\bsrc="[^"]*/pull/protobuf/(protobuf|model)[^"]*"[^&gt;]*&gt;\s*&lt;/script&gt;#i',
+        '#&lt;script[^&gt;]*\bsrc="[^"]*/pull/client/pull\.client[^"]*"[^&gt;]*&gt;\s*&lt;/script&gt;#i',
+        '#&lt;script[^&gt;]*\bsrc="[^"]*/ui/dexie/dist/dexie\.bundle[^"]*"[^&gt;]*&gt;\s*&lt;/script&gt;#i',
+        '#&lt;script[^&gt;]*\bsrc="[^"]*/rest/client/rest\.client[^"]*"[^&gt;]*&gt;\s*&lt;/script&gt;#i',
+    ];
+    $content = preg_replace($patterns, '', $content);
+});</code></pre>
+
+<h3>Проверка</h3>
+<ol>
+<li><code>curl -s https://nlb/ | grep -c protobuf</code> → 0</li>
+<li>DevTools Console: не должно быть <code>BX.PULL is not defined</code>.</li>
+<li>Проверить: форма входа, поиск, cookie-баннер, меню, слайдер, переключатель «Слабовидящим».</li>
+<li>JS 683 КБ → ~256 КБ.</li>
+</ol>
+
+<hr>
+
+<h2 id="cache">Композит + Cache-Control</h2>
+<table>
+<thead><tr><th>Что</th><th>Сейчас</th></tr></thead>
+<tbody>
+<tr><td>HTML Cache-Control</td><td><code>no-store, no-cache, must-revalidate</code></td></tr>
+<tr><td>Статика</td><td><code>max-age=2592000</code> (30 дней)</td></tr>
+<tr><td>immutable</td><td>нет</td></tr>
+<tr><td>Vary: Accept-Encoding</td><td>нет</td></tr>
+<tr><td>Композит</td><td>не включён</td></tr>
+</tbody>
+</table>
+
+<h3>1. Композит</h3>
+<p><strong>Настройки → Композитный сайт → Включить</strong>. Режим — стандартный, 3600 с, исключить <code>/bitrix/</code>, <code>/user/</code>, <code>/personal/</code>, <code>/search/</code>, формы.</p>
+<pre><code>use Bitrix\Main\Config\Option;
+Option::set("main", "enable_composite", "Y");
+Option::set("main", "composite_mode", 1);</code></pre>
+<blockquote><p><strong>Важно:</strong> если на странице имя пользователя или корзина — вынести в динамическую зону, иначе пользователи увидят чужой закэшированный контент.</p></blockquote>
+
+<h3>2. Годовой кэш статики (nginx)</h3>
+<pre><code>map $sent_http_content_type $static_immutable {
+    default "";
+    ~*image/     "public, max-age=31536000, immutable";
+    ~*font/      "public, max-age=31536000, immutable";
+    ~*text/css   "public, max-age=31536000, immutable";
+    ~*javascript "public, max-age=31536000, immutable";
+}
+
+server {
+    gzip_vary on;
+    location ~* ^/(upload|local|bitrix/cache)/.+\.(jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|css|js)$ {
+        add_header Cache-Control $static_immutable always;
+        add_header Vary "Accept, Accept-Encoding" always;
+        access_log off;
+        expires 365d;
+    }
+}</code></pre>
+
+<h3>3. bfcache</h3>
+<p>Lighthouse: <strong>«Page prevented back/forward cache restoration — 2 failure reasons»</strong>.</p>
+<ul>
+<li><strong>Причина 1</strong> — <code>no-store</code> на HTML. Лечится композитом.</li>
+<li><strong>Причина 2</strong> — WebSocket (Pull/Jivo) или <code>unload</code>. DevTools → Application → Back/Forward Cache → Test.</li>
+</ul>
+<p>Что делать: отложить Jivo, не вешать <code>beforeunload</code> без необходимости, для очистки <code>pagehide</code>.</p>
+
+<hr>
+
+<h2 id="brotli">Brotli + HTTP/3</h2>
+<table>
+<thead><tr><th>Технология</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>HTTP/2</td><td><span class="badge b-ok">работает</span></td></tr>
+<tr><td>TLS 1.3</td><td><span class="badge b-ok">работает</span></td></tr>
+<tr><td>Gzip</td><td><span class="badge b-ok">работает</span></td></tr>
+<tr><td><strong>Brotli</strong></td><td><span class="badge b-bad">нет</span></td></tr>
+<tr><td><strong>HTTP/3</strong></td><td><span class="badge b-bad">нет</span></td></tr>
+</tbody>
+</table>
+
+<h3>Brotli (статические .br — рекомендуется)</h3>
+<pre><code>sudo apt install brotli
+find /var/www/nlb -type f \( -name "*.js" -o -name "*.css" -o -name "*.html" -o -name "*.svg" -o -name "*.json" \) \
+  -size +1k -exec brotli --quality 6 --input {} --output {}.br \;</code></pre>
+<pre><code>brotli on;
+brotli_static on;
+brotli_comp_level 6;
+brotli_types text/plain text/css application/json application/javascript text/xml image/svg+xml;</code></pre>
+<p>Обязательно: <code>gzip_vary on;</code> (сейчас на сжатых ответах нет <code>Vary</code>).</p>
+<p>Проверка: <code>curl -sI -H "Accept-Encoding: br" https://nlb/... | grep -i content-encoding</code> → <code>br</code>.</p>
+
+<h3>HTTP/3</h3>
+<pre><code>server {
+    listen 443 ssl;
+    listen 443 quic reuseport;
+    http2 on;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+}</code></pre>
+<p>Требует nginx 1.25+ и открытого UDP/443. Проверка: <code>https://http3check.net/?host=nlb</code>.</p>
+
+<hr>
+
+<h2 id="critical-css">Critical CSS</h2>
+<p>Пять блокирующих стилей: main.css (95), bitrix.css (75), fonts-local.css (21), a11y-2026.css (9), шаблонный бандл (1) = 199 КБ decoded / 47 КБ gzip. FCP 1 056 мс.</p>
+
+<h3>План</h3>
+<ol>
+<li>Выделить критический CSS первого экрана (10–15 КБ).</li>
+<li>Встроить в <code>&lt;style&gt;</code> в <code>&lt;head&gt;</code>.</li>
+<li>Остальное асинхронно.</li>
+<li><code>a11y-2026.css</code> оставить синхронным — не должен «мигать».</li>
+</ol>
+
+<h3>Генерация</h3>
+<pre><code>npx critical https://nlb/ --base https://nlb/ --inline --width 390 --height 844 --minify --out /tmp/critical
+# или
+npx penthouse https://nlb/ /tmp/critical.css --width 390 --height 844 --maxEmbeddedBase64Length 0</code></pre>
+
+<h3>Встроить в header.php</h3>
+<pre><code>&lt;?php
+$critical = $_SERVER["DOCUMENT_ROOT"] . "/local/templates/index_2026/assets/css/critical.css";
+if (is_file($critical)) echo "&lt;style&gt;" . file_get_contents($critical) . "&lt;/style&gt;";
+?&gt;</code></pre>
+
+<h3>Асинхронная загрузка остального</h3>
+<pre><code>&lt;link rel="preload" href="/local/templates/index_2026/assets/css/main.css?v=..." as="style"&gt;
+&lt;link rel="stylesheet" href="/local/templates/index_2026/assets/css/main.css?v=..." media="print" onload="this.media='all'"&gt;
+&lt;noscript&gt;&lt;link rel="stylesheet" href="..."&gt;&lt;/noscript&gt;</code></pre>
+<p>Для <code>fonts-local.css</code> — не <code>media=print</code>, иначе FOUT. Либо оставить синхронным, либо инлайнить только <code>@font-face</code> для cyrillic+latin.</p>
+
+<hr>
+
+<h2 id="preload">Preload / Resource Hints / lazy iframe</h2>
+<p>Сейчас — ни одного <code>preload</code>. Только три ресурса — больше вредно.</p>
+
+<h3>1. Hero-фон (LCP-ресурс)</h3>
+<pre><code>&lt;link rel="preload" as="image" href="/local/templates/index_2026/assets/hero-bg-side-2.jpg" fetchpriority="high"&gt;</code></pre>
+<p>После конвертации в WebP: <code>type="image/webp"</code> и ссылка на <code>.webp</code>.</p>
+
+<h3>2. Два кириллических шрифта</h3>
+<pre><code>&lt;link rel="preload" href="/local/templates/index_2026/assets/fonts/raleway/1Ptug8zYS_SKggPNyCkIT5lu.woff2"
+      as="font" type="font/woff2" crossorigin&gt;
+&lt;link rel="preload" href="/local/templates/index_2026/assets/fonts/lora/0QIvMX1D_JOuMw77I-NP.woff2"
+      as="font" type="font/woff2" crossorigin&gt;</code></pre>
+<p><code>crossorigin</code> обязателен — иначе браузер скачает дважды.</p>
+
+<h3>НЕ preload-ить</h3>
+<ul>
+<li>main.css, bitrix.css — уже блокирующие.</li>
+<li>core.min.js — preload отнимет приоритет у hero.</li>
+<li>Картинки карточек — они должны быть lazy.</li>
+</ul>
+
+<h3>Lazy iframe</h3>
+<pre><code>&lt;iframe src="about:blank" data-src="https://www.youtube.com/embed/VIDEO_ID"
+        loading="lazy" width="560" height="315" title="Название видео"&gt;&lt;/iframe&gt;</code></pre>
+
+<hr>
+
+<h2 id="fonts">Шрифты</h2>
+<p><span class="badge b-ok">Миграция с Google Fonts выполнена</span> Raleway + Lora, WOFF2, swap, локально. Браузер грузит 4 файла: Raleway cyr 25 + lat 47, Lora cyr 21 + lat 37 КБ.</p>
+
+<h3>Проблема 1: MIME</h3>
+<p>Сейчас <code>application/force-download</code>. Должно быть <code>font/woff2</code>. Nginx:</p>
+<pre><code>types {
+    font/woff2 woff2;
+    font/woff  woff;
+}
+default_type application/octet-stream;  # НЕ application/force-download</code></pre>
+
+<h3>Проблема 2: нет preload (см. раздел Preload выше)</h3>
+
+<h3>Проблема 3: 41 правило @font-face</h3>
+<p>Для русского нужны только cyrillic и latin. cyrillic-ext, vietnamese, math, symbols убрать (~60% CSS шрифтов). Если файлы вариативные — <code>font-weight: 400 700</code> вместо 4 правил.</p>
+<pre><code>python -c "from fontTools.ttLib import TTFont; f=TTFont('file.woff2'); print('fvar' in f)"</code></pre>
+
+<h3>Проблема 4: кэш</h3>
+<pre><code>location ~* \.(woff2?|ttf|otf)$ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    expires 365d;
+}</code></pre>
+
+<h3>Проблема 5: fallback</h3>
+<pre><code>@font-face {
+    font-family: 'Raleway-fallback';
+    src: local('Arial');
+    size-adjust: 97%;
+    ascent-override: 94%;
+    descent-override: 24%;
+    line-gap-override: 0%;
+}
+body { font-family: 'Raleway', 'Raleway-fallback', Arial, sans-serif; }</code></pre>
+
+<hr>
+
+<h2 id="widgets">Jivo и виджеты</h2>
+<p>Сейчас Jivo в <code>&lt;head&gt;</code> с <code>data-skip-moving="true"</code>, тянет <strong>8 запросов на 3 домена</strong> у 100% посетителей.</p>
+
+<h3>Загрузчик по взаимодействию/idle</h3>
+<pre><code>&lt;script&gt;
+(function () {
+    var WIDGET = 'https://code-eu1.jivosite.com/widget/TnYiZsuEsx';
+    var loaded = false;
+    function loadJivo() {
+        if (loaded) return;
+        loaded = true;
+        var s = document.createElement('script');
+        s.src = WIDGET; s.async = true;
+        document.body.appendChild(s);
+    }
+    function schedule() {
+        if ('requestIdleCallback' in window) requestIdleCallback(loadJivo, { timeout: 6000 });
+        else setTimeout(loadJivo, 4000);
+    }
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+    ['scroll','click','touchstart','keydown'].forEach(function (evt) {
+        window.addEventListener(evt, loadJivo, { once: true, passive: true });
+    });
+})();
+&lt;/script&gt;</code></pre>
+
+<h3>Чего не делать</h3>
+<ul>
+<li>Не оставлять <code>data-skip-moving="true"</code> — затащит в <code>&lt;head&gt;</code>.</li>
+<li>Не использовать <code>defer</code>/<code>async</code> на теге — не откладывает загрузку.</li>
+<li>Не грузить в <code>DOMContentLoaded</code> — тот же момент, когда стартуют картинки.</li>
+</ul>
+
+<hr>
+
+<h2 id="seo">SEO, мета-теги и доступность</h2>
+<p>Lighthouse 13.3: <strong>SEO 83, A11y 83, BP 100, Agentic 1/2</strong>. SEO 83 = 10 из 12 аудитов. Не проходят ровно два: <code>meta-description</code> и <code>canonical</code>.</p>
+
+<h3>1. Дублирующийся хост</h3>
+<p><code>nlb</code> и <code>www.nlb</code> отдают одинаковый HTML 200 OK. 301 на один:</p>
+<pre><code>server {
+    listen 443 ssl;
+    server_name nlb;
+    return 301 https://www.nlb$request_uri;
+}</code></pre>
+
+<h3>2. Meta description</h3>
+<pre><code>$APPLICATION-&gt;SetPageProperty(
+    "description",
+    "Национальная библиотека Беларуси: электронный каталог, электронная библиотека, выставки и экскурсии."
+);</code></pre>
+
+<h3>3. Canonical</h3>
+<pre><code>&lt;?php
+$canonical = "https://www.nlb" . $APPLICATION-&gt;GetCurPage();
+?&gt;
+&lt;link rel="canonical" href="&lt;?= htmlspecialchars($canonical) ?&gt;"&gt;</code></pre>
+<p>Для пагинации canonical должен указывать на конкретную страницу (<code>?PAGEN_1=2</code>).</p>
+
+<h3>4. Open Graph</h3>
+<pre><code>&lt;meta property="og:type" content="website"&gt;
+&lt;meta property="og:title" content="..."&gt;
+&lt;meta property="og:description" content="..."&gt;
+&lt;meta property="og:url" content="..."&gt;
+&lt;meta property="og:image" content="https://www.nlb/upload/og-default.jpg"&gt;
+&lt;meta name="twitter:card" content="summary_large_image"&gt;</code></pre>
+
+<h3>5. Два H1 на главной</h3>
+<p>Hero-блок и слайдер продублированы (десктоп + мобилка). Решение: один экземпляр + CSS, либо второй заменить на <code>&lt;div class="h1"&gt;</code> + <code>aria-hidden</code>.</p>
+<pre><code>curl -s https://nlb/ | grep -o '&lt;h1' | wc -l   # должно быть 1</code></pre>
+
+<h3>6. Alt у изображений</h3>
+<p>У многих <code>alt=" "</code> — для скринридера пустая строка. В карточках — <code>alt="&lt;?= htmlspecialchars($arItem["NAME"]) ?&gt;"</code>. Для декоративных — <code>alt=""</code>.</p>
+
+<h3>7. Ссылки без имени (3 шт.)</h3>
+<pre><code>&lt;a href="https://vk.com/nlb_by" aria-label="ВКонтакте"&gt;
+    &lt;svg aria-hidden="true"&gt;...&lt;/svg&gt;
+&lt;/a&gt;</code></pre>
+
+<h3>8. Контраст и тач-цели</h3>
+<p>WCAG AA — 4,5:1 обычный текст, 3:1 крупный. Тач-цели — 24×24 мин, лучше 44×44 (padding, а не увеличивать иконку).</p>
+
+<h3>9. Sitemap</h3>
+<table>
+<thead><tr><th>Параметр</th><th>Значение</th></tr></thead>
+<tbody>
+<tr><td>URL в sitemap</td><td>37 051</td></tr>
+<tr><td>lastmod 2017–2018</td><td>22 606</td></tr>
+<tr><td>Упоминаний <code>/adminer.php</code></td><td>29 (404)</td></tr>
+<tr><td><code>Sitemap:</code> в robots.txt</td><td>нет</td></tr>
+</tbody>
+</table>
+<p>Перегенерировать: <strong>Настройки → Поиск → Карта сайта</strong>. Исключить <code>/bitrix/</code>, <code>/local/</code>, <code>/upload/</code>, <code>/adminer.php</code>, <code>/shop/</code>. Разбить по разделам. Добавить <code>Sitemap: https://www.nlb/sitemap_index.xml</code> в robots.txt.</p>
+
+<h3>10. hreflang</h3>
+<pre><code>&lt;link rel="alternate" hreflang="ru" href="https://www.nlb/"&gt;
+&lt;link rel="alternate" hreflang="be" href="https://www.nlb/by/"&gt;
+&lt;link rel="alternate" hreflang="en" href="https://www.nlb/en/"&gt;
+&lt;link rel="alternate" hreflang="x-default" href="https://www.nlb/"&gt;</code></pre>
+
+<hr>
+
+<h2 id="agentic">Agentic Browsing</h2>
+<p>Lighthouse 13.3, Chrome 150+. Категория <strong>без балла 0–100</strong> — дробь (сколько проверок пройдено из применимых). У nlb <strong>1/2</strong>.</p>
+
+<h3>Как считается</h3>
+<table>
+<thead><tr><th>Аудит</th><th>Что</th><th>У нас</th></tr></thead>
+<tbody>
+<tr><td>agent-accessibility-tree</td><td>38 правил axe</td><td><span class="badge b-bad">fail</span></td></tr>
+<tr><td>cumulative-layout-shift</td><td>CLS</td><td><span class="badge b-ok">pass</span></td></tr>
+<tr><td>llms-txt</td><td>формат файла</td><td>N/A (403)</td></tr>
+<tr><td>webmcp-*</td><td>3 аудита</td><td>N/A (origin trial)</td></tr>
+</tbody>
+</table>
+<p><strong>Почему 1/2:</strong> llms.txt в знаменатель не попал (403 → N/A). Провал — accessibility tree.</p>
+
+<h3>Провал: accessibility tree</h3>
+<p>3 ссылки без имени (иконки соцсетей, стрелки слайдера), часть кнопок без <code>aria-label</code>, <code>alt=" "</code> вместо осмысленного. <strong>Одно нарушение — аудит в нуле.</strong></p>
+<pre><code>&lt;a href="https://vk.com/nlb_by" aria-label="ВКонтакте"&gt;
+    &lt;svg aria-hidden="true" focusable="false"&gt;...&lt;/svg&gt;
+&lt;/a&gt;
+
+&lt;button type="button" class="slider-prev" aria-label="Предыдущий слайд"&gt;
+    &lt;svg aria-hidden="true"&gt;...&lt;/svg&gt;
+&lt;/button&gt;
+
+&lt;label for="site-search" class="visually-hidden"&gt;Поиск по сайту&lt;/label&gt;
+&lt;input id="site-search" type="search" name="q" autocomplete="off"&gt;</code></pre>
+
+<h3>llms.txt — сначала починить 403</h3>
+<p>Сейчас сервер отдаёт 403 на любой <code>.txt</code>, кроме <code>robots.txt</code>. Это Apache. Найти правило:</p>
+<pre><code>grep -rn --include=".htaccess" -E "\.txt|FilesMatch|Require all denied" /var/www/nlb/</code></pre>
+<p>Разрешить после общего запрета:</p>
+<pre><code>&lt;Files "llms.txt"&gt;
+    Require all granted
+&lt;/Files&gt;</code></pre>
+
+<h3>Готовый llms.txt</h3>
+<pre><code># Национальная библиотека Беларуси
+
+&gt; Крупнейшая библиотека страны. Электронный каталог, электронная библиотека, новости, выставки.
+
+## Основное
+
+- [Главная](https://www.nlb/): новости, анонсы.
+- [Новости](https://www.nlb/content/news/): события.
+- [Электронный каталог](https://www.nlb/): поиск по фондам.
+- [Электронная библиотека](https://elib.nlb/): цифровые коллекции.
+
+## О библиотеке
+
+- [Контакты](https://www.nlb/contacts/): адрес, режим работы.</code></pre>
+<p>Три условия: H1, минимум одна ссылка <code>[текст](url)</code>, больше 50 символов. Битый файл хуже отсутствующего.</p>
+
+<h3>WebMCP — не трогать</h3>
+<p>Origin trial Chrome 149–156. Без регистрации в trial все 3 аудита N/A. Для балла делать не нужно.</p>
+
+<hr>
+
+<h2 id="security-ssl">Безопасность: заголовки + SSL/TLS</h2>
+<table>
+<thead><tr><th>Заголовок</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>X-Frame-Options: SAMEORIGIN</td><td><span class="badge b-ok">есть</span></td></tr>
+<tr><td>X-Content-Type-Options: nosniff</td><td><span class="badge b-ok">есть</span></td></tr>
+<tr><td>Cookie Secure; HttpOnly</td><td><span class="badge b-ok">есть</span></td></tr>
+<tr><td>/bitrix/, /upload/, .git</td><td><span class="badge b-ok">403</span></td></tr>
+<tr><td>/adminer.php</td><td><span class="badge b-ok">404</span></td></tr>
+<tr><td>TLS 1.2 + TLS 1.3</td><td><span class="badge b-ok">есть</span></td></tr>
+<tr><td>HTTP/2</td><td><span class="badge b-ok">есть</span></td></tr>
+<tr><td>HSTS</td><td><span class="badge b-bad">нет</span></td></tr>
+<tr><td>CSP</td><td><span class="badge b-bad">нет</span></td></tr>
+<tr><td>Referrer-Policy</td><td><span class="badge b-bad">нет</span></td></tr>
+<tr><td>Permissions-Policy</td><td><span class="badge b-bad">нет</span></td></tr>
+<tr><td>COOP</td><td><span class="badge b-bad">нет</span></td></tr>
+<tr><td>Cookie SameSite</td><td><span class="badge b-bad">нет</span></td></tr>
+<tr><td>X-Powered-CMS</td><td><span class="badge b-warn">утечка</span></td></tr>
+</tbody>
+</table>
+
+<h3>HSTS поэтапно</h3>
+<pre><code># Этап 1 — 5 мин
+add_header Strict-Transport-Security "max-age=300" always;
+# Этап 2 — через неделю
+add_header Strict-Transport-Security "max-age=15552000" always;
+# Этап 3 — через месяц
+add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+# Этап 4 — только после проверки поддоменов
+add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;</code></pre>
+
+<h3>Безопасно включать сразу</h3>
+<pre><code>add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()" always;
+fastcgi_hide_header X-Powered-CMS;
+fastcgi_hide_header X-Powered-By;</code></pre>
+
+<h3>CSP — только Report-Only на старте</h3>
+<pre><code>add_header Content-Security-Policy-Report-Only "
+    default-src 'self';
+    script-src 'self' 'unsafe-inline' 'unsafe-eval' https://code-eu1.jivosite.com;
+    style-src 'self' 'unsafe-inline';
+    font-src 'self';
+    img-src 'self' data: blob:;
+    connect-src 'self' https://code-eu1.jivosite.com wss://node-sb1-az2-23.jivosite.com;
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self';
+" always;</code></pre>
+
+<h3>Cookie SameSite</h3>
+<pre><code>ini_set('session.cookie_samesite', 'Lax');  // до старта сессии</code></pre>
+
+<h3>Rate limit админки</h3>
+<pre><code>limit_req_zone $binary_remote_addr zone=login:10m rate=5r/s;
+location /bitrix/admin/ {
+    limit_req zone=login burst=10 nodelay;
+}</code></pre>
+
+<h3>Проверка</h3>
+<ul>
+<li>securityheaders.com/?q=nlb — цель A/A+</li>
+<li>ssllabs.com — A+</li>
+<li><code>curl -sI https://nlb/ | grep -i strict-transport</code></li>
+</ul>
+
+<hr>
+
+<h2 id="security-audit">Аудит безопасности + заголовки</h2>
+
+<h3>Критически важные файлы</h3>
+<ol>
+<li><code>/bitrix/.settings.php</code> — пароли, ключи, БД, кэш</li>
+<li><code>/bitrix/php_interface/after_connect.php</code> — учётные данные БД</li>
+<li><code>/bitrix/php_interface/dbconn.php</code> (старое) — логин/пароль MySQL</li>
+<li><code>/bitrix/.access.php</code> — права</li>
+<li><code>/bitrix/modules/main/admin/define.php</code> — лицензия</li>
+</ol>
+
+<h3>Важные</h3>
+<ol start="6">
+<li><code>.htaccess</code> в корне и <code>/bitrix/</code> — правила доступа</li>
+<li><code>/bitrix/modules/main/classes/general/version.php</code> — версия ядра</li>
+<li><code>/bitrix/modules/security/</code> — проактивная защита</li>
+<li><code>/bitrix/.settings_extra.php</code> — кастомные настройки</li>
+<li>Логи: <code>/bitrix/modules/main/logs/</code></li>
+<li><code>/bitrix/php_interface/init.php</code> — кастомная логика, возможно бэкдоры</li>
+<li><code>/bitrix/templates/</code> — header/footer на вредоносный JS/PHP</li>
+<li><code>/bitrix/backup/</code> — доступны ли архивы извне</li>
+<li><code>/bitrix/.htaccess.php</code> — защита PHP в загрузках</li>
+</ol>
+
+<h3>Итоговый код для /bitrix/php_interface/init.php</h3>
+<pre><code>&lt;?php
+AddEventHandler("main", "OnProlog", function() {
+    if ($_SERVER['HTTPS'] === 'on' || $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
+        header("Strict-Transport-Security: max-age=31536000; includeSubDomains; preload");
+    }
+    header("Cross-Origin-Opener-Policy: same-origin");
+    header("Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' *.bitrix.info; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';");
+    header("X-Content-Type-Options: nosniff");
+    header("X-Frame-Options: DENY");
+    header("Referrer-Policy: strict-origin-when-cross-origin");
+    header("Permissions-Policy: geolocation=(), microphone=(), camera=()");
+});</code></pre>
+
+<hr>
+
+<h2 id="minification">Минификация JS/CSS</h2>
+<p><span class="badge b-ok">Сделано в новом шаблоне</span></p>
+<table>
+<thead><tr><th>Ресурс</th><th>Было</th><th>Стало</th></tr></thead>
+<tbody>
+<tr><td>template_*.js</td><td>826 КБ</td><td>1,2 КБ</td></tr>
+<tr><td>template_*.css</td><td>большой</td><td>1 КБ</td></tr>
+<tr><td>main.css</td><td>—</td><td>95 КБ, минифицирован</td></tr>
+</tbody>
+</table>
+
+<h3>Осталось: protobuf.js 268 КБ</h3>
+<p>Это файл ядра, не шаблона. Настройка «минифицировать JS» его не берёт. Правильный путь — убрать Pull (<a href="#unused-js">раздел JS-модули</a>).</p>
+
+<h3>Настройки в админке</h3>
+<ul>
+<li>Минифицировать JS-файлы</li>
+<li>Минифицировать CSS-файлы</li>
+<li>Объединять JS/CSS в один</li>
+<li>Переносить JS в конец страницы</li>
+<li>Использовать компрессию</li>
+</ul>
+
+<h3>Чего не делать</h3>
+<ul>
+<li>«Объединять JS» без проверки Jivo и форм — виджеты могут сломаться.</li>
+<li>Минифицировать <code>core.min.js</code> повторно.</li>
+<li>Переносить <code>site.js</code>/<code>auth.js</code> насильно.</li>
+</ul>
+
+<hr>
+
+<h2 id="perf-checklist">Performance audit checklist</h2>
+<blockquote><p>Замеры nlb: 8 364 КБ transfer, 7 972 КБ — картинки; 0 lazy, 0 WebP, 60 запросов, TTFB 471 мс, FCP 1 056 мс. Lighthouse 13.3: Performance 89, TBT 390, CLS 0, unused JS 190 КиБ, bfcache 2 причины.</p></blockquote>
+
+<h3>1. Изображения (80% проблемы)</h3>
+<ul>
+<li>WebP/AVIF в настройках главного модуля</li>
+<li>resize_cache в инфоблоках — правильные размеры</li>
+<li>CFile::ResizeImageGet() вместо прямых URL</li>
+<li>srcset для адаптивных</li>
+<li>loading="lazy"</li>
+<li>background-image → &lt;img loading="lazy"&gt;</li>
+<li>width/height (Lighthouse ругается, даже при CLS 0)</li>
+</ul>
+
+<h3>2. JavaScript</h3>
+<ul>
+<li>Скрипты из &lt;head&gt; перед &lt;/body&gt;</li>
+<li>Удалить OwlCarousel, jQuery если не нужен</li>
+<li>Метрики/аналитика — defer/async</li>
+<li>Убрать inline скрипты, блокирующие рендер</li>
+</ul>
+
+<h3>3. CSS</h3>
+<ul>
+<li>Удалить Bootstrap/jQuery UI если не нужны</li>
+<li>Отключить ненужные стили ядра</li>
+<li>Inline style="" → классы</li>
+<li>Минификация (−6 КиБ)</li>
+<li>Unused CSS вырезать (−15 КиБ)</li>
+<li>Анимации только transform/opacity</li>
+</ul>
+
+<h3>4. Сервер / Кэширование</h3>
+<ul>
+<li>Gzip/Brotli (сейчас только gzip)</li>
+<li>Cache-Control: год + immutable (сейчас 30 дней)</li>
+<li>Композит (сейчас no-store)</li>
+<li>HTTP/2 или HTTP/3 (HTTP/2 есть, HTTP/3 нет)</li>
+<li>bfcache не заблокирован</li>
+<li>Медленные SQL-запросы</li>
+</ul>
+
+<h3>5. Шрифты</h3>
+<ul>
+<li><span class="badge b-ok">Self-hosted Raleway/Lora</span></li>
+<li>Preload 2 кириллических WOFF2, MIME font/woff2, кэш год</li>
+<li>Виджеты — отложенная загрузка (Jivo в &lt;head&gt;)</li>
+</ul>
+
+<h3>Agentic Browsing</h3>
+<ul>
+<li>У каждой ссылки/кнопки доступное имя (сейчас 3 без → 1/2)</li>
+<li><span class="badge b-ok">CLS = 0</span></li>
+<li>llms.txt: H1 + ссылка + 50 символов</li>
+<li>Любой .txt отдаётся с 200, а не 403</li>
+<li>WebMCP — только после origin trial</li>
+</ul>
+
+<hr>
+
+<h2 id="full-checklist">Полный чеклист аудита</h2>
+
+<h3>Безопасность — критично</h3>
+<ul>
+<li>[ ] /bitrix/.settings.php — пароли</li>
+<li>[ ] after_connect.php — БД</li>
+<li>[ ] dbconn.php (старое)</li>
+<li>[ ] .access.php</li>
+<li>[ ] version.php — CVE</li>
+<li>[ ] modules/security/ — проактивная защита</li>
+<li>[ ] init.php — бэкдоры</li>
+<li>[ ] templates/ — header/footer</li>
+<li>[ ] backup/ — доступ</li>
+</ul>
+
+<h3>HTTP-заголовки</h3>
+<ul>
+<li>[ ] CSP (Report-Only)</li>
+<li>[ ] HSTS</li>
+<li>[ ] COOP, COEP, CORP</li>
+<li>[ ] X-Content-Type-Options</li>
+<li>[ ] X-Frame-Options</li>
+<li>[ ] Referrer-Policy</li>
+<li>[ ] Permissions-Policy</li>
+<li>[ ] Trusted Types</li>
+</ul>
+
+<h3>Производительность</h3>
+<ul>
+<li>[ ] WebP/AVIF</li>
+<li>[ ] resize_cache правильный</li>
+<li>[ ] CFile::ResizeImageGet</li>
+<li>[ ] srcset</li>
+<li>[ ] lazy на всех (кроме LCP)</li>
+<li>[ ] width/height</li>
+<li>[ ] Убрать неиспользуемый JS/CSS</li>
+<li>[ ] Минификация</li>
+<li>[ ] Gzip/Brotli</li>
+<li>[ ] Cache-Control год + immutable</li>
+<li>[ ] Композит</li>
+<li>[ ] HTTP/2 (есть) / HTTP/3 (нет)</li>
+<li>[ ] bfcache свободен</li>
+<li>[ ] Preload шрифтов и hero</li>
+<li>[ ] Отложить Jivo</li>
+<li>[ ] Critical CSS</li>
+</ul>
+
+<hr>
+
+<h2 id="hide-files">Закрытие файлов от просмотра</h2>
+
+<h3>1. Отключить листинг</h3>
+<pre><code># Apache
+Options -Indexes
+
+# Nginx
+autoindex off;</code></pre>
+
+<h3>2. Служебные папки</h3>
+<pre><code># Apache .htaccess
+RewriteRule ^bitrix/(setup|modules|admin|tools)($|/) - [F,L]
+RewriteRule ^bitrix/.settings\.php - [F,L]
+RewriteRule ^bitrix/php_interface/ - [F,L]
+RewriteRule ^upload/.*\.(php|phtml|pl|py|jsp|asp|aspx|cgi)$ - [F,L]</code></pre>
+<pre><code># Nginx
+location ~ ^/bitrix/(setup|modules|admin|tools) { deny all; }
+location ~ ^/bitrix/\.settings\.php { deny all; }
+location ~ ^/upload/.*\.(php|phtml|pl|py|jsp|asp|aspx|cgi)$ { deny all; }</code></pre>
+
+<h3>3. robots.txt</h3>
+<pre><code>User-agent: *
+Disallow: /bitrix/
+Disallow: /local/
+Disallow: /upload/
+Disallow: /auth/
+Disallow: /personal/
+Disallow: /*?*
+Allow: /$
+
+Sitemap: https://site.ru/sitemap.xml</code></pre>
+
+<h3>4. Скрыть ошибки PHP</h3>
+<pre><code>// /bitrix/php_interface/init.php
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);</code></pre>
+
+<h3>5. Админка по IP</h3>
+<pre><code>&lt;FilesMatch "admin"&gt;
+    Require ip 192.168.0.0/24
+    Require ip 10.0.0.0/8
+&lt;/FilesMatch&gt;</code></pre>
+
+<hr>
+
+<h2 id="audit-checklist">Чеклист аудита с источниками</h2>
+<p>Статус на 26.10.2026: Lighthouse 13.3 (мобильный) — Performance 89, A11y 83, SEO 83, BP 100, Agentic 1/2. Закрыты: минификация (2.1–2.3), CSS-бандл (3.1–3.2), self-hosted шрифты (5.1–5.3), megavenue (5.5), X-Frame/X-Content (6.8), служебные папки (6.10–6.12).</p>
+
+<h3>1. Изображения</h3>
+<table>
+<thead><tr><th>№</th><th>Задача</th><th>Где</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>1.1</td><td>loading="lazy" ниже экрана</td><td><a href="#lazy">#lazy</a></td><td></td></tr>
+<tr><td>1.2</td><td>WebP</td><td><a href="#webp">#webp</a></td><td></td></tr>
+<tr><td>1.3</td><td>Сжать JPG/PNG до q80</td><td><a href="#webp">#webp</a></td><td></td></tr>
+<tr><td>1.4</td><td>Массово конвертировать</td><td>08_convert_to_webp.sh</td><td></td></tr>
+<tr><td>1.5</td><td>resize_cache убрать лишние</td><td><a href="#perf-checklist">#perf</a></td><td></td></tr>
+<tr><td>1.6</td><td>srcset</td><td><a href="#perf-checklist">#perf</a></td><td></td></tr>
+<tr><td>1.7</td><td>background → img lazy</td><td><a href="#perf-checklist">#perf</a></td><td></td></tr>
+</tbody>
+</table>
+
+<h3>2. JavaScript</h3>
+<table>
+<thead><tr><th>№</th><th>Задача</th><th>Где</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>2.1</td><td>Минификация JS</td><td><a href="#minification">#minification</a></td><td>✅</td></tr>
+<tr><td>2.2</td><td>Объединить JS</td><td><a href="#minification">#minification</a></td><td>✅</td></tr>
+<tr><td>2.3</td><td>Скрипты из head</td><td><a href="#minification">#minification</a></td><td>✅</td></tr>
+<tr><td>2.4</td><td>Удалить pull/protobuf/dexie/rest</td><td><a href="#unused-js">#unused-js</a></td><td></td></tr>
+<tr><td>2.5</td><td>Проверить OwlCarousel/jQuery</td><td>DevTools Network</td><td></td></tr>
+<tr><td>2.6</td><td>Сторонние — defer/async</td><td><a href="#widgets">#widgets</a></td><td></td></tr>
+</tbody>
+</table>
+
+<h3>3. CSS</h3>
+<table>
+<thead><tr><th>№</th><th>Задача</th><th>Где</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>3.1</td><td>Минификация CSS</td><td><a href="#minification">#minification</a></td><td>✅</td></tr>
+<tr><td>3.2</td><td>Объединить CSS</td><td><a href="#minification">#minification</a></td><td>✅</td></tr>
+<tr><td>3.3</td><td>Удалить Bootstrap/jQuery UI</td><td><a href="#perf-checklist">#perf</a></td><td></td></tr>
+<tr><td>3.4</td><td>inline style → классы</td><td><a href="#perf-checklist">#perf</a></td><td></td></tr>
+<tr><td>3.5</td><td>Отключить ненужные /bitrix/css/</td><td><a href="#perf-checklist">#perf</a></td><td></td></tr>
+</tbody>
+</table>
+
+<h3>4. Кэширование</h3>
+<table>
+<thead><tr><th>№</th><th>Задача</th><th>Где</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>4.1</td><td>Композит</td><td><a href="#cache">#cache</a></td><td></td></tr>
+<tr><td>4.2</td><td>Cache-Control 365d immutable</td><td><a href="#cache">#cache</a></td><td></td></tr>
+<tr><td>4.3</td><td>Gzip/Brotli</td><td><a href="#brotli">#brotli</a></td><td></td></tr>
+<tr><td>4.4</td><td>HTTP/2 или HTTP/3</td><td><a href="#brotli">#brotli</a></td><td>HTTP/2 ✅</td></tr>
+<tr><td>4.5</td><td>Expires-заголовки</td><td><a href="#cache">#cache</a></td><td></td></tr>
+<tr><td>4.6</td><td>bfcache</td><td><a href="#cache">#cache</a></td><td>❌ 2 причины</td></tr>
+</tbody>
+</table>
+
+<h3>5. Шрифты и виджеты</h3>
+<table>
+<thead><tr><th>№</th><th>Задача</th><th>Где</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>5.1</td><td>~~preconnect Google Fonts~~</td><td>неактуально</td><td>✅</td></tr>
+<tr><td>5.2</td><td>~~display=swap Google~~</td><td>неактуально</td><td>✅</td></tr>
+<tr><td>5.3</td><td>Self-hosted WOFF2 swap</td><td><a href="#fonts">#fonts</a></td><td>✅/🟡</td></tr>
+<tr><td>5.4</td><td>Отложить Jivo</td><td><a href="#widgets">#widgets</a></td><td></td></tr>
+<tr><td>5.5</td><td>~~megavenue~~</td><td>удалён</td><td>✅</td></tr>
+</tbody>
+</table>
+
+<h3>6. Безопасность</h3>
+<table>
+<thead><tr><th>№</th><th>Задача</th><th>Где</th></tr></thead>
+<tbody>
+<tr><td>6.1</td><td>.settings.php на пароли</td><td><a href="#security-audit">#security-audit</a></td></tr>
+<tr><td>6.2</td><td>dbconn/after_connect</td><td><a href="#security-audit">#security-audit</a></td></tr>
+<tr><td>6.3</td><td>Версия ядра на CVE</td><td><a href="#vuln">#vuln</a></td></tr>
+<tr><td>6.4</td><td>Проактивная защита</td><td><a href="#security-audit">#security-audit</a></td></tr>
+<tr><td>6.5</td><td>HSTS</td><td><a href="#security-ssl">#security-ssl</a></td></tr>
+<tr><td>6.6</td><td>CSP Report-Only</td><td><a href="#security-ssl">#security-ssl</a></td></tr>
+<tr><td>6.7</td><td>COOP/COEP/CORP</td><td><a href="#security-ssl">#security-ssl</a></td></tr>
+<tr><td>6.8</td><td>X-Frame / X-Content</td><td><a href="#security-audit">#security-audit</a></td></tr>
+<tr><td>6.9</td><td>Referrer-Policy / Permissions-Policy</td><td><a href="#security-ssl">#security-ssl</a></td></tr>
+<tr><td>6.10</td><td>Отключить листинг</td><td><a href="#hide-files">#hide-files</a></td></tr>
+<tr><td>6.11</td><td>Закрыть служебные папки</td><td><a href="#hide-files">#hide-files</a></td></tr>
+<tr><td>6.12</td><td>Запретить PHP в /upload/</td><td><a href="#hide-files">#hide-files</a></td></tr>
+<tr><td>6.13</td><td>robots.txt</td><td><a href="#hide-files">#hide-files</a></td></tr>
+<tr><td>6.14</td><td>init.php на бэкдоры</td><td><a href="#security-audit">#security-audit</a></td></tr>
+<tr><td>6.15</td><td>TLS 1.2+1.3</td><td><a href="#security-ssl">#security-ssl</a></td></tr>
+<tr><td>6.16</td><td>Rate limit /bitrix/admin/</td><td><a href="#security-ssl">#security-ssl</a></td></tr>
+<tr><td>6.17</td><td>Бэкапы не в открытом доступе</td><td><a href="#security-audit">#security-audit</a></td></tr>
+<tr><td>6.18</td><td>.settings.php, php_interface, .access.php</td><td><a href="#hide-files">#hide-files</a></td></tr>
+<tr><td>6.19</td><td>Проверить через curl/securityheaders</td><td><a href="#security-audit">#security-audit</a></td></tr>
+<tr><td>6.20</td><td>Итоговый блок в init.php</td><td><a href="#security-audit">#security-audit</a></td></tr>
+</tbody>
+</table>
+
+<h3>7. PHP/MySQL</h3>
+<table>
+<thead><tr><th>№</th><th>Задача</th><th>Где</th></tr></thead>
+<tbody>
+<tr><td>7.1</td><td>OPcache</td><td><a href="#opcache">#opcache</a></td></tr>
+<tr><td>7.2</td><td>PHP-FPM</td><td><a href="#opcache">#opcache</a></td></tr>
+<tr><td>7.3</td><td>MySQL tuning</td><td><a href="#mysql">#mysql</a></td></tr>
+<tr><td>7.4</td><td>Индексы EXPLAIN</td><td><a href="#mysql">#mysql</a></td></tr>
+</tbody>
+</table>
+
+<h3>8–12</h3>
+<table>
+<thead><tr><th>Блок</th><th>Где</th></tr></thead>
+<tbody>
+<tr><td>8. Preload / lazy iframe</td><td><a href="#preload">#preload</a></td></tr>
+<tr><td>9. Brotli / HTTP/3 / CDN / AVIF</td><td><a href="#brotli">#brotli</a>, <a href="#cdn">#cdn</a></td></tr>
+<tr><td>10. Containment / Server-Timing / анимации</td><td><a href="#containment">#containment</a></td></tr>
+<tr><td>11. 2FA / Fail2ban / WAF / AIDE / SRI / DNS</td><td><a href="#2fa">#2fa</a>, <a href="#aide">#aide</a>, <a href="#session">#session</a>, <a href="#email">#email</a>, <a href="#vuln">#vuln</a></td></tr>
+<tr><td>12. Agentic (a11y tree, CLS, llms.txt)</td><td><a href="#agentic">#agentic</a></td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="not-covered">Что ещё не покрыто</h2>
+<p>Исторический список идей. Почти всё уже разобрано в разделах мануала.</p>
+
+<h3>Производительность</h3>
+<ul>
+<li><strong>Font subsetting</strong> — на nlb 41 @font-face, для русского достаточно cyrillic + latin (см. <a href="#fonts">#fonts</a>).</li>
+<li><strong>SVG-спрайты</strong> — уменьшить запросы иконок.</li>
+<li><strong>Server-Timing</strong> — мониторинг через DevTools (<a href="#containment">#containment</a>).</li>
+</ul>
+
+<h3>Безопасность</h3>
+<ul>
+<li><strong>CSP strict-dynamic</strong> — отказ от белого списка доменов (<a href="#session">#session</a>).</li>
+<li><strong>Trusted Types</strong> — защита от DOM-XSS, но ломает Битрикс (использовать осторожно).</li>
+<li><strong>security.txt</strong> — стандарт для security-исследователей, но сначала починить 403 на .txt.</li>
+</ul>
+
+<hr>
+
+<h2 id="opcache">PHP OPcache + PHP-FPM</h2>
+
+<h3>OPcache</h3>
+<pre><code>opcache.enable=1
+opcache.memory_consumption=256
+opcache.max_accelerated_files=40000
+opcache.revalidate_freq=60
+opcache.validate_timestamps=1
+opcache.interned_strings_buffer=16
+opcache.fast_shutdown=1</code></pre>
+<p>Проверка: <code>/bitrix/admin/site_checker.php</code> → OPcache.</p>
+
+<h3>PHP-FPM</h3>
+<pre><code>max_children = (ОЗУ - 512MB) / avg_process_size
+# для 4GB RAM, avg 40MB → ~90
+
+pm = dynamic
+pm.max_children = 50
+pm.start_servers = 8
+pm.min_spare_servers = 4
+pm.max_spare_servers = 16
+pm.max_requests = 500</code></pre>
+
+<hr>
+
+<h2 id="mysql">MySQL tuning</h2>
+
+<h3>4GB RAM</h3>
+<pre><code>[mysqld]
+innodb_buffer_pool_size = 2G
+innodb_log_file_size = 512M
+innodb_flush_log_at_trx_commit = 2
+innodb_flush_method = O_DIRECT
+query_cache_type = 0
+query_cache_size = 0
+tmp_table_size = 256M
+max_heap_table_size = 256M
+max_connections = 150
+max_execution_time = 5000</code></pre>
+
+<h3>Slow query log</h3>
+<pre><code>slow_query_log = 1
+slow_query_log_file = /var/log/mysql/slow.log
+long_query_time = 1
+log_queries_not_using_indexes = 1
+
+# анализ
+mysqldumpslow -s t -t 10 /var/log/mysql/slow.log</code></pre>
+
+<h3>Индексы</h3>
+<pre><code>EXPLAIN SELECT * FROM b_iblock_element WHERE ...</code></pre>
+<p>Искать: <code>Using filesort</code>, <code>Using temporary</code>, <code>type = ALL</code>.</p>
+
+<hr>
+
+<h2 id="cdn">CDN + AVIF</h2>
+
+<h3>Что выносить</h3>
+<table>
+<thead><tr><th>Тип</th><th>Путь</th></tr></thead>
+<tbody>
+<tr><td>JS</td><td>/bitrix/js/</td></tr>
+<tr><td>CSS</td><td>/bitrix/templates/</td></tr>
+<tr><td>Изображения</td><td>/upload/</td></tr>
+<tr><td>Шрифты</td><td>/bitrix/fonts/</td></tr>
+</tbody>
+</table>
+<p>Провайдеры: Cloudflare (бесплатно + WAF + HTTP/3), Qrator, Selectel CDN.</p>
+
+<h3>Настройка в Битрикс</h3>
+<pre><code>define("BX_CDN_DOMAIN", "cdn.site.ru");</code></pre>
+
+<h3>AVIF конвертация</h3>
+<pre><code>avifenc --quality 50 --speed 6 input.jpg output.avif
+magick input.jpg -quality 50 output.avif</code></pre>
+<pre><code>&lt;picture&gt;
+    &lt;source srcset="/upload/image.avif" type="image/avif"&gt;
+    &lt;source srcset="/upload/image.webp" type="image/webp"&gt;
+    &lt;img src="/upload/image.jpg" alt="..." loading="lazy"&gt;
+&lt;/picture&gt;</code></pre>
+
+<hr>
+
+<h2 id="containment">CSS containment + Server-Timing</h2>
+
+<h3>Containment</h3>
+<pre><code>.product-card { contain: layout style paint; }
+.sidebar      { contain: layout paint; }
+.footer       { contain: layout style paint; }</code></pre>
+
+<h3>Non-composited animations</h3>
+<pre><code>/* Плохо */
+.slider { transition: left .4s; }
+
+/* Хорошо */
+.slider { transition: transform .4s; }
+.slider.is-next { transform: translateX(-100%); }</code></pre>
+<ul>
+<li>Анимировать только transform и opacity.</li>
+<li>will-change точечно.</li>
+<li>Не анимировать box-shadow/filter без необходимости.</li>
+</ul>
+
+<h3>Server-Timing</h3>
+<pre><code>AddEventHandler("main", "OnEpilog", function() {
+    global $DB;
+    $dbTime  = $DB-&gt;GetQueryStatistics('TIME');
+    $phpTime = (microtime(true) - $_SERVER["REQUEST_TIME_FLOAT"]) * 1000;
+    $compositeHit = defined("BX_COMPOSITE_HIT") &amp;&amp; BX_COMPOSITE_HIT ? "hit" : "miss";
+    header("Server-Timing: db;dur={$dbTime}, php;dur={$phpTime}, composite;desc={$compositeHit}");
+});</code></pre>
+
+<hr>
+
+<h2 id="2fa">2FA + Fail2ban + WAF</h2>
+
+<h3>2FA</h3>
+<p>Админка → Проактивная защита → OTP → Режим «Принудительно» для админов.</p>
+<pre><code>COption::SetOptionString("security", "otp_enabled", "Y");
+COption::SetOptionString("security", "otp_mandatory", "Y");</code></pre>
+
+<h3>Fail2ban</h3>
+<pre><code># /etc/fail2ban/jail.local
+[bitrix-admin]
+enabled  = true
+port     = http,https
+filter   = bitrix-admin
+logpath  = /var/log/nginx/access.log
+maxretry = 5
+bantime  = 3600
+findtime = 300</code></pre>
+
+<h3>ModSecurity + OWASP CRS</h3>
+<pre><code># /etc/nginx/modsec/main.conf
+Include /etc/nginx/modsec/owasp-crs/crs-setup.conf
+Include /etc/nginx/modsec/owasp-crs/rules/*.conf
+SecRuleEngine DetectionOnly   # сначала только лог</code></pre>
+<p>Проверка: <code>curl "https://site.ru/?id=1' OR '1'='1"</code> → 403.</p>
+
+<hr>
+
+<h2 id="aide">AIDE / SELinux / SSH</h2>
+
+<h3>AIDE</h3>
+<pre><code># /etc/aide/aide.conf
+/var/www/site/bitrix/modules/     ALL
+/var/www/site/bitrix/templates/   ALL
+/var/www/site/bitrix/php_interface/ ALL
+!/var/www/site/upload/
+!/var/www/site/bitrix/cache/</code></pre>
+<pre><code>sudo aideinit
+sudo mv /var/lib/aide/aide.db.new /var/lib/aide/aide.db
+# cron: aide --check | mail -s "AIDE" admin@site.ru</code></pre>
+
+<h3>SELinux</h3>
+<pre><code>setsebool -P httpd_can_network_connect on
+semanage fcontext -a -t httpd_sys_content_t "/var/www/site(/.*)?"
+restorecon -Rv /var/www/site
+semanage fcontext -a -t httpd_sys_rw_content_t "/var/www/site/upload(/.*)?"</code></pre>
+
+<h3>SSH hardening</h3>
+<pre><code>Port 22022
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries 3
+AllowUsers admin deploy</code></pre>
+
+<hr>
+
+<h2 id="session">Session / SRI / CSP strict-dynamic</h2>
+
+<h3>Session</h3>
+<pre><code>ini_set('session.cookie_httponly', 1);
+ini_set('session.cookie_secure', 1);
+ini_set('session.cookie_samesite', 'Lax');
+ini_set('session.gc_maxlifetime', 1800);
+ini_set('session.use_strict_mode', 1);
+ini_set('session.sid_length', 128);</code></pre>
+
+<h3>SRI</h3>
+<pre><code>&lt;script src="https://cdn.site.ru/js/main.js"
+        integrity="sha384-..."
+        crossorigin="anonymous"&gt;&lt;/script&gt;</code></pre>
+
+<h3>CSP strict-dynamic</h3>
+<pre><code>Content-Security-Policy:
+  default-src 'self';
+  script-src 'strict-dynamic' 'sha256-...';
+  object-src 'none';
+  base-uri 'none';</code></pre>
+
+<hr>
+
+<h2 id="email">Email + DNS security</h2>
+
+<h3>SPF</h3>
+<pre><code>site.ru.  TXT  "v=spf1 mx a include:_spf.google.com ~all"</code></pre>
+
+<h3>DKIM</h3>
+<pre><code>default._domainkey.site.ru.  TXT  "v=DKIM1; h=sha256; k=rsa; p=..."</code></pre>
+
+<h3>DMARC</h3>
+<pre><code>_dmarc.site.ru.  TXT  "v=DMARC1; p=quarantine; rua=mailto:dmarc@site.ru; pct=100"</code></pre>
+
+<h3>DNSSEC</h3>
+<p>Включить у регистратора (Cloudflare, REG.RU, NIC.RU). Проверка: <code>dig site.ru +dnssec +multiline</code> — флаг <code>ad</code>.</p>
+
+<h3>CAA</h3>
+<pre><code>site.ru.  CAA  0 issue "letsencrypt.org"
+site.ru.  CAA  0 iodef "mailto:caa@site.ru"</code></pre>
+
+<hr>
+
+<h2 id="vuln">Vulnerability scanning</h2>
+
+<h3>Nikto</h3>
+<pre><code>nikto -h https://site.ru -ssl -port 443
+nikto -h https://site.ru -ssl -Format html -o /tmp/report.html</code></pre>
+
+<h3>OWASP ZAP</h3>
+<pre><code>zap-cli quick-scan https://site.ru
+zap-cli active-scan https://site.ru
+zap-cli report -o /tmp/zap.html -f html</code></pre>
+
+<h3>Nuclei</h3>
+<pre><code>nuclei -u https://site.ru -t cves/ -t exposures/
+nuclei -u https://site.ru -severity critical,high</code></pre>
+
+<h3>Мониторинг CVE Битрикс</h3>
+<ul>
+<li>cve.mitre.org/cgi-bin/cvekey.cgi?keyword=bitrix</li>
+<li>exploit-db.com/search?q=bitrix</li>
+<li>packetstormsecurity.com/search/?q=bitrix</li>
+<li>1c-bitrix.ru/support/security/</li>
+</ul>
+<pre><code>grep "const SM_VERSION" /var/www/site/bitrix/modules/main/classes/general/version.php</code></pre>
+
+<h3>Какие порты должны быть открыты</h3>
+<table>
+<thead><tr><th>Порт</th><th>Открыт?</th><th>Примечание</th></tr></thead>
+<tbody>
+<tr><td>443</td><td>✓</td><td>Обязательно</td></tr>
+<tr><td>80</td><td>✓</td><td>Редирект на HTTPS</td></tr>
+<tr><td>22</td><td>свой сервер</td><td>Закрыть по IP/ключи</td></tr>
+<tr><td>3306</td><td>✗</td><td>Закрыть, bind 127.0.0.1</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="nmap">Nmap — сетевое сканирование</h2>
+
+<h3>Базовые сканы</h3>
+<pre><code>nmap -sS -p 22,80,443,3306,8080,8443 site.ru
+nmap -sV -p 80,443 site.ru
+nmap -O site.ru
+nmap -sS -sV -p- site.ru   # полный, 10-30 мин</code></pre>
+
+<h3>NSE-скрипты</h3>
+<pre><code># HTTP
+nmap --script http-security-headers -p 443 site.ru
+nmap --script http-methods -p 443 site.ru
+nmap --script http-enum -p 443 site.ru
+nmap --script http-cms -p 443 site.ru
+
+# SSL
+nmap --script ssl-cert -p 443 site.ru
+nmap --script ssl-enum-ciphers -p 443 site.ru
+nmap --script ssl-heartbleed -p 443 site.ru
+nmap --script ssl-poodle -p 443 site.ru
+
+# БД
+nmap -sS -p 3306,5432,6379,11211 site.ru</code></pre>
+
+<h3>Критичные находки</h3>
+<table>
+<thead><tr><th>Порт</th><th>Проблема</th></tr></thead>
+<tbody>
+<tr><td>3306 open</td><td>MySQL доступен извне — критично</td></tr>
+<tr><td>22 open (дефолт)</td><td>перенести на 22022 + ключи</td></tr>
+<tr><td>8080 open</td><td>забытый тестовый стенд</td></tr>
+<tr><td>443/TLSv1.0</td><td>отключить старый TLS</td></tr>
+<tr><td>http-methods: PUT</td><td>можно загрузить shell</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="changelog">Changelog</h2>
+
+<h3>26.10.2026 — домен заменён на nlb</h3>
+<p>Все упоминания исходного домена заменены на <code>nlb</code> во всех файлах — включая URL и команды. Адреса теперь <code>https://nlb/</code>.</p>
+
+<h3>26.10.2026 — диагностика Lighthouse 13.3</h3>
+<p>Второй прогон дал insights и diagnostics. Картинки — <strong>−5,1 МБ</strong> доставки, главный резерв балла — JS (unused 190 КиБ, minify 75 КиБ, main-thread 3,0 с). Добавлены таблицы диагностики, разделы про bfcache, non-composited animations, LCP request discovery.</p>
+
+<h3>26.10.2026 — Lighthouse 13.3: реальные оценки и Agentic Browsing</h3>
+<p>Прогон в Chrome DevTools: Performance 89, A11y 83, BP 100, SEO 83, Agentic 1/2; LCP 2,3 с, FCP 1,4 с, TBT 390 мс, CLS 0, SI 1,5 с. Пересобраны приоритеты: TBT и JS первыми, картинки — трафик, а не балл. SEO 67 → 83 — разница версий Lighthouse, не улучшение сайта.</p>
+
+<h3>26.10.2026 — ревизия после редизайна nlb</h3>
+<p>Сайт переехал на <code>/local/templates/index_2026/</code>. Перепроверено через curl + Resource Timing + Lighthouse. Обновлены замеры, добавлены SEO/A11y разделы, исправлены устаревшие пункты (Google Fonts, megavenue).</p>
+
+<h3>Ранее (до редизайна)</h3>
+<p>Первая версия: разбор главной на старом шаблоне — 46 баллов Lighthouse, 92 изображения, 826 КБ шаблонного JS, Google Fonts, megavenue.by. Инструкции 01–28.</p>
+
+<hr>
+<p style="text-align:center;color:#666;font-size:14px;margin-top:48px">
+Мануал собран из 31 файла аудита nlb · 26.10.2026
+</p>
+
+</main>
+</div>
+<button class="back-top" id="backTop" title="Наверх">↑</button>
+<script>
+// Поиск по меню
+const search = document.getElementById('search');
+const items = Array.from(document.querySelectorAll('#toc li'));
+search.addEventListener('input', () => {
+    const q = search.value.toLowerCase().trim();
+    items.forEach(li => {
+        li.style.display = (!q || li.textContent.toLowerCase().includes(q)) ? '' : 'none';
+    });
+});
+
+// Подсветка активного раздела
+const links = Array.from(document.querySelectorAll('#toc a'));
+const headings = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+        if (e.isIntersecting) {
+            links.forEach(a => a.classList.remove('active'));
+            const link = links.find(a => a.getAttribute('href') === '#' + e.target.id);
+            if (link) link.classList.add('active');
+        }
+    });
+}, { rootMargin: '-20% 0px -70% 0px' });
+headings.forEach(h => io.observe(h));
+
+// Кнопка наверх
+const btn = document.getElementById('backTop');
+window.addEventListener('scroll', () => {
+    btn.classList.toggle('show', window.scrollY > 600);
+});
+btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+</script>
+</body>
+</html>
