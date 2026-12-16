@@ -1,6 +1,6 @@
 # Гейт, зеркало и CI
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -734,19 +734,21 @@ jobs:
           set -e
           SITE=/tmp/elv-site
           rm -rf "$SITE" /tmp/elv-audit-data
+          rm -f /tmp/cookies.txt /tmp/page.html /tmp/page2.html /tmp/login.html /tmp/snapshot.html /tmp/report.html
           mkdir -p "$SITE/bitrix" "$SITE/local/php_interface" "$SITE/local/cache"
           printf '<?php // main\n' > "$SITE/index.php"
           printf '<?php // init\n' > "$SITE/local/php_interface/init.php"
           printf '<?php // routes\n' > "$SITE/urlrewrite.php"
           printf '<?php // rights\n' > "$SITE/.access.php"
           php scripts/pack-web.php --out="$SITE"
-          sed -i "s/CHANGE_ME/e2e-test-key-123456/" "$SITE/elv-audit.php"
+          sed -i "s/^const ELV_AUDIT_KEY = 'CHANGE_ME';/const ELV_AUDIT_KEY = 'e2e-test-key-123456';/" "$SITE/elv-audit.php"
+          grep -q "^const ELV_AUDIT_KEY = 'e2e-test-key-123456';" "$SITE/elv-audit.php"
 
           php -S 127.0.0.1:8099 -t "$SITE" >/tmp/php-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
+            if curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
             sleep 0.5
           done
 
@@ -761,7 +763,11 @@ jobs:
 
           # Вход по ключу с CSRF-токеном.
           TOKEN=$(grep -o 'name="token" value="[^"]*"' /tmp/page.html | head -n 1 | sed 's/.*value="//;s/"//')
-          test -n "$TOKEN"
+          if [ -z "$TOKEN" ]; then
+            echo "FAIL: на странице входа нет CSRF-токена" >&2
+            head -c 2000 /tmp/page.html >&2 || true
+            exit 1
+          fi
           curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt \
             -d "action=login" -d "token=$TOKEN" --data-urlencode "key=e2e-test-key-123456" \
             http://127.0.0.1:8099/elv-audit.php -o /tmp/login.html
@@ -769,6 +775,11 @@ jobs:
             http://127.0.0.1:8099/elv-audit.php -o /tmp/page2.html
           grep -q 'name="do" value="snapshot"' /tmp/page2.html
           TOKEN2=$(grep -o 'name="token" value="[^"]*"' /tmp/page2.html | head -n 1 | sed 's/.*value="//;s/"//')
+          if [ -z "$TOKEN2" ]; then
+            echo "FAIL: после входа на странице нет CSRF-токена" >&2
+            head -c 2000 /tmp/page2.html >&2 || true
+            exit 1
+          fi
 
           # Снимок без БД, метаданных и runtime — в Linux-веб-процессе с proc_open.
           curl -fsS --max-time 180 -c /tmp/cookies.txt -b /tmp/cookies.txt \

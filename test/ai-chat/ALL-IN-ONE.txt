@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — ALL-IN-ONE для AI-анализа
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 Витрина продаж: https://github.com/elips0675-web/elvstudio
 Репозиторий аудита: https://github.com/elips0675-web/auditbitrix
@@ -28,7 +28,7 @@
 
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -46,7 +46,7 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 
 Публикация: https://github.com/elips0675-web/auditbitrix (ветка `main`;
 `.github/workflows/gate.yml` — матрица PHP 8.0–8.4, задачи `tls-live` и
-`web-linux`; новый workflow ожидает push).
+`web-linux`; прогон `49811347083` — success по всем job).
 
 ## Начать здесь
 
@@ -85,13 +85,12 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 адаптивная схема магазина, плейсхолдеры секретов по значению, CSV-инъекция,
 покрытие и баллы доменов, `ai_summary`, `SHOW VARIABLES`, гигиена дерева,
 веб-настройки PHP, хеши ядра, статика/SEO/sitemap по HTTP, инвариант
-`check()`.
-Сейчас открыто 3 пункта: 1×P0 (Linux-ветка `proc_open` с негативными
-сценариями), 2×P1 (стенд с магазином; успешный прогон CI-матрицы и `tls-live`/
-`web-linux`), 0×P2. Блокеры: Linux-ветка `proc_open` с
-негативными сценариями не прогнана (задача CI `web-linux` написана, нужен
-push и успешный прогон); стенда с модулями `sale`/`catalog` нет; матрица CI
-8.0–8.4 и `tls-live` ожидают push-прогона.
+`check()`, успешный прогон CI `49811347083` (матрица PHP 8.0–8.4,
+`tls-live`, `web-linux` с `runner=spawn`).
+Сейчас открыто 2 пункта: 1×P0 (негативные сценарии Linux-ветки `proc_open` —
+таймаут, `kill -9 php-fpm`, большой архив), 1×P1 (стенд с магазином), 0×P2.
+Блокеры: базовый `web-linux` зелёный (`runner=spawn`), но негативные сценарии
+Linux-страницы вживую не проверялись; стенда с модулями `sale`/`catalog` нет.
 Эталонный снимок на диске остаётся прежним (73 проверки, 47/100, пересборка
 — только с подтверждением владельца); текущие инструменты собирают по нему
 87 проверок, 47/100, 0 критичных, 9 `warning`, 8 `info`, покрытие 55 из 87
@@ -111,8 +110,8 @@ push и успешный прогон); стенда с модулями `sale`/
 HTTP). PDF эталона — 505,5 КБ, 20 страниц; зеркало синхронизирует
 `scripts/mirror.php`; гейт сверяет счётчики документов, набор `pack-web` и
 `ai_summary`.
-Следующий шаг — запушенный прогон CI (матрица, `tls-live`, `web-linux`);
-P1-магазин ждёт стенд с `sale`/`catalog`.
+Следующий шаг — негативные сценарии Linux-страницы (таймаут, `kill -9`,
+большой архив); P1-магазин ждёт стенд с `sale`/`catalog`.
 
 ## Ограничения
 
@@ -149,7 +148,7 @@ HTML-отчёт с оценкой и находками.
 
 | Слой | Значение |
 |---|---|
-| Язык | PHP 8.0+; проверено на 8.3.30 (Windows) и 8.3.36 (стенд); матрица CI 8.0–8.4 написана и ожидает прогона |
+| Язык | PHP 8.0+; проверено на 8.3.30 (Windows) и 8.3.36 (стенд); матрица CI 8.0–8.4 — прогон `49811347083` success |
 | Платформа | 1С-Битрикс: Управление сайтом 26.150.0 |
 | БД | MySQL 8.4; доступ через API Битрикса, запросы read-only |
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
@@ -181,7 +180,7 @@ HTML-отчёт с оценкой и находками.
 | `scripts\gate.php`, `gate.bat` | гейт проекта: состав, `php -l`, smoke, отчёт, зеркало, счётчики документов, `pack-web` |
 | `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия, SHA-256, `--check`, `--prune` |
 | `scripts\pack-web.php` | сборка набора для сайта: `elv-audit.php` + инструменты + `report/*.php` в `elv-audit/tools/` |
-| `.github\workflows\gate.yml` | CI: матрица PHP 8.0/8.1/8.3/8.4 (`php -l`, smoke, гейт `--no-mirror`), задачи `tls-live` и `web-linux` |
+| `.github\workflows\gate.yml` | CI: матрица PHP 8.0/8.1/8.3/8.4 (`php -l`, smoke, гейт `--no-mirror`), задачи `tls-live` и `web-linux`; прогон `49811347083` — success по всем job |
 | `docs\` | карта, правила, бриф, тест-план, грабли, архив |
 | `templates\` | чек-лист проверки |
 
@@ -253,7 +252,7 @@ CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от п
 |---|---|---|
 | Windows, Laragon | PHP 8.3.30 CLI, `php -S`, `short_open_tag=1` | spawn-ветка (`proc_open`) отключена: `stream_select` с каналами не работает |
 | Docker-стенд `D:\bitrix doker` | Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4, хост БД `db`; на 8081 `bitrix-new` сайт работает | 8080 (`bitrix-web`) отдаёт «trial истёк»: лицензия не активирована; тесты 15.12.2026 шли на 8081 |
-| Linux-хостинг | PHP-FPM, `proc_open` разрешён | ветка spawn не проверялась; задача CI `web-linux` написана и ожидает прогона |
+| Linux-хостинг | PHP-FPM, `proc_open` разрешён | ветка spawn проверена в CI `web-linux` (прогон `49811347083`, `runner=spawn`); негативные сценарии (таймаут, обрыв воркера, большой архив) не проверялись |
 | Эталон `D:\info-main\00-Общее\tools\bitrix` | копия инструментов | синхронизация — `scripts\mirror.php`, SHA-256 сверяет гейт |
 
 ## 8. Ограничения и чувствительные места
@@ -581,7 +580,7 @@ findings.json и report.html руками.
 
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 Отслеживаемые файлы (`git ls-files`), всего 1658.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
@@ -696,7 +695,7 @@ findings.json и report.html руками.
 
 # Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: tools/bitrix/make-report.php =====
 
@@ -4837,7 +4836,7 @@ function elv_report_checks_manual(array $ctx): array
 
 # Сбор снимка: оркестратор, метаданные и настройки
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -8435,7 +8434,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
 
 # Внешний контур, веб-страница сбора и PDF
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: tools/bitrix/check-external.php =====
 
@@ -10676,7 +10675,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     @session_start();
 }
 
-$authConfigured = ELV_AUDIT_KEY !== 'CHANGE_ME' && strlen(ELV_AUDIT_KEY) >= 12;
+// Плейсхолдер собран из двух частей: массовая замена CHANGE_ME по файлу
+// не должна задевать саму проверку, иначе заданный ключ считается дефолтным.
+$authConfigured = ELV_AUDIT_KEY !== 'CHANGE' . '_ME' && strlen(ELV_AUDIT_KEY) >= 12;
 $error = '';
 $self = (string)($_SERVER['SCRIPT_NAME'] ?? '/elv-audit.php');
 $method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -11611,7 +11612,7 @@ exit(0);
 
 # Сравнение прогонов и дымовой тест
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -13892,7 +13893,7 @@ exit($fail === 0 ? 0 : 1);
 
 # Гейт, зеркало и CI
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -14626,19 +14627,21 @@ jobs:
           set -e
           SITE=/tmp/elv-site
           rm -rf "$SITE" /tmp/elv-audit-data
+          rm -f /tmp/cookies.txt /tmp/page.html /tmp/page2.html /tmp/login.html /tmp/snapshot.html /tmp/report.html
           mkdir -p "$SITE/bitrix" "$SITE/local/php_interface" "$SITE/local/cache"
           printf '<?php // main\n' > "$SITE/index.php"
           printf '<?php // init\n' > "$SITE/local/php_interface/init.php"
           printf '<?php // routes\n' > "$SITE/urlrewrite.php"
           printf '<?php // rights\n' > "$SITE/.access.php"
           php scripts/pack-web.php --out="$SITE"
-          sed -i "s/CHANGE_ME/e2e-test-key-123456/" "$SITE/elv-audit.php"
+          sed -i "s/^const ELV_AUDIT_KEY = 'CHANGE_ME';/const ELV_AUDIT_KEY = 'e2e-test-key-123456';/" "$SITE/elv-audit.php"
+          grep -q "^const ELV_AUDIT_KEY = 'e2e-test-key-123456';" "$SITE/elv-audit.php"
 
           php -S 127.0.0.1:8099 -t "$SITE" >/tmp/php-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
+            if curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
             sleep 0.5
           done
 
@@ -14653,7 +14656,11 @@ jobs:
 
           # Вход по ключу с CSRF-токеном.
           TOKEN=$(grep -o 'name="token" value="[^"]*"' /tmp/page.html | head -n 1 | sed 's/.*value="//;s/"//')
-          test -n "$TOKEN"
+          if [ -z "$TOKEN" ]; then
+            echo "FAIL: на странице входа нет CSRF-токена" >&2
+            head -c 2000 /tmp/page.html >&2 || true
+            exit 1
+          fi
           curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt \
             -d "action=login" -d "token=$TOKEN" --data-urlencode "key=e2e-test-key-123456" \
             http://127.0.0.1:8099/elv-audit.php -o /tmp/login.html
@@ -14661,6 +14668,11 @@ jobs:
             http://127.0.0.1:8099/elv-audit.php -o /tmp/page2.html
           grep -q 'name="do" value="snapshot"' /tmp/page2.html
           TOKEN2=$(grep -o 'name="token" value="[^"]*"' /tmp/page2.html | head -n 1 | sed 's/.*value="//;s/"//')
+          if [ -z "$TOKEN2" ]; then
+            echo "FAIL: после входа на странице нет CSRF-токена" >&2
+            head -c 2000 /tmp/page2.html >&2 || true
+            exit 1
+          fi
 
           # Снимок без БД, метаданных и runtime — в Linux-веб-процессе с proc_open.
           curl -fsS --max-time 180 -c /tmp/cookies.txt -b /tmp/cookies.txt \
@@ -14708,7 +14720,7 @@ jobs:
 
 # Документация: инструменты, правила, тест-план и чек-лист
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: tools/bitrix/README.md =====
 
@@ -14719,7 +14731,7 @@ updated: 2026-12-16
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
 artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — 87 проверок, 47/100, 36 в норме (покрытие 55 из 87); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы вынесены в CI; 170 проверок smoke
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — 87 проверок, 47/100, 36 в норме (покрытие 55 из 87); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 170 проверок smoke
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -15415,8 +15427,8 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
   `meta.runner=spawn` (ветка `proc_open`) и `findings.json`, скачивание
   `report.html` после входа.
 
-Рабочий процесс написан и проверен локально на Windows (`gate`); успешный
-прогон `tls-live` и `web-linux` на GitHub ожидает push коммита.
+Прогон CI на GitHub `49811347083` (16.12.2026) — success по всем задачам:
+матрица PHP 8.0/8.1/8.3/8.4, `tls-live` и `web-linux` (`meta.runner=spawn`).
 
 ## Ограничения
 
@@ -15888,11 +15900,11 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок; guard `PHP_SAPI` во всех инструментах, `pack-web`, плейсхолдеры секретов, CSV-инъекция, инвариант `check()`, TLS из `OpenSSLCertificate`, TTFB без подключения, мягкие заголовки, вердикты путей и WAF/CDN, магазин на фикстурах, `db.variables`, `tree.hygiene`, `php.*`, `core.hashes`, `http.static`/`http.seo`/`http.sitemap`, покрытие, домены и `ai_summary` | 170 проверок |
 | Отчёт | `make-report.php` по эталонному снимку | регрессия проверок и оценки | 87 проверок, 47/100 |
 | Состав проекта | `scripts\gate.bat` | нет файла, разошлось зеркало, нет отчёта, счётчики документов, `pack-web` в чистом процессе | exit 0 |
-| Веб-доступ | ручной прогон `elv-audit.php` на `php -S` | ключ, CSRF, лимит по IP, «прерван», 404 на прямой вызов инструментов | по чек-листу; в CI — задача `web-linux` (ожидает прогона) |
+| Веб-доступ | ручной прогон `elv-audit.php` на `php -S` | ключ, CSRF, лимит по IP, «прерван», 404 на прямой вызов инструментов | по чек-листу; в CI — задача `web-linux` (прогон `49811347083` — success, `runner=spawn`) |
 | Стенд | снимок на Docker `D:\bitrix doker` | реальные БД, ядро, runtime | 8081 работает; 8080 — trial истёк |
-| Внешний контур | `check-external.php --url=…` | TLS, заголовки, коды путей, TTFB, статика, SEO, sitemap | 8081 (до правок): `headers`/`paths` — `pass`, TTFB 2478 мс — `warning`; HTTPS-ветка — фикстуры и задача `tls-live` (ожидает прогона) |
+| Внешний контур | `check-external.php --url=…` | TLS, заголовки, коды путей, TTFB, статика, SEO, sitemap | 8081 (до правок): `headers`/`paths` — `pass`, TTFB 2478 мс — `warning`; HTTPS-ветка — фикстуры и задача `tls-live` (прогон `49811347083` — success) |
 | PDF | `make-pdf.php --html=…\report.html` | печать и сигнатура `%PDF-` | 505,5 КБ, 20 страниц |
-| CI | GitHub Actions `.github\workflows\gate.yml` | `php -l`, smoke и гейт на push и pull request; матрица PHP 8.0/8.1/8.3/8.4, задачи `tls-live` и `web-linux` | прежний прогон `49766314719` — success (55 проверок, без зеркала); новый workflow ожидает push |
+| CI | GitHub Actions `.github\workflows\gate.yml` | `php -l`, smoke и гейт на push и pull request; матрица PHP 8.0/8.1/8.3/8.4, задачи `tls-live` и `web-linux` | прогон `49811347083` — success по всем job (матрица, `tls-live`, `web-linux` с `runner=spawn`) |
 
 ## 2. Команды
 
@@ -15938,15 +15950,15 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 | Ложное «чисто» без данных | отчёт по снимку без `runtime.json` | авто |
 | Robots закрывает сайт из-за BadBot | фикстуры `badbot`, `all-closed`, `allow-root` | авто |
 | Пропал код из `local/.../cache/` | фикстура `local/modules/.../lib/cache` | авто |
-| Веб-страница открыта без ключа | ручной вход и неверный ключ | ручное; задача CI `web-linux` написана, ожидает push |
+| Веб-страница открыта без ключа | ручной вход и неверный ключ | ручное; CI `web-linux` проверяет вход по CSRF и 404 (прогон `49811347083` — success) |
 | Перебор ключа | 5 неудач → блокировка IP на 5 минут | ручное |
 | Зависший прогон | прогон старше 2 ч → «прерван» | ручное |
 | Параллельные прогоны | `run.lock` | ручное |
 | MyISAM, `.php` в `upload/`, `debug=true`, BadBot, `.default` | пять условий на стенде 8081, снимки `snapshot-p0\` | авто |
 | Находка закрыта после правки | `compare-reports.php`: закрытые, новые и оставшиеся; дельта из `summary` | авто |
 | Реестр расходится с отчётом | `tests\smoke.php`: строки, статусы, CSV, Markdown | авто |
-| Чужой сайт отдаёт `.git`/`.env`, нет заголовков, медленный ответ | `check-external.php`; фикстуры вердиктов и фактов в smoke | авто (HTTPS-ветка — фикстуры и CI `tls-live` до прогона) |
-| Spawn на Linux | прогон с `proc_open` в задаче CI `web-linux` | **не проверено**: workflow написан, прогона на GitHub ещё не было |
+| Чужой сайт отдаёт `.git`/`.env`, нет заголовков, медленный ответ | `check-external.php`; фикстуры вердиктов и фактов в smoke | авто (HTTPS-ветка — фикстуры и CI `tls-live`, прогон `49811347083` success) |
+| Spawn на Linux | прогон с `proc_open` в задаче CI `web-linux` | **проверено базово**: `web-linux` success (`49811347083`, `runner=spawn`); негативные сценарии (таймаут, `kill -9`, большой архив) не проверялись |
 | Счётчики документов расходятся | `scripts\gate.php`: smoke, отчёт, пункты бэклога, `01-context` | авто |
 | PDF расходится с HTML | `make-pdf.php` после каждой правки шаблона; дата и размер проверяются | авто (текст — глазами) |
 
@@ -15970,10 +15982,12 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 - Реальный Битрикс и MySQL: дымовой тест работает на фикстурах; пять
   негативных условий проверены вручную на стенде 8081 (`snapshot-p0\`), в
   автотест они не входят.
-- Ветка spawn на Linux и негативные сценарии (таймауты, большие архивы, обрыв
-  FPM): задача CI `web-linux` написана, но прогона на GitHub ещё не было.
+- Базовая ветка spawn на Linux проверена в CI `web-linux` (прогон `49811347083`,
+  `runner=spawn`); негативные сценарии (таймауты, большие архивы, обрыв FPM)
+  не проверялись.
 - Живой HTTPS-сайт для внешнего контура: проверен только стенд по HTTP; ветка
-  TLS и редиректа HTTP→HTTPS — на фикстурах, задача `tls-live` ожидает прогона.
+  TLS и редиректа HTTP→HTTPS — на фикстурах и в CI `tls-live` (прогон
+  `49811347083` — success, самоподписанный сертификат).
 - Содержимое PDF: проверяются сигнатура, размер и свежесть файла, а не текст
   страниц; вёрстка зависит от браузера.
 - Полнота отчёта по магазину (`sale`, `catalog`, обмен с 1С): проверки
@@ -16061,7 +16075,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 ```text
 Изменено: tools/bitrix/make-report.php:959
 Проверено: php -l — 0, smoke — 170/170, gate — exit 0, отчёт — 87 проверок, 47/100
-Не проверено: spawn на Linux (CI web-linux ожидает прогона), стенд с магазином
+Не проверено: негативные сценарии spawn на Linux (таймаут, обрыв воркера, большой архив; базовый CI web-linux прогон 49811347083 success), стенд с магазином
 Следующий шаг: <одна строка>
 ```
 
@@ -16071,7 +16085,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 # История и планы: журнал, бэклог, changelog
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: CHANGELOG.md =====
 
@@ -16155,6 +16169,11 @@ bitrix`): установка на сайт, веб-доступ, TLS в PHP 8, �
   карточки находки; `info` без находки остаётся допустимым.
 - `urlrewrite.php` и `.access.php` входят в снимок как публичные файлы (без
   секретов).
+- Веб-страница: проверка ключа сравнивает константу с плейсхолдером,
+  собранным из двух частей, — массовая замена `CHANGE_ME` по файлу больше не
+  ломает вход; CI `web-linux` меняет только строку константы, сохраняет cookie
+  сессии на первом `GET` страницы входа и печатает начало страницы при пустом
+  CSRF-токене.
 - Гейт: счётчики документов сверяются с одним источником (smoke, отчёт,
   пункты бэклога, оба `01-context`), `ai_summary` в `findings.json` не пуст,
   набор `pack-web` подключается в чистом процессе.
@@ -16174,15 +16193,17 @@ bitrix`): установка на сайт, веб-доступ, TLS в PHP 8, �
 - Эталонный снимок на диске не перезаписывался (`report.html` и
   `findings.json` — прежние, 73 проверки); пересборка — только с
   подтверждением владельца.
+- CI на GitHub: прогон `49811347083` по коммиту `b9054e2` — success по всем
+  job (матрица PHP 8.0/8.1/8.3/8.4, `tls-live`, `web-linux` с
+  `meta.runner=spawn`, `findings.json` и скачиванием `report.html`).
 
 ### Не проверено
 
-- Прогон CI на GitHub: матрица PHP 8.0/8.1/8.3/8.4, `tls-live` и `web-linux`
-  написаны, но коммит не запушен — success на них ещё не получен.
-- Linux-сценарии с `proc_open` вживую (таймауты, большие архивы, обрыв FPM):
-  локально Docker-прогон не выполнялся, задача `web-linux` ожидает push.
-- Живой HTTPS-сайт: TLS-ветка проверена фикстурами; живой прогон — только
-  `tls-live` в CI, который ещё не запускался.
+- Негативные сценарии Linux-ветки `proc_open` вживую (таймаут, `kill -9
+  php-fpm`, большой архив): в задачу CI не входят, локальный Docker-прогон не
+  выполнялся.
+- Живой HTTPS-сайт: TLS-ветка проверена фикстурами и CI `tls-live` на
+  самоподписанном сертификате.
 - Магазин на стенде с `sale`/`catalog`: такого стенда нет, проверки — на
   фикстурах.
 - Повторный прогон `check-external.php` на стенде 8081 после правки TTFB не
@@ -16528,39 +16549,40 @@ bitrix`): установка на сайт, веб-доступ, TLS в PHP 8, �
 P0-1, сравнения прогонов, реестра работ, констант `dbconn.php`, read-only SQL
 по базе, живого дерева вне снимка, версии PHP веб-процесса с возрастом ядра,
 внешнего контура, PDF отчёта, скрипта зеркала, переноса всех доменов проверок
-в провайдеры, проверок магазина на фикстурах и 14 пунктов внешних оценок
+в провайдеры, проверок магазина на фикстурах, 14 пунктов внешних оценок
 (`D:\Анализ info\161226\Анализ аудит сайта bitrix`): набор для сайта, 404 для
 прямого вызова инструментов, TLS в PHP 8, вердикты путей и WAF/CDN, TTFB без
 подключения, мягкие CSP/Referrer-Policy, `orders_unpaid` без статуса `F` и
 адаптивная схема магазина, плейсхолдеры секретов по значению, CSV-инъекция,
 покрытие и домены, `ai_summary`, `SHOW VARIABLES`, гигиена дерева,
 веб-настройки PHP, хеши ядра, статика/SEO/sitemap по HTTP, инвариант
-`check()`.
-Всего 3 пунктов: P0 — 1, P1 — 2, P2 — 0.
+`check()`, и успешного прогона CI `49811347083` (матрица PHP 8.0–8.4,
+`tls-live`, `web-linux` с `runner=spawn`).
+Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0.
 Закрытое — в `Что сделано.txt`. Формат пункта — `docs\AGENTS-workflow.md` §2.
 
 ## P0 — блокеры проверки
 
-1. Прогон веб-страницы на Linux с `proc_open` (P0)
+1. Прогон веб-страницы на Linux с `proc_open` и негативные сценарии (P0)
    Почему: на Windows spawn-ветка отключена (`stream_select` с каналами
-   `proc_open` не работает), на локальном стенде работал только inline-путь;
-   таймауты, большие архивы и обрыв FPM не проверены.
+   `proc_open` не работает), поэтому таймауты, большие архивы и обрыв FPM
+   вживую не проверены.
    Готово, когда: `elv-audit.php` на Linux-хостинге с разрешённым `proc_open`
    собирает снимок и отчёт, корректно переживает таймаут и обрыв воркера.
    Доказательство: лог прогона и `report.html` с Linux-процесса, где
-   `meta.json` содержит `runner: spawn`; отдельный лог таймаута и обрыва
+   `meta.json` содержит `runner: spawn` (базовый прогон уже есть — CI
+   `web-linux`, прогон `49811347083`), плюс отдельный лог таймаута и обрыва
    воркера.
-   Блокер: задача CI `web-linux` (`.github/workflows/gate.yml`) написана и
-   покрывает сборку `pack-web.php`, 404 на прямой вызов инструментов, вход по
-   CSRF, снимок с `skip_db/skip_meta/skip_runtime`, `meta.state=done`,
-   `meta.runner=spawn`, `findings.json` и скачивание `report.html`, но прогона
-   на GitHub ещё не было (нужен push). Негативные сценарии — таймаут, `kill -9
-   php-fpm`, большой архив — в задачу пока не входят и вживую не проверялись;
-   локальный Docker-прогон не выполнялся.
+   Блокер: задача CI `web-linux` (`.github/workflows/gate.yml`) зелёная
+   (прогон `49811347083` по коммиту `b9054e2`: сборка `pack-web.php`, 404 на
+   прямой вызов инструментов, вход по CSRF, снимок с
+   `skip_db/skip_meta/skip_runtime`, `meta.state=done`, `meta.runner=spawn`,
+   `findings.json` и скачивание `report.html`), но негативные сценарии —
+   таймаут, `kill -9 php-fpm`, большой архив — в задачу не входят и вживую не
+   проверялись; локальный Docker-прогон не выполнялся.
    Примечание 16.12.2026: Docker установлен (`docker --version` 29.9.1), стенд
    `D:\bitrix doker` уже Linux с PHP (порт 8081), в CI есть `ubuntu-latest`.
-   После успешного `web-linux` и прогона негативных сценариев пункт закрывается
-   или уточняется блокер.
+   После прогона негативных сценариев пункт закрывается или уточняется блокер.
 
 ## P1 — покрытие и CI
 
@@ -16577,18 +16599,6 @@ P0-1, сравнения прогонов, реестра работ, конст
    Доказательство: `report.html` и `findings.json` со стенда с `sale`/`catalog`,
    сверка с админкой.
    Блокер: нужен стенд с модулями магазина.
-
-3. CI: успешный прогон матрицы PHP 8.0–8.4 и живых задач (P1)
-   Почему: `.github/workflows/gate.yml` переписан — матрица PHP 8.0, 8.1,
-   8.3, 8.4 (`php -l`, smoke 170, гейт с `--no-mirror`), задача `tls-live`
-   (живой TLS на `openssl s_server` с самоподписанным сертификатом на 5 дней,
-   `http.tls` с `days_left` 3–5 и `verified=false`) и задача `web-linux`
-   (см. P0); прежний успешный прогон `49766314719` был только на PHP 8.3 и
-   старом workflow. Локально проверен только PHP 8.3.30.
-   Готово, когда: коммит запушен, прогон CI на GitHub — success на всех
-   четырёх версиях PHP, `tls-live` и `web-linux` зелёные.
-   Доказательство: ссылка/номер прогона CI со статусом success по всем job.
-   Блокер: нет push/прогона на GitHub; коммит не запушен.
 
 ## P2 — архитектура, расширение покрытия, AI
 
@@ -16612,6 +16622,53 @@ P0-1, сравнения прогонов, реестра работ, конст
 
 Журнал, свежее сверху. Формат: дата, что было, что сделано, чем проверено,
 что **не** проверено.
+
+---
+
+## 16.12.2026 — зелёный CI (матрица, `tls-live`, `web-linux`) и закрытие P1-пункта CI
+
+**Было:** после push коммита `e994643` прогон CI `49810447678` упал в задаче
+`web-linux`: `sed` в workflow заменял `CHANGE_ME` на ключ по всему файлу,
+включая сравнение `ELV_AUDIT_KEY !== 'CHANGE_ME'`, поэтому страница считала
+ключ незаданным и показывала заглушку вместо формы входа. После точечной
+замены строки константы (`c225c52`) прогон `49811153075` дошёл до входа, но
+упал снова: первый `GET` страницы входа не сохранял cookie сессии, и CSRF-токен
+из новой сессии отклонялся.
+
+**Сделано:**
+
+- `tools\bitrix\elv-audit.php`: проверка ключа сравнивает константу с
+  плейсхолдером, собранным из двух частей (`'CHANGE' . '_ME'`), — массовая
+  замена `CHANGE_ME` по файлу больше не ломает вход.
+- `.github/workflows/gate.yml` (`web-linux`): `sed` меняет только строку
+  `const ELV_AUDIT_KEY = ...` и проверяет результат; первый `GET` страницы
+  входа сохраняет cookie в `/tmp/cookies.txt`; при пустом CSRF-токене шаг
+  печатает начало страницы для диагностики.
+- Закрыт P1-пункт «успешный прогон CI»: прогон `49811347083` по коммиту
+  `b9054e2` — success по всем job (PHP 8.0/8.1/8.3/8.4: `php -l`, smoke 170,
+  гейт с `--no-mirror`; `tls-live`; `web-linux` с `meta.runner=spawn`,
+  `findings.json` и скачиванием `report.html`). Бэклог сокращён до 2 пунктов:
+  1×P0 (негативные сценарии Linux-страницы: таймаут, `kill -9 php-fpm`,
+  большой архив) и 1×P1 (стенд с `sale`/`catalog`).
+- Синхронизированы `ЧИТАЙ.md`, `project-context.md`, `docs\Тест-план.md`,
+  `docs\Бриф.md`, `README.md`, `tools\bitrix\README.md`,
+  `templates\verify-checklist.md`, `CHANGELOG.md`, `Что доделать.txt`,
+  `Что сделано.txt`; зеркало `tools\bitrix` обновлено `scripts\mirror.php`.
+
+**Проверено:** `php -l tools\bitrix\elv-audit.php` — 0 ошибок; smoke —
+170/170; `scripts\mirror.php` — зеркало совпадает (27 файлов); гейт с
+зеркалом — exit 0, 70 проверок, 0 провалов; локальный `php -S` с набором
+`pack-web.php` (Windows, ветка `inline`) — вход по CSRF, снимок с
+`skip_db/skip_meta/skip_runtime`, `report.html` и `findings.json` собраны;
+CI на GitHub `49811347083` — success всех job, включая `web-linux`
+(`runner=spawn`) и `tls-live`.
+
+**Не проверено:** негативные сценарии Linux-страницы — таймаут, `kill -9
+php-fpm`, большой архив (пункт P0 остаётся открытым; локальный Docker-прогон
+не выполнялся); живой HTTPS-сайт вне самоподписанного сертификата `tls-live`;
+магазин на стенде с `sale`/`catalog` — стенда нет; повторный
+`check-external.php` на стенде 8081 после правки TTFB не запускался;
+пересборка эталонного снимка — только с подтверждением владельца.
 
 ---
 
@@ -17575,7 +17632,7 @@ PHP (`C:\laragon\bin\php\php-8.3.30`).
 
 # Эталонный снимок: манифест, находки и реестр работ
 
-Срез: 16.12.2026. Коммит: `87a13c4`.
+Срез: 16.12.2026. Коммит: `a1d4cc6`.
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/manifest.json =====
 
