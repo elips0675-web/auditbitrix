@@ -604,7 +604,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     @session_start();
 }
 
-$authConfigured = ELV_AUDIT_KEY !== 'CHANGE_ME' && strlen(ELV_AUDIT_KEY) >= 12;
+// Плейсхолдер собран из двух частей: массовая замена CHANGE_ME по файлу
+// не должна задевать саму проверку, иначе заданный ключ считается дефолтным.
+$authConfigured = ELV_AUDIT_KEY !== 'CHANGE' . '_ME' && strlen(ELV_AUDIT_KEY) >= 12;
 $error = '';
 $self = (string)($_SERVER['SCRIPT_NAME'] ?? '/elv-audit.php');
 $method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
