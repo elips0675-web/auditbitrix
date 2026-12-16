@@ -1,0 +1,1271 @@
+# Документация: инструменты, правила, тест-план и чек-лист
+
+Срез: 16.12.2026. Коммит: `58c8844`.
+
+===== FILE: tools/bitrix/README.md =====
+
+---
+status: проверено
+owner: команда Info
+updated: 2026-12-16
+tags: инструменты, снимки, 1с-битрикс, ии-разбор
+review_due: 2027-06-30
+artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт — 47/100 на снимке 15.12.2026; 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде, регрессия отчёта 73 проверки; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event` и администраторы без входа читаются только `SELECT`; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/` и размер `init.php`; процесс сбора (SAPI, версия PHP) и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`) и реестр на 35 строк; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning` (медиана 2478 мс), TLS и редирект — `not_applicable` для HTTP; 119 проверок smoke
+---
+# Снимок сайта на 1С-Битрикс для ИИ-разбора
+
+Файловый снимок (`tools/build-snapshot.mjs`, пример
+`tools/snapshot.examples/04-bitrix-template.json`) показывает код, но не
+видит `IBLOCK_ID`, коды свойств, HL-блоки, версию ядра и таблицы БД. Этот
+набор собирает вторую половину: метаданные, DDL и настроечный слой. Вместе
+они дают ИИ-агенту карту «код → сущность → таблица → режим работы» без
+гигабайтов ядра и картинок.
+
+## Состав
+
+| Файл | Что делает |
+|---|---|
+| `export-meta.php` | поднимает ядро и печатает JSON: `SM_VERSION`, PHP, модули с версиями, типы инфоблоков, инфоблоки (ID, код, URL, свойства с `USER_TYPE`, привязки `SECTION_PROPERTY`), HL-блоки с полями, сайты, шаблоны |
+| `export-runtime.php` | читает из БД то, что определяет поведение сайта: активный шаблон (`b_site_template`), опции безопасности и кеша (`b_option`, белый список), агенты (`b_agent`), события (`b_module_to_module`), счётчики пользователей; отдельно — константы `bitrix/php_interface/dbconn.php` без выполнения файла. Секреты, ключи и `~crypto_*` не выгружаются |
+| `make-snapshot.php` | собирает архив: метаданные + `data/runtime.json` + `db_schema.sql` + кастомный код + `file_tree.txt` + `manifest.json` |
+| `make-report.php` | читает готовый снимок и делает `data/findings.json` (проверки, находки, зависимости) и `report.html` — самодостаточный отчёт для человека; по флагам выгружает реестр работ в CSV и Markdown |
+| `compare-reports.php` | сравнивает два отчёта «до/после»: новые, закрытые и оставшиеся находки, смену критичности, дельту оценки и проверок по доменам; пишет HTML и JSON |
+| `check-external.php` | внешний контур по URL: сертификат TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей (`.git`, `.env`, `init.php`, …) и TTFB; пишет `data/external.json`, отчёт подхватывает его сам |
+| `make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge: находит браузер сам или `--browser=`, проверяет сигнатуру и размер файла |
+| `snapshot-report.bat` | одна кнопка для Windows: снимок + отчёт + распаковка + открытие `report.html`; путь к сайту запоминает |
+
+Оба коллектора и сборщик — только CLI. Веб-запрос получает 404, поэтому даже
+случайно скопированный в сайт файл не открывает данные через HTTP.
+
+## Запуск на стенде 04 (Docker)
+
+```bash
+cd "D:\bitrix doker"
+docker cp "D:\info-main\00-Общее\tools\bitrix" bitrix-web:/tmp/bitrix-tools
+docker compose exec -T web php /tmp/bitrix-tools/make-snapshot.php \
+  --docroot=/var/www/html --out=/tmp/bitrix-snapshot.tar.gz
+docker cp bitrix-web:/tmp/bitrix-snapshot.tar.gz ./work/bitrix-snapshot.tar.gz
+```
+
+На обычном сервере — те же файлы во временном каталоге **вне**
+`DOCUMENT_ROOT`:
+
+```bash
+php /tmp/bitrix-tools/make-snapshot.php --docroot=/var/www/site --out=/tmp/site-snapshot.tar.gz
+```
+
+Настроечный слой отдельно (без кода и DDL):
+
+```bash
+php /tmp/bitrix-tools/export-runtime.php --docroot=/var/www/site --out=/tmp/runtime.json
+```
+
+Проверить состав без распаковки:
+
+```bash
+tar -tzf /tmp/site-snapshot.tar.gz | head -40
+```
+
+## Кнопка в браузере (любой хостинг)
+
+`elv-audit.php` — одна страница в корне сайта: две кнопки, «Сделать снимок» и
+«Собрать отчёт». Ни командной строки, ни RDP не нужно; работает и на Linux, и
+на Windows-хостинге.
+
+Установка — пять файлов на сайт:
+
+```
+elv-audit.php                      ← в корень сайта, рядом с index.php
+elv-audit/tools/make-snapshot.php
+elv-audit/tools/make-report.php
+elv-audit/tools/export-meta.php
+elv-audit/tools/export-runtime.php
+```
+
+Перед первым запуском откройте `elv-audit.php` в файловом менеджере и замените
+в начале файла строку `const ELV_AUDIT_KEY = 'CHANGE_ME';` на свой ключ, не
+короче 12 символов. Пока ключ не задан, страница ничего не показывает и ничего
+не запускает.
+
+Дальше: откройте `https://site.ru/elv-audit.php`, войдите ключом и нажмите
+«Сделать снимок». Журнал идёт прямо на странице; в конце — оценка и ссылки на
+`report.html`, `findings.json` и архив. Кнопка «Собрать отчёт» пересобирает
+отчёт по любому прогону, в том числе по снимку, сделанному с `--no-report`.
+
+Что важно знать:
+
+- Результаты лежат **вне** `DOCUMENT_ROOT` — в `elv-audit-data/` рядом с корнем
+  сайта, каталог создаётся с правами `0700` и `Require all denied` в
+  `.htaccess`. По прямой ссылке архив и отчёт не открываются; скачивание —
+  только после входа, через страницу, и только файлов из белого списка.
+- Ключ проверяется формой с CSRF-токеном; пять неудачных попыток с одного IP
+  закрывают вход на 5 минут (счётчик хранится в файле, а не в сессии, поэтому
+  сброс cookie его не обнуляет). Два часа без запросов — снова вход. Путь к
+  корню сайта скрыт до входа.
+- Одновременно выполняется только один прогон (`run.lock`): второй не забивает
+  диск и не нагружает БД. Если PHP-FPM убил запрос, прогон старше двух часов
+  помечается «прерван», а не висит «выполняется» вечно.
+- Если хостинг разрешает `proc_open`, инструменты запускаются отдельным
+  процессом PHP CLI, как в командной строке. Если запрещает (и на Windows, где
+  `stream_select` не работает с каналами `proc_open`) — вызываются внутри
+  страницы; тогда в форме снимка есть галочки «без схемы БД», «без метаданных»,
+  «без настроечного слоя».
+- Большой сайт собирается минутами. Если PHP-FPM обрывает запрос по
+  `max_execution_time`, прогон может завершиться без страницы — откройте
+  страницу заново, прогон будет в списке.
+- После работы удалите `elv-audit.php` и папку `elv-audit/` с сервера: снимок
+  содержит код сайта.
+- Сама страница с ключом и её инструменты в снимок не попадают: страница
+  передаёт `--exclude=` на себя и на `elv-audit/tools/`, а `make-snapshot.php`
+  дополнительно исключает `elv-audit.php`, `elv-audit/` и `elv-audit-data/`
+  по умолчанию — ключ не уезжает вместе с архивом, даже если сборку запустили
+  из CLI или `.bat`.
+- Отключить проверку секретов из веб-формы нельзя: снимок с найденными
+  паролями не должен уехать в браузер. На стенде `make-snapshot.php
+  --no-secret-check` остаётся доступен из командной строки.
+
+Проверка на чистой установке: `php -l elv-audit.php`, затем прогон снимка с
+галочками «без базы», «без метаданных», «без настроечного слоя» — страница
+должна показать оценку и ссылки, а `snapshots`-папка появиться вне
+`DOCUMENT_ROOT`.
+
+## Одна кнопка на Windows-сервере
+
+`snapshot-report.bat` делает то же самое без командной строки: снимок,
+`report.html`, `findings.json` и распакованную копию.
+
+1. Скопируйте папку `tools\bitrix` на сервер **вне** `DOCUMENT_ROOT`
+   (например, `C:\bitrix-audit`).
+2. Проверьте PHP CLI: `php -v` — версия 8.0 или новее, `php -m` — есть
+   `mysqli`, `mbstring`, `json` (те же расширения, что у сайта). Если PHP не в
+   `PATH`, скрипт ищет его рядом с собой, в Laragon, XAMPP и стандартных
+   каталогах. Если ядро сайта открывается коротким тегом `<?` (частая сборка
+   Битрикса), запустите с `-d short_open_tag=1`: при выключенном параметре
+   ядро печатается как текст, и инструмент честно скажет, что `CMain` не
+   определён, вместо загадочной ошибки.
+3. Перетащите папку сайта (где лежит `bitrix\`) на `snapshot-report.bat` или
+   запустите его двойным щелчком и один раз укажите путь. Путь запоминается в
+   `%LOCALAPPDATA%\ElvBitrix\snapshot-docroot.txt`.
+
+Что происходит: снимок собирается в `snapshots\<дата_время>\`, отчёт
+открывается в браузере. Рядом лежат `report.html`, `findings.json`,
+`bitrix-snapshot.tar.gz` и распакованный `bitrix-snapshot\`.
+
+Дополнительные аргументы `make-snapshot.php` передаются переменной, например
+`set SNAPSHOT_ARGS=--skip-db`. Не открывать отчёт — `set NO_OPEN=1`, не ждать
+нажатия клавиши — `set NO_PAUSE=1`, другая папка результата —
+`set BITRIX_SNAPSHOT_DIR=D:\audit`.
+
+На Linux `.bat` не нужен: снимок и отчёт — две команды.
+
+```bash
+php /tmp/bitrix-tools/make-snapshot.php --docroot=/var/www/site --out=/tmp/site-snapshot.tar.gz
+mkdir -p /tmp/site-report
+tar -xzf /tmp/site-snapshot.tar.gz -C /tmp/site-report
+# отчёт уже внутри: /tmp/site-report/bitrix-snapshot/report.html
+```
+
+## Опции `make-snapshot.php`
+
+| Опция | Смысл |
+|---|---|
+| `--docroot=` | корень сайта (где лежит `bitrix/`), обязателен |
+| `--out=` | путь к архиву; по умолчанию системный tmp. Внутри `DOCUMENT_ROOT` запрещён (код 3) |
+| `--keep` | оставить временный каталог сборки для разбора |
+| `--skip-db` | не снимать DDL (не рекомендуется: без схемы теряется половина смысла) |
+| `--skip-meta` | не собирать `bitrix_metadata.json` |
+| `--skip-runtime` | не собирать `data/runtime.json` (настройки, агенты, события) |
+| `--url=` / `--external-url=` | адрес сайта для внешней проверки: TLS, редирект, заголовки, служебные пути, TTFB → `data/external.json`; без него шаг пропускается |
+| `--skip-external` | не выполнять внешнюю проверку, даже если `--url=` указан |
+| `--no-report` | не собирать `report.html` и `data/findings.json` |
+| `--no-secret-check` | не падать на найденных секретах, только предупредить |
+| `--exclude=` | путь (файл или каталог), который не попадает в снимок; можно повторять |
+| `--max-file-bytes=` | лимит одного файла кода, по умолчанию 2 МБ |
+
+Коды выхода: `0` — готово, `2` — аргументы/каталог, `3` — архив внутри
+сайта, `4` — нет кредов БД или не снялась схема, `5` — найдены секреты.
+
+Фильтр каталогов устроен по конкретным путям, а не по любому имени сегмента:
+`local/cache`, `local/managed_cache`, `local/tmp`, `bitrix/cache`,
+`bitrix/managed_cache`, `bitrix/stack_cache`, `bitrix/tmp` не попадают в
+снимок, а `local/modules/vendor/lib/cache/` с настоящими классами остаётся.
+Сегментно (`на любой глубине`) выкидываются только `node_modules`, `.git` и
+`.svn`. Без `--exclude` в архив не попадают сама аудит-страница, её папка и
+`elv-audit-data/`.
+
+## Что внутри архива
+
+```
+bitrix-snapshot/
+  bitrix_metadata.json   версия ядра, модули, инфоблоки, HL, сайты, шаблоны
+  data/runtime.json      шаблон, опции, безопасность, robots, sitemap, .htaccess,
+                         структура .settings.php, агенты, события
+  data/external.json     внешний контур: TLS, редирект, заголовки, коды путей, TTFB
+                         (только при сборке с --url=)
+  db_schema.sql          только DDL, без INSERT и паролей
+  data/findings.json     проверки, находки, зависимости — машинный разбор
+  report.html            самодостаточный отчёт (инлайн-CSS, без CDN и JS)
+  code/local/            кастомный код: компоненты, модули, php_interface, шаблоны
+  code/bitrix/templates/ пользовательские шаблоны (без .default, landing24, bitrix24, mail_*)
+  code/bitrix/php_interface/ старый php_interface без dbconn.php и after_connect*.php
+  code/public/           публичные PHP, меню, .htaccess, urlrewrite.php, robots.txt,
+                         sitemap.xml, sw.js, manifest.webmanifest, offline.html,
+                         composer.json/composer.lock
+  file_tree.txt          отсортированное дерево файлов кода
+  manifest.json          версия, метод DDL, счётчики, предупреждения
+```
+
+Чего в архиве нет и почему:
+
+- ядро `bitrix/modules`, `bitrix/admin`, `upload/` — это не кастомный код;
+- кеш и временные файлы: `local/cache`, `local/managed_cache`, `local/tmp`,
+  `bitrix/cache`, `bitrix/managed_cache`, `bitrix/tmp` (иначе архив раздувается,
+  а классы в `local/.../lib/cache/` при этом сохраняются);
+- `.settings.php`, `dbconn.php`, `.env`, `*.pem`, `*.key`, дампы и логи;
+- медиа и шрифты (`*.png`, `*.jpg`, `*.woff2`, `*.pdf` и т. п.) — ИИ-разбору
+  они не нужны, а размер растят в разы. SVG и CSS/JS остаются: это текст.
+
+## Настроечный слой (`data/runtime.json`)
+
+`export-runtime.php` отвечает на вопросы, которые по коду не видны:
+
+| Раздел | Источник | Что внутри |
+|---|---|---|
+| `sites` | `b_lang` + `b_site_template` | активный шаблон сайта, все шаблоны с сортировкой и условием |
+| `options` | `b_option` | только белый список: `vendor`, `update_use_https`, `secure_logout`, `secure_auth_forms`, `optimize_css_files/js`, `control_file_duplicates`, `update_site`, `agents_use_crontab`, `antivirus_*`, `sec_actualize_vendor_notifications`, `wwall_actualize_rules`, галки CAPTCHA/сессий/журнала; плюс счётчики опций по модулям и список известных-но-отсутствующих ключей |
+| `security.checks` | панель «Безопасность» (`security/admin/security_panel.php`) | 20 галок «включено/нет» с подписями: фильтр, его журнал, 2FA и её обязательность, резервные коды, подпись ссылок и Referer, сессии в БД, события безопасности в БД, проверка целостности ядра и публичной части, CAPTCHA регистрации и восстановления, `secure_logout`, `secure_auth_forms`, защищённые cookie, `session_auth_only`, HTTPS, журнал входов |
+| `security.settings` | `b_option` + `default_option.php` | эффективные значения модуля `security` (фильтр, IP-правила, OTP, антивирус, редиректы, проверка целостности) и модуля `main` (CAPTCHA, сессии, cookie, регистрация); `defaulted` перечисляет ключи, которых в БД нет и которые взяты из умолчаний модуля |
+| `security.event_log` | `b_option` `main` | какие события пишутся в журнал: успешный и неуспешный вход, выход, регистрация, смена/запрос пароля, удаление пользователя, группы |
+| `security.counts` | `b_sec_*`, `b_group`, `b_user` | IP-правила, белый список, правила WAF, маски фильтра и X-Frame, активные сессии, пользователи с 2FA, резервные коды, находки антивируса, результаты «Проверки системы», группы с политикой паролей, число пользователей и админов (только числа) |
+| `security.admin_policy_level` | `CCheckListTools::AdminPolicyLevel()` | уровень политики группы администраторов: `high` / `middle` / `low`; политика группы (`b_group.SECURITY_POLICY`) — по требованиям к паролю и сессии, без пользователей |
+| `cache` | `b_option` + `bitrix/.settings.php` | `optimize_css_files`, `optimize_js_files`, `agents_use_crontab`; физический тип кеша — в разделе `settings_php` |
+| `robots` | `robots.txt` | разобранные директивы: `User-agent`, `Allow`, `Disallow`, `Sitemap`, `Host`, `Clean-param`, комментарии, sha256 файла; правила разложены по группам (`groups`, до 40 групп), флаги `blocks_all` — только для `*`/Yandex/Google, `blocks_all_bots` — сколько посторонних `User-agent` закрыто целиком, `closes_admin`, `closes_service`, `closes_dynamic` — по правилам основных групп. `Disallow: /` для BadBot больше не выглядит как «сайт закрыт целиком» |
+| `sitemap` | `sitemap*.xml` + `b_seo_sitemap` | какие файлы карты лежат в корне, размер и sha256; сколько записей в таблицах генератора `seo` |
+| `htaccess` | `.htaccess` (корень, `upload/`, `bitrix/`) | наличие, размер, sha256 и защитные директивы: `php_flag engine off`, `deny from all`, `Options -Indexes`, `LimitRequestBody`, редирект на HTTPS, число `RewriteRule`, список `Header`, полный текст (≤ 8 КБ) |
+| `upload` | `upload/` (живое дерево) | PHP-файлы в медиакаталоге: наличие, сколько найдено, до 20 относительных путей; в архив ничего не копируется, дерево читается при сборе `runtime.json` |
+| `settings_php` | `bitrix/.settings.php` | только структура: список секций, какие секции отсутствуют и работают по умолчанию (обычно `cache`, `session`, `log`), безопасные значения (`cookies.secure`, `cookies.http_only`, `exception_handling.debug`, `messenger.run_mode`), сводка по соединениям БД (`localhost`/`remote`, задан ли пароль) и список скрытых путей |
+| `dbconn` | `bitrix/php_interface/dbconn.php` | три константы без выполнения файла: `BX_CRONTAB_SUPPORT`, `DBDebug`, `BX_FILE_PERMISSIONS` — значение и исходный литерал (`true`, `false`, `0644`); логин и пароль БД не выгружаются, выражение вроде `getenv(...)` даёт `value: null` |
+| `db` | `information_schema`, `b_event`, `b_user` + `b_user_group` | только `SELECT`: размеры (таблиц, байты данных и индексов, до 10 крупнейших с `TABLE_ROWS` как оценкой), очередь писем (`b_event`: всего, в ожидании, зависло дольше 24 ч, дата старейшего) и администраторы (группа 1: сколько активных, кто ни разу не входил, кто не заходил 180+ дней). Логины и e-mail не выгружаются — только ID и давность входа |
+| `tree` | живое дерево: корень, `local/`, `init.php` | `exposed` — служебные пути в корне (`.git`, `.svn`, `.hg`, `.bzr`, `.env`): тип, число файлов, объём, закрыты ли правилом в корневом `.htaccess`; `code` — файлы `local/` с вызовами `eval`, `base64_decode`, `gzinflate` (кеш и `tmp` пропускаются, файлы больше 512 КБ — только в счётчике); `init` — `local/php_interface/init.php` и `bitrix/php_interface/init.php`: размер, строки, число `require`/`include`, sha256. Содержимое и пути за пределы корня не выгружаются |
+| `php` | процесс сбора | SAPI (`cli`, `fpm-fcgi`, `apache2handler`), версия и `PHP_VERSION_ID`, флаг `is_web`: версия веб-процесса известна только при сборе через `elv-audit.php`, CLI-прогон честно помечает `is_web: false` |
+| `core` | `SM_VERSION` + `SM_VERSION_DATE` | версия ядра, дата сборки и возраст в днях; дата берётся из константы, а если ядро не загружено — из `bitrix/modules/main/classes/general/version.php` как текст |
+| `agents` | `b_agent` | ID, модуль, активность, период, следующий запуск, имя агента (обрезка 500) |
+| `events` | `b_module_to_module` | `FROM_MODULE_ID`, `MESSAGE_ID`, `TO_MODULE_ID`, `TO_CLASS`, `TO_METHOD`, `SORT` + сводка по модулям-источникам |
+
+Правила безопасности:
+
+- значения фильтруются белым списком имён — `~crypto_*`, `~license_*`,
+  `admin_passwordh`, пароли, токены и `server_uniq_id` не выгружаются вовсе;
+- для `admin_lid`, `signer_default_key`, `redirect_sid`, `ipcheck_disable_file`
+  пишется только факт наличия, без значения;
+- значения опций из белого списка маскируются только по шаблонам секретов
+  (AWS, GitHub, Slack, Stripe, OpenAI, PEM, URL с паролем) — иначе галка
+  `captcha_restoring_password` превращалась бы в `***` из-за слова `password`
+  в имени; совпал шаблон — `***`;
+- `.settings.php` не копируется: выгружаются имена секций и флаги, а
+  `connections.*.login/password` и `crypto.crypto_key` попадают в `redacted`;
+- `dbconn.php` не выполняется: три константы читаются как текст, логин и
+  пароль БД в выгрузку не попадают;
+- длинные значения обрезаются до 200 символов, имена агентов — до 500;
+- счётчики пользователей — только числа, без строк и e-mail.
+
+Почему `security.settings` показывает умолчания: в `b_option` хранятся только
+сохранённые значения, а «галка снята» и «до вкладки не доходили» выглядят
+одинаково — строки просто нет. Поэтому для каждого ключа подставляется
+значение из `security/default_option.php` или из вкладки «Авторизация»
+`main/options.php`, а `defaulted` говорит, что именно взято из умолчаний.
+
+## Внешний контур (`data/external.json`)
+
+Снимок файлов и БД не видит того, что сервер отдаёт снаружи. `check-external.php`
+собирает только эти факты и не пишет в сайт: GET-запросы без авторизации и форм,
+тела ответов обрезаются до 2 КБ и в JSON не сохраняются — остаются коды,
+заголовки и вердикты.
+
+```bash
+php /tmp/bitrix-tools/check-external.php --url=https://site.example/ \
+    --out=/tmp/site-report/bitrix-snapshot/data/external.json \
+    --findings=/tmp/external-findings.json
+```
+
+| Что | Как проверяется |
+|---|---|
+| `tls` | соединение на 443 с проверкой цепочки (`verify_peer`); если проверка не прошла — повтор без неё, чтобы прочитать срок и издателя. В выгрузке: протокол, шифр, CN, издатель, даты, `days_left`, `verified` |
+| `redirect` | запрос на `http://` того же хоста: код и `Location`; `https_ok` — ведёт ли редирект на HTTPS |
+| `headers` | заголовки главной: HSTS (только для HTTPS), `X-Content-Type-Options: nosniff`, `X-Frame-Options` или CSP `frame-ancestors`, CSP, `Referrer-Policy` |
+| `paths` | 12 служебных путей: `.git/HEAD`, `.git/config`, `.svn/entries`, `.hg/requires`, `.env`, `bitrix/.settings.php`, `bitrix/php_interface/dbconn.php`, `local/php_interface/init.php`, `bitrix/backup/`, `bitrix/tools/`, `1c/`, `upload/` |
+| `ttfb` | медиана и p90 времени до первого байта по 3 запросам к главной |
+| `paths.baseline` | ответ на заведомо несуществующий путь: если сервер отвечает 200, коды путей недостоверны (софт-404), проверка честно даёт `no_data` |
+
+Вердикты по путям: `exposed` (служебный файл отдаёт содержимое — critical),
+`executes` (PHP ответил непустым телом — warning), `listing` (листинг каталога —
+warning), `blocked` (401/403/404/410/429), `redirect`, `neutral` (PHP выполнился
+и ничего не вывел — не находка), `soft_404`, `open` (каталог отвечает без
+листинга), `unknown`. Коды ответов и байты пишутся в `paths.items`, поэтому
+видно, что именно проверено.
+
+`make-report.php` берёт `external.json` из `<snapshot>/data/` сам или по
+`--external=ФАЙЛ`. Без файла пять проверок `http.*` дают `no_data` с причиной,
+а не «чисто». Отдельный запуск с `--findings=` печатает те же проверки и
+карточки находок в общем формате отчёта — удобно проверить сайт без снимка.
+
+## Отчёт по снимку (`report.html` и `data/findings.json`)
+
+Отчёт собирается из того, что уже лежит в снимке: `manifest.json`,
+`data/runtime.json`, `db_schema.sql`, `code/`. Новых запросов к сайту и к БД
+он не делает, ничего не исправляет и в базу не пишет: автофикса в снимке нет.
+Публичного адреса у отчёта тоже нет — это файл, а не веб-страница сайта.
+
+```bash
+php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
+```
+
+`make-snapshot.php` вызывает его сам после сборки; `--no-report` отключает.
+Отдельный запуск нужен, когда снимок уже распакован или его пересматривают
+без повторного обхода файлов.
+
+Что проверяется:
+
+| Блок | Примеры проверок |
+|---|---|
+| Безопасность | 20 галок панели «Безопасность» (фильтр, 2FA и её обязательность, CAPTCHA, `secure_auth_forms`, cookie, журнал входов, целостность), антивирус, «Проверка системы», политика админов |
+| Индексация | `robots.txt` найден, сайт не закрыт целиком, админка закрыта, карта сайта есть и не битая ссылка из `robots.txt` |
+| Файлы и веб-сервер | корневой `.htaccess` и `RewriteRule`, `Options -Indexes`, HTTPS-редирект, `LimitRequestBody`, `upload/.htaccess` и запрет PHP в `upload/`, PHP-файлы в `upload/` по живому дереву, `bitrix/.htaccess` |
+| Настройки PHP | `bitrix/.settings.php`, отладка исключений, `cookies.secure`, локальная или удалённая БД |
+| Агенты | выключенные, `RETRY_COUNT > 0`, режим cron |
+| События | обработчики зарегистрированы, дубли ключей |
+| Кеш и шаблон | объединение CSS/JS, активный шаблон есть в коде (`.default` — норма, если в `b_site_template` строки нет) |
+| База и снимок | таблицы в DDL, отсутствие `INSERT INTO`, движок таблиц (MyISAM — находка), файлы кода, предупреждения сборки |
+| Внешний контур | срок и цепочка TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей, TTFB — по `data/external.json` |
+| Не проверялось | честный список того, что снимок не видит: сервер и ОС, тюнинг БД, бэкапы, интеграции, нагрузка |
+
+Отдельный раздел «Ручной чек-лист» — рабочий список по четырём слоям
+(инфраструктура, ядро и код, интеграции, безопасность и данные), 18 пунктов.
+У каждого пункта: что смотреть, где смотреть (админка, SSH, логи, HTTP), норма,
+статус (`вручную` или `не проверялось`), причина, почему автоматика его не
+закрывает, и пустая клетка «Отметка» для человека. Отчёт отметки не выдумывает:
+список печатается, сохраняется в `findings.json` и прикладывается к акту.
+
+У каждой проверки есть статус: `pass`, `warning`/`critical` (находка),
+`not_applicable` (не применимо: например, CAPTCHA при выключенной регистрации),
+`no_data` (модуль не установлен или таблицы нет) и `not_checked`. В «в норме»
+считается только `pass`; `no_data` и `not_checked` не дают штрафа, но и не
+выглядят как «чисто» — в таблице видно «нет данных» и «не проверялось», а в
+`findings.json` у таких проверок заполнено поле `reason` — причина, по которой
+она не выполнена. Настройка, которой нет в БД, показывает значение из умолчаний,
+а не пустоту.
+
+У каждой находки в `findings.json` и в HTML есть карточка для ручной работы:
+
+| Поле | Что внутри |
+|---|---|
+| `domain` | домен проверки: `security`, `seo`, `files`, `config`, `agents`, `events`, `performance`, `template`, `data`, `code`, `external`, `snapshot`, `infrastructure`, `manual` |
+| `recommendation` | что сделать: настройка в админке, правка конфига или шага сборки |
+| `effect` | что будет, если не чинить: последствие для сайта и бизнеса |
+| `effort` | ориентир трудозатрат по домену (`≈0,5 ч администратора`); это не замер, точные часы зависят от проекта |
+| `recheck` | минимальная проверка после исправления: команда, путь в админке или SQL |
+
+У каждой находки также есть объект, доказательство (имя опции и значение) и
+заголовок. Таблица «Что проверялось» показывает и норму, и провал — видно, что
+именно проверено, а не только список претензий.
+
+Как читать:
+
+- **оценка** — `100 − 15×критично − 5×внимание − 1×к сведению`, не ниже 0.
+  Это сводка найденного, а не «рейтинг сайта»; формула напечатана в отчёте;
+- **критично** — дыра или потеря данных (исполнение PHP в `upload/`, отладка
+  на проде, `INSERT INTO` в снимке, сайт закрыт в `robots.txt`);
+- **внимание** — настройка выключена и это влияет на защиту или работу
+  (2FA, CAPTCHA, журнал входов, карта сайта, падающие агенты);
+- **к сведению** — не дефект, а факт для решения (сессии в файлах, удалённая
+  БД, нет `LimitRequestBody`).
+
+**Индекс зависимостей** — число связей модуля в снимке: агенты + события
+(входящие и исходящие) + опции. Чем выше, тем дороже ошибка в модуле: на
+стенде 04 у `main` — 303 связи, у `rest` — 74, у `iblock` — 54.
+
+Отчёт печатается в PDF из браузера: CSS инлайн, внешних шрифтов, картинок,
+скриптов и CDN нет, поэтому он открывается и без сайта. Просрочка агентов по
+`NEXT_EXEC` намеренно не считается: время хранится в часовом поясе сервера,
+который снимку неизвестен, — проверяются только `RETRY_COUNT` и
+`agents_use_crontab`.
+
+### Провайдеры проверок (`report/`)
+
+Проверки доменов вынесены из `make-report.php` в отдельные файлы
+`tools/bitrix/report/`:
+
+| Файл | Что даёт |
+|---|---|
+| `providers.php` | реестр провайдеров, загрузка, проверка формата описаний, применение к сборщику |
+| `checks-snapshot.php` | полнота снимка: файлы кода, настроечный слой, предупреждения сборки |
+| `checks-infrastructure.php` | PHP процесса сборки, PHP веб-процесса, возраст ядра |
+| `checks-external.php` | внешний контур: передаёт факты `elv_external_checks()` |
+
+Провайдер — функция `elv_report_checks_<домен>(array $ctx): array`, которая
+получает только факты снимка (`manifest`, `runtime`, `ddl`, `dir`, `external`,
+`counts`, `runtime_counts`) и возвращает описания проверок в общем формате:
+`id`, `group`, `label`, `value`, `ok`, `severity`, `finding`, `status`,
+`reason`. Ничего не пишет и не читает с диска; сеть и БД не трогает.
+
+Добавить проверку в перенесённый домен — это правка файла провайдера, монолит
+`make-report.php` не меняется. Новый домен: файл `checks-<домен>.php`, функция
+и строка в `elv_report_providers()`; в `elv_report_build()` добавляется один
+вызов `elv_report_apply_checks()` в том месте, где домен должен идти по
+порядку.
+
+Ошибки не прячутся: неизвестный домен, файл без функции, описание без `id` или
+с повтором `id`, недопустимый `status` — исключение, а не тихо пустой раздел
+отчёта. Перенесены пока три домена; остальные (безопасность, индексация,
+файлы, БД, администраторы и т. д.) живут в `make-report.php` и переезжают по
+мере правок — это открытый пункт `Что доделать.txt`, а не сделанное.
+
+### Реестр работ и акт приёмки
+
+Тот же отчёт умеет выгрузить таблицу «проблема → место → что сделать →
+статус»: 17 автоматических находок и 18 ручных пунктов, 35 строк. Это рабочий
+документ для заказчика и подрядчика, а не ещё один отчёт.
+
+```bash
+php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot \
+  --registry-csv=/tmp/site-registry.csv --registry-md=/tmp/site-registry.md \
+  --statuses=/tmp/statuses.json
+```
+
+| Флаг | Смысл |
+|---|---|
+| `--registry-csv=` | CSV для Excel: UTF-8 BOM, разделитель «;», переводы строк CRLF |
+| `--registry-md=` | Markdown: раздел находок и раздел ручного чек-листа |
+| `--statuses=` | JSON-карта `id → open\|fixed\|accepted` или путь к JSON-файлу |
+
+Статус ставит исполнитель: по умолчанию находка «открыта», «исправлен» —
+проверка пройдена повторно, «принят» — решено не исправлять (риск осознан).
+Неизвестные id и недопустимые значения игнорируются: отчёт статусы не
+выдумывает. Ручные пункты идут отдельным разделом со статусами `manual` и
+`not_checked`: их проверяет человек, а не снимок.
+
+```json
+{
+  "settings_php.debug": "fixed",
+  "robots.sitemap_missing": "accepted"
+}
+```
+
+### Сравнение прогонов «до/после»
+
+Контрольный аудит после исправлений — основной сценарий, поэтому два отчёта
+можно сравнить: `compare-reports.php` показывает, что закрылось, что
+появилось и что осталось, и не пересчитывает оценку — берёт её из `summary`
+обоих отчётов.
+
+```bash
+php /tmp/bitrix-tools/compare-reports.php \
+  --before=/tmp/snapshot-old --after=/tmp/snapshot-new \
+  --html=/tmp/compare.html --json=/tmp/compare.json
+```
+
+Путь — каталог снимка (в нём `data/findings.json`) или сам `findings.json`.
+Находки сравниваются по `id`: новый id — «появилась», пропавший — «закрыта»,
+тот же id с другой критичностью — «изменилась». Отдельно печатаются проверки:
+`appeared`, `disappeared`, `status_changed`, — новая проверка может означать
+смену версии инструментов, а не правку сайта. В HTML и JSON также попадают
+дельты оценки, критичных, внимания и проверок по доменам.
+
+## PDF отчёта (`report.pdf`)
+
+`report.html` самодостаточен, поэтому PDF — это его печать браузером, без
+библиотек и зависимостей. `make-pdf.php` находит Chrome, Edge или Chromium
+(сначала `--browser=`, потом `ELV_BROWSER`, потом типовые пути Windows, Linux и
+macOS), печатает страницу в headless-режиме и проверяет результат: сигнатура
+`%PDF-` и размер файла.
+
+```bash
+php tools/bitrix/make-pdf.php \
+  --html=snapshot-2026-12-15/bitrix-snapshot/report.html
+```
+
+| Опция | Смысл |
+|---|---|
+| `--html=` | готовый `report.html`, обязателен |
+| `--pdf=` | куда писать PDF; по умолчанию рядом с HTML, прежний файл заменяется |
+| `--browser=` | путь к Chrome/Edge/Chromium, если автоматический поиск не подошёл |
+| `--quiet` | не печатать итог |
+
+Печать идёт с временным профилем браузера, поэтому открытый Chrome не мешает.
+Разметка страницы — на усмотрение браузера: колонтитулы отключены, разрывы
+таблиц и карточек не настраиваются. PDF пересобирается после каждой правки
+шаблона отчёта, иначе он расходится с `report.html`.
+
+## Как снимается схема БД
+
+1. Креды читаются из `bitrix/.settings.php` (`connections.value.default`),
+   затем из старого `bitrix/php_interface/dbconn.php`. Нет ни того, ни
+   другого — понятная ошибка с кодом 4, а не пустой файл.
+2. `mysqldump --no-data --single-transaction --skip-lock-tables --skip-triggers
+   --skip-comments --no-tablespaces`, пароль — во временном
+   `--defaults-extra-file` с правами `0600`, а не в `-p"$PASS"`.
+3. Если `mysqldump` нет или он не соединился (например, MariaDB против
+   самоподписанного TLS), — запасной путь `SHOW CREATE TABLE` через уже
+   поднятое соединение Битрикса. Метод пишется в `manifest.json`, тихий
+   пропуск исключён.
+
+## Проверка на стенде 04, 14–15.12.2026
+
+| Что | Результат |
+|---|---|
+| Версия ядра | 26.150.0, PHP 8.3.36 |
+| Модулей | 26 |
+| Инфоблоков / свойств | 9 / 74 |
+| HL-блоков | 0 (модуль есть, блоков нет) |
+| Сайтов / шаблонов | 1 / 3; активный — `nlb_bootstrap` (`b_site_template`) |
+| Таблиц в DDL | 436, `INSERT INTO` — 0 |
+| Агентов | 40, все активны; 11 модулей |
+| Событий | 348, 69 обработчиков на `main` |
+| Опций в выгрузке | 11 из 65 в `main`/`main_sec`/`security` (остальные — вне белого списка) |
+| Безопасность | 11 из 20 галок включены; уровень политики админов — `low`, у группы админов политика паролей не задана; 2FA выключена (0 пользователей с OTP), CAPTCHA выключена, журнал входов выключен, `secure_logout` и HTTPS — включены, `secure_auth_forms` — нет |
+| Защита уровня сервера | `robots.txt` — 825 Б, 9 запретов, админка закрыта, `Sitemap` указан; `sitemap*.xml` в корне нет, таблицы `b_seo_sitemap` пусты; `.htaccess` в корне (825 Б, `-Indexes`, 2 `RewriteRule`) и `upload/` (271 Б, `php_flag engine off`); `bitrix/.htaccess` отсутствует |
+| `.settings.php` | секции `cache_flags`, `cookies`, `exception_handling`, `connections`, `crypto`, `messenger`; секций `cache`, `session`, `log`, `http_client` нет — работают по умолчанию; скрыты `connections.default.login/password` и `crypto.crypto_key` |
+| `data/runtime.json` | 139 КБ |
+| `data/external.json` | в эталонном снимке нет: он собран без `--url=`, поэтому `http.*` — `no_data` |
+| `report.html` | 53,5 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 73, в норме 36; ручной чек-лист — 18 пунктов |
+| `data/findings.json` | те же 73 проверки, 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей |
+| `registry.csv`, `registry.md` | реестр работ: 35 строк (17 находок + 18 ручных пунктов), все находки «открыты» |
+| Файлов в архиве | 133 (128 кода + `robots.txt`, `sw.js`, `manifest.webmanifest`, `offline.html`, `preview/sitemap.xml`) |
+| Размер архива | 0,38 МБ |
+| `check-secrets` на распакованной копии | 0 находок (138 файлов) |
+| Архив внутри `www/` | нет: `/tmp`, в сайт не отдаётся |
+
+Запасной путь DDL проверен отдельно: при недоступном `mysqldump` архив
+собирается с `db_schema.sql`, метод `show-create-table`, те же 436 таблиц.
+
+Проверки после рецензии 15.12.2026 (фикстуры и Windows-копия `D:\bitrix doker\www`,
+без запущенного Docker):
+
+| Что | Результат |
+|---|---|
+| `robots.txt` с `Disallow: /` у BadBot | `blocks_all = false`, `blocks_all_bots = 1` — ложного «сайт закрыт» нет |
+| `Disallow: /` у `*` и у Yandex | `blocks_all = true`; `Allow: /` в той же группе снимает флаг |
+| robots без `User-agent` | правила относятся к `*`; списки обрезаются до 100, групп — до 40 |
+| `local/modules/vendor/lib/cache/Class.php` | остаётся в снимке; `local/cache/`, `local/tmp/`, `.env`, `upload/` — нет |
+| `elv-audit.php`, `elv-audit/`, `elv-audit-data/` | не попадают в архив без `--exclude` |
+| Веб-страница на стенде | вход с CSRF; неверный токен и ключ — понятные ошибки; 5 неудач — блокировка на 5 мин (файл `auth.json`); снимок пути скрыт до входа; прогон старше 2 ч — «прерван»; размер прогона кэшируется в `meta.json` |
+| Запасной путь из браузера (Windows) | снимок и отчёт собраны внутри веб-процесса без `proc_open`: архив, `report.html` и `findings.json` появились в прогоне; исключения аудит-файлов сработали |
+| Снимок без `data/runtime.json` | отчёт собирается: 19 проверок, `no_data`/`not_checked` вместо ложных «норма» и «внимание» |
+| Старый снимок 15.12.2026 | регрессия отчёта: 47/100, 73 проверки, 36 в норме — оценка не поехала; разделов `db`, `tree`, `php` и `core` в старом `runtime.json` нет, поэтому `db.*`, `code.*`, `php.web_version` и `core.age` — `no_data`; внешней проверки в нём тоже нет |
+
+Негативные тесты на стенде 8081 (`bitrix-new`), 15.12.2026 — пять условий
+P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUMENT_ROOT`), после
+каждого теста файл, таблица или настройка возвращались, SHA-256 сверялся с
+бэкапом `backups\audit-p0-8081-2026-12-15\`:
+
+| Условие | Проверка и статус |
+|---|---|
+| Чистый стенд | 62 проверки, 36 в норме, 0 критичных, 46/100 |
+| `debug` => true в `.settings.php` | `settings_php.debug` = `critical`, 31/100 |
+| BadBot + `Disallow: /` | `robots.blocks_all` = `pass` (`blocks_all=false`, `blocks_all_bots=1`, 2 группы) |
+| Шаблон `.default` в `b_site_template` | `template.active` = `pass` (`.default` — норма), 46/100 |
+| Таблица MyISAM | `db.engine_myisam` = `warning` («MyISAM: 1 (audit_p0_myisam)»), 41/100 |
+| `upload/*.php` | `upload.php_files` = `warning` («1 шт.»); HTTP 200 `text/plain` — исходник, не выполнение; после удаления 404 |
+| `dbconn.php` | `dbconn`: `BX_FILE_PERMISSIONS` = 0644 (420); `BX_CRONTAB_SUPPORT` и `DBDebug` не заданы — в выгрузке их нет |
+| База данных (P1-2) | `db.size`: 457 таблиц, 18,0 МБ по `information_schema`, крупнейшая `b_location_area` — 448 КБ; `db.event_queue`: 0 в очереди; `db.admins_login`: 1 активный администратор, ни разу не входил (ID 1) — `warning` |
+| Живое дерево (P1-2) | `code.exposed`: служебных путей нет — `pass`; `code.suspicious`: 1 файл, 1 вызов — `local/php_interface/include/nlb_push.php: base64_decode ×1` — `warning` (разбор ключа VAPID, не вставка); `code.init_size`: `local/php_interface/init.php` — 1,01 КБ, 26 строк, 12 `require`/`include` — `pass` |
+| Процесс и ядро (P1-3) | `php`: `cli`, 8.3.36, `is_web = false` → `php.web_version` = `no_data` («сбор из CLI»); `core`: 26.1200.0 от 2026-10-28, 48 дней → `core.age` = `pass` |
+| Внешний контур (P1-2, 16.12.2026) | 12 служебных путей проверены: `.git`, `.svn`, `.hg`, `.env` → 404, `bitrix/.settings.php` → 200 с пустым телом (`neutral`), `dbconn.php`, `init.php`, `bitrix/tools/`, `upload/` → 403 — `http.paths` = `pass`; заголовки все на месте — `http.headers` = `pass`; TTFB 2478 мс (3 запроса) — `http.ttfb` = `warning`; схема HTTP, поэтому `http.tls` и `http.redirect` — `not_applicable` |
+
+Снимки лежат в `snapshot-p0\`: `clean62`, `debug62`, `robots62`, `template62`,
+`myisam`, `upload`. Сравнения — в `snapshot-p0\compare\`: `self-clean62`
+(0 изменений), `clean62-to-myisam` (новая находка `db.engine_myisam`, −5
+балла), `debug62-to-clean62` (закрыта `settings_php.debug`, +15 баллов).
+
+## Проверка инструментов
+
+Дымовой тест не трогает сайт: собирает фикстуры во временном каталоге и
+проверяет самое хрупкое — разбор robots по группам, фильтры снимка и статусы
+отчёта.
+
+```bash
+php tools/bitrix/tests/smoke.php
+```
+
+123 проверки: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+правила без `User-agent`, Yandex), сохранение
+`local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
+`.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
+живому дереву (найден, чистый каталог, каталога нет) и проверки отчёта
+`db.engine_myisam` / `upload.php_files`; константы `dbconn.php` — три
+значения, `0644` → 420, отсутствие пароля в выгрузке, отсутствие файла и
+`value: null` для выражения; база данных по runtime — размер и крупнейшая
+таблица, зависшая очередь `b_event`, администратор без входа, чистая база
+(`pass`), снимок без раздела `db` (три `no_data` с причиной), формат размера;
+живое дерево — найденные `.git`/`.svn`/`.env`, файлы и объём каталога,
+закрытие правилом в `.htaccess`, `eval`/`base64_decode` в `local/`,
+пропуск `local/cache`, размер и строки `init.php`; отчёт по дереву —
+`code.exposed` (`warning`, `info` при закрытии `.htaccess`), `code.suspicious`,
+`code.init_size`, чистое дерево (три `pass`) и снимок без раздела `tree`
+(три `no_data` с причиной); процесс сбора — версия, SAPI и `is_web`, дата
+сборки ядра из `version.php` и возраст; отчёт по ним — `php.web_version`
+(`pass` для 8.3, `warning` для 7.4, `no_data` при CLI), `core.age` (`warning`
+для старого ядра, `pass` для свежего, `no_data` без даты);
+отчёт без `runtime.json` —
+`no_data` вместо ложных «норма» и «внимание», блок «Не проверялось» из пяти
+пунктов; внешний контур — все заголовки на месте, по HTTP HSTS не требуется,
+шесть вердиктов путей (`exposed` для `.git` и `.env`, `blocked` на 403,
+`neutral` на пустой ответ PHP, `listing`, `soft_404` по базовому ответу),
+плохие факты (четыре `warning` и один `critical`, сертификат на 8 дней),
+хорошие факты (пять `pass`), HTTP без TLS и редиректа (`not_applicable`),
+софт-404 (`no_data` с причиной), чужой формат файла и отсутствие
+`external.json` (пять `no_data`), находки в формате отчёта; отчёт с
+`external.json` (домен `external`, `critical` у путей, `warning` у
+сертификата) и без него; карточка находки — домен, рекомендация, последствие,
+трудозатраты,
+перепроверка; причина у `no_data` и `not_checked`; провайдеры проверок — реестр,
+файлы и функции, общий формат описаний, неизвестный домен (исключение), провал
+описания становится находкой; ручной чек-лист — поля,
+четыре слоя, уникальные id, оба статуса и наличие в `findings.json`;
+сравнение отчётов — новые, закрытые и оставшиеся находки, смена критичности,
+дельта из `summary`, проверки и домены, «отчёт сам с собой — без изменений»,
+чтение снимка по каталогу, сборка HTML и JSON; реестр работ — строки находок и
+ручных пунктов, статусы из карты, игнорирование неизвестных id, CSV с BOM и
+CRLF, Markdown с двумя разделами, разбор `--statuses` из строки и файла,
+отказ на битом JSON. Код выхода `0` — всё прошло.
+
+## Ограничения
+
+- Это срез конфигурации и карты проекта, а не полный аудит: инфраструктура,
+  тюнинг БД, бэкапы, интеграции и нагрузка остаются ручными. Внешний контур
+  (TLS, редирект, заголовки, служебные пути, TTFB) снимается отдельно и только
+  при сборке с `--url=`; без него эти пять проверок честно дают `no_data`.
+  В отчёте они перечислены в разделе «Ручной чек-лист» (18 пунктов) и блоке
+  «Не проверялось».
+- На Windows запасной путь внутри страницы включён всегда: `stream_select()`
+  с каналами `proc_open` там не работает, поэтому отдельный PHP CLI не
+  запускается, даже если `proc_open` разрешён.
+- Сравнение отчётов и реестр работ — только CLI: веб-страница `elv-audit.php`
+  их не показывает, файлы собираются по снимку после прогона.
+- Если ядро сайта собрано с коротким тегом `<?`, CLI-запуску нужен
+  `-d short_open_tag=1`. Без него инструмент сообщает, что `CMain` не
+  определён, и подсказывает параметр.
+- Редакция стенда — «Стандарт»: модулей `sale` и `catalog` нет, поэтому
+  таблицы магазина и SKU в этом снимке не проверялись.
+- Данные БД (элементы инфоблоков, заказы, пользователи) не выгружаются:
+  только структура и настроечный слой. Счётчики пользователей — числа.
+- `.settings.php` не копируется: видно, какие секции заданы и как настроены
+  cookies/отладка/соединения, но фактический `cache.type` внутри секции
+  `cache` показывается только если секция есть; при отсутствии секции
+  действует умолчание ядра (обычно файловый кеш).
+- Часть «галок» безопасности физически живёт вне БД и вне снимка: правила
+  fail2ban, WAF хостера, TLS и заголовки nginx/Apache, права файлов,
+  cron. Снимок показывает только то, что знает Битрикс.
+- Снимок — статический слепок. После правок кода или инфоблоков его
+  пересобирают, а не «дописывают».
+- Скрипты не заменяют бэкап: они ничего не меняют, но и не восстанавливают.
+
+## Связь с файловым снимком базы
+
+`tools/build-snapshot.mjs` с конфигом
+`tools/snapshot.examples/04-bitrix-template.json` даёт тексты документов и
+шаблонов. `tools/bitrix/make-snapshot.php` — метаданные и БД. Для полного
+разбора запускают оба и кладут архивы рядом; подробности — в
+`Битрикс-практики.md`, раздел «Снимок сайта».
+
+===== FILE: docs/README.md =====
+
+# Документация проекта
+
+Правило: правило — в `AGENTS.md` или `docs\AGENTS-*.md`, состояние — в корневых
+`Что доделать.txt` / `Что сделано.txt`, факт о коде — `file:line` и вывод
+команды. Файл, не указанный в этой карте, считается архивом.
+
+## 1. Канон
+
+| Этап | Файл | Что внутри |
+|---|---|---|
+| Вход | `README.md` (корень) | Что это, состав, запуск, статусы, ограничения |
+| Вход | `ЧИТАЙ.md` (корень) | Маршрут «хочу → открыть» |
+| Правила | `AGENTS.md` (корень) | Стек, команды, запреты, риск-домены, DoD |
+| Правила | `docs\AGENTS-workflow.md` | Ритуал «сделано ↔ доделать», чекпойнты, эскалация |
+| Правила | `docs\AGENTS-pitfalls.md` | Реестр грабель проекта: симптом → причина → фикс → проверка |
+| Замысел | `docs\Бриф.md` | Зачем, для кого, метрики, что не делаем |
+| Проектирование | `project-context.md` | Стек, структура, конвейер, форматы, окружения |
+| Проектирование | `tools\bitrix\README.md` | Полная документация инструментов: опции, архив, проверки |
+| Проверка | `docs\Тест-план.md` | Уровни, матрица рисков, exit criteria |
+| Проверка | `templates\verify-checklist.md` | Чек-лист до/после правки |
+| Проверка | `scripts\gate.bat` | Состав, `php -l`, smoke, отчёт, сверка зеркала |
+| История | `CHANGELOG.md` | Версии комплекта |
+| Промты | `prompts.md` | Промт этапа, задачи, ревью |
+
+## 2. Состояние (не канон)
+
+| Файл | Что внутри |
+|---|---|
+| `Что доделать.txt` | Только открытые пункты P0–P2 с критерием готовности |
+| `Что сделано.txt` | Журнал: свежее сверху, что было / что сделано / чем проверено / что не проверено |
+
+Третьей копии журнала нет: `docs\Журнал.md` не заводится.
+
+## 3. Данные
+
+| Путь | Что это |
+|---|---|
+| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: 47/100, 73 проверки, 0 критичных |
+| `snapshot-2026-12-15\bitrix-snapshot\data\findings.json` | Машинный результат проверок |
+| `snapshot-2026-12-15\bitrix-snapshot\registry.csv`, `registry.md` | Реестр работ: 35 строк (17 находок + 18 ручных пунктов) |
+| `snapshot-2026-12-15\bitrix-snapshot\report.pdf` | Печать `report.html` через `make-pdf.php` (Chrome/Edge), 20 страниц |
+| `snapshot-p0\compare\` | Сравнения «до/после» по снимкам P0: self, MyISAM, debug |
+| `tools\bitrix\snapshots\` | Рабочие прогоны `.bat` (в git не входят) |
+| `test\ai-chat\` | Снимок кода и документации для AI-чата: `php scripts\make-test-snapshot.php` (артефакт) |
+| `test\ai-chat\compact\` | Компактная версия того же снимка в пяти файлах: `php scripts\make-compact-snapshot.php` |
+
+Снимок — данные, а не документация: править его руками нельзя, он
+пересобирается инструментами.
+
+## 4. Архив
+
+| Файл | Откуда и зачем |
+|---|---|
+| `docs\archive\2026-12-15-Оптимизация nlb.html` | Внешний мануал по оптимизации nlb (78 КБ), не относится к коду комплекта; оставлен как справка |
+
+Устаревший документ не удаляется молча: переносится сюда с датой среза.
+
+## 5. Чего здесь нет
+
+- `docs\Стек.md` — выбор стека не обсуждается: PHP задан платформой.
+- `docs\Архитектура.md` — заменён `project-context.md` и
+  `tools\bitrix\README.md`, чтобы не было третьей версии описания.
+- `docs\Релиз.md`, `Runbook.md` — у комплекта нет сервиса и деплоя; выпуск —
+  копирование файлов, инструкция в `tools\bitrix\README.md`.
+
+## 6. Откуда формат
+
+Взят минимальный стартовый комплект из
+`D:\info-main\00-Общее\Как-вести-документацию.md` §13 и генератора
+`00-Общее\Новый-проект`: `AGENTS.md`, `project-context.md`, `docs\README.md`,
+`docs\AGENTS-workflow.md`, `docs\AGENTS-pitfalls.md`, два файла состояния,
+промты, `CHANGELOG.md`, чек-лист.
+
+В базе есть второй формат — снимки проектов (`04`, `07`) с папками
+`AI-правила\`, `Документация\`, `Журналы\`, `Промты\`. Здесь он не применён:
+это живой рабочий каталог, а пути `tools\bitrix` и `.bat` менять нельзя.
+
+===== FILE: docs/AGENTS-workflow.md =====
+
+# AGENTS-workflow — ритуал «сделано ↔ доделать»
+
+Как закрывать пункты, чтобы состояние проекта не расходилось с фактом.
+Правила поведения — `AGENTS.md`; грабли — `AGENTS-pitfalls.md`.
+
+## 1. Два файла, один канон
+
+- `Что доделать.txt` — только будущее: открытые пункты, приоритеты, критерий
+  готовности, блокер.
+- `Что сделано.txt` — только прошлое: дата, что было, что сделано, чем
+  проверено, что **не** проверено.
+- Правило живёт в `AGENTS.md`, а не в плане.
+- Один пункт существует ровно в одном месте. Закрытый пункт удаляется из
+  бэклога целиком, а не остаётся «надгробием».
+
+Счётчик в шапке бэклога (`всего N: P0 — a, P1 — b, P2 — c`) обязан совпадать с
+фактическим числом пунктов. Расхождение — дефект документации.
+
+## 2. Формат пункта
+
+```text
+7. Короткое название (P1)
+   Почему: зачем это нужно.
+   Готово, когда: проверяемое условие.
+   Доказательство: команда + ожидаемый результат.
+   Блокер: нет / кто и что снимает.
+```
+
+- Приоритет P0 — блокер проверки, P1 — покрытие, P2 — архитектура и продукт.
+- «Готово, когда» без команды или наблюдаемого результата — пожелание, а не
+  пункт.
+- `blocked` требует конкретного блокера и владельца.
+
+## 3. Закрытие пункта
+
+1. Проверить условие «готово, когда» на стенде или фикстуре.
+2. Запустить `scripts\gate.bat`; нужен exit `0`, а не «почти зелёный».
+3. Записать в `Что сделано.txt`: что было, что сделано, чем проверено, что не
+   проверено.
+4. Удалить пункт из `Что доделать.txt`, пересчитать счётчики в шапке.
+5. Если правка затронула `tools\bitrix`, синхронизировать зеркало
+   `D:\info-main\00-Общее\tools\bitrix` и убедиться, что гейт видит совпадение
+   SHA-256.
+6. Назвать следующий шаг одной строкой. Не брать его молча.
+
+## 4. Чекпойнт после блока
+
+- [ ] Изменения ограничены заявленными файлами.
+- [ ] `php -l` изменённых файлов — 0.
+- [ ] `scripts\gate.bat` — exit 0.
+- [ ] Счётчики и состав обновлены по факту, а не «на глаз».
+- [ ] `Что сделано.txt` обновлён; «не проверено» написано явно.
+- [ ] Секреты, ключи, `.env`, дампы не попали в diff и в снимок.
+- [ ] Следующий шаг назван.
+
+## 5. Гейт бэклога
+
+Пока проверяется вручную, потому что пункты — свободный текст:
+
+- нет дублей номеров;
+- у каждого пункта есть приоритет, «почему» и «готово, когда»;
+- в бэклоге нет закрытых пунктов;
+- у `blocked` есть блокер;
+- счётчики в шапке совпадают с числом пунктов.
+
+Если проверять нечего (ноль пунктов) — это не «зелёный гейт», а ошибка
+настройки: значит, бэклог потеряли.
+
+## 6. Блокеры и эскалация
+
+- Две неудачи подряд по одному месту — стоп.
+- Риск-домен (доступ к живому сайту, ключи, публикация страницы, перезапись
+  эталонного снимка, правки стенда) — только с подтверждением человека.
+- Блокер формулируется так, чтобы было понятно, кто и что снимает. Пример:
+  «Нет доступа к Linux-хостингу с `proc_open` — spawn-ветка не проверена;
+  снимает владелец, предоставив хостинг».
+
+## 7. Чего не делать
+
+- Не закрывать пункт по слову «сделано» в ответе агента.
+- Не считать `.md` и `.txt` доказательством работы кода.
+- Не вписывать номера строк и счётчики в заголовки: они протухают.
+- Не держать две копии журнала (`docs\Журнал.md` не заводится).
+- Не переносить пункт в «сделано» без записи в журнале.
+- Не править снимок и `findings.json` руками, чтобы «сошлось».
+
+## 8. Пять вопросов в конце задачи
+
+Если хотя бы один ответ «да» — запись в `Что сделано.txt`, а не только
+исправленный код.
+
+1. Был ли момент, когда я сказал «готово» до exit `0` от гейта?
+2. Был ли момент, когда я предположил содержимое файла, не прочитав его?
+3. Был ли момент, когда я предложил фикс, не проверив, что он полный?
+4. Был ли момент, когда я нарушил правило из `AGENTS.md` или запрет на файлы?
+5. Откатил ли человек мою правку или переписал её?
+
+Все ответы «нет» — написать `Ошибок не зафиксировано.` Один «да» — карточка в
+`AGENTS-pitfalls.md`: что произошло, как обнаружено, причина, правило-фикс,
+где теперь ловится.
+
+## 9. Третий повтор — гейт
+
+- Первый раз: запись в журнал и правило.
+- Второй раз по тому же месту: стоп, разобрать причину.
+- Третий раз: ошибка превращается в проверку в `tests\smoke.php` или
+  `scripts\gate.php`. Пока проверка не краснеет на этом сценарии, задача не
+  закрыта.
+
+===== FILE: docs/AGENTS-pitfalls.md =====
+
+# AGENTS-pitfalls — реестр грабель
+
+Каждая запись: симптом → причина → исправление → проверка. Дополняется после
+инцидента, а не «для полноты». Третий повтор одного типа превращается в
+проверку (`tests\smoke.php` или `scripts\gate.php`).
+
+## P-01. CLI без `short_open_tag` не видит ядро
+
+- Симптом: `php tools\bitrix\make-snapshot.php` на Windows падает с «CMain не
+  определён».
+- Причина: `bitrix/modules/main/include.php` использует короткий тег `<?`,
+  а в CLI `short_open_tag` выключен.
+- Исправление: запускать с `-d short_open_tag=1`; не править ядро Битрикса.
+- Проверка: тот же запуск с флагом собирает метаданные.
+
+## P-02. Docker выключен — полный снимок невозможен
+
+- Симптом: `export-meta.php`/`make-snapshot.php` не подключаются к БД.
+- Причина: в `.settings.php` стенда хост БД — `db`, он существует только внутри
+  Docker-сети.
+- Исправление: поднять `D:\bitrix doker` или собирать снимок с `--skip-db` и
+  `--skip-runtime`, явно помечая, что БД не проверялась.
+- Проверка: `docker compose ps` показывает `web` и `db`; снимок содержит
+  `db_schema.sql` и `data/runtime.json`.
+
+## P-03. Spawn-ветка на Windows ломается
+
+- Симптом: веб-прогон зависает или не получает вывод процесса.
+- Причина: `stream_select()` с каналами `proc_open` на Windows не работает;
+  код уже отключает spawn на этой платформе.
+- Исправление: на Windows оставить inline-путь; spawn проверять на Linux.
+- Проверка: на Windows кнопка собирает снимок без `proc_open`.
+
+## P-04. «Хвост» старой рецензии даёт `Cannot redeclare`
+
+- Симптом: после вставки блока из `Оценка Claude.txt` PHP падает на повторном
+  объявлении функции.
+- Причина: `export-runtime.php` полный; рецензия цитировала только фрагмент, и
+  «недостающий хвост» уже есть в файле.
+- Исправление: не вставлять фрагменты из рецензий, а искать место правки в
+  текущем файле.
+- Проверка: `php -l` и `scripts\gate.bat` проходят, функции не дублируются.
+
+## P-05. Ключ аудит-страницы уезжает в снимок
+
+- Симптом: в архиве лежит `elv-audit.php` с настоящим ключом.
+- Причина: сняли default-исключения `elv-audit.php`, `elv-audit/`,
+  `elv-audit-data/`.
+- Исправление: исключения по умолчанию не трогать; при нестандартном имени
+  добавить его в `--exclude`.
+- Проверка: `tar -tzf` по архиву не содержит `elv-audit`.
+
+## P-06. `no_data` считают «чисто»
+
+- Симптом: отчёт зелёный, хотя модуль не установлен или runtime не собран.
+- Причина: `checks_ok` считал любой не-`warning` успехом.
+- Исправление: `checks_ok` — только `pass`; для отсутствия данных —
+  `no_data`/`not_checked`.
+- Проверка: отчёт по снимку без `data/runtime.json` содержит `no_data`, а не
+  ложные «норма» и «внимание».
+
+## P-07. Robots читают как одну группу
+
+- Симптом: сайт «закрыт» из-за `Disallow: /` у случайного BadBot.
+- Причина: парсер склеивал все `User-agent` в одну группу.
+- Исправление: разбор по группам; `blocks_all` — только для `*`, Yandex,
+  Google; посторонние боты — отдельный счётчик.
+- Проверка: фикстура `badbot` в `tests\smoke.php` даёт `blocks_all=false`,
+  `blocks_all_bots=1`.
+
+## P-08. Фильтр кеша удаляет код
+
+- Симптом: в снимке нет класса `local/modules/vendor/lib/cache/Class.php`.
+- Причина: фильтр отбрасывал любой путь с сегментом `cache`/`tmp`.
+- Исправление: список конкретных путей кеша (`ELV_SNAPSHOT_SKIP_DIRS`);
+  сегментные скипы — только `node_modules`, `.git`, `.svn`.
+- Проверка: `tests\smoke.php` сохраняет класс и отбрасывает `local/cache`,
+  `local/tmp`.
+
+## P-09. Зеркало правили в одном месте
+
+- Симптом: в `D:\info-main\00-Общее\tools\bitrix` старая версия файла.
+- Причина: ручная синхронизация; забыли скопировать после правки.
+- Исправление: копировать после каждого изменения `tools\bitrix`.
+- Проверка: `scripts\gate.bat` сверяет SHA-256 и падает при расхождении.
+
+## P-10. Снимок правят руками
+
+- Симптом: после повторного `make-report.php` правки в `findings.json` и
+  `report.html` исчезли.
+- Причина: это генерируемые файлы, а не исходники.
+- Исправление: менять проверки в `make-report.php`, данные — в экспортёрах;
+  снимок пересобирать.
+- Проверка: повторный прогон даёт тот же результат без ручных правок.
+
+## P-11. `report.pdf` от старой версии
+
+- Симптом: HTML и PDF в снимке расходятся.
+- Причина: PDF не пересобирается при смене шаблона отчёта.
+- Исправление: пересобирать PDF вместе с HTML или не хранить PDF в снимке.
+- Проверка: дата и содержимое PDF совпадают с `report.html`.
+
+## P-12. «Аудит сайта» обещает больше, чем делает
+
+- Симптом: читатель ждёт пентест и проверку сервера, а получает срез
+  конфигурации.
+- Причина: неточная формулировка в текстах и отчёте.
+- Исправление: называть инструмент «срез конфигурации + карта проекта»;
+  непроверенное — в раздел «Ручной чек-лист» и блок «Не проверялось».
+- Проверка: в README, отчёте и ответах агента нет слова «полный аудит» без
+  оговорки.
+
+## Как пользоваться
+
+- Перед этапом: просмотреть записи по своей теме.
+- После инцидента: добавить карточку, а не только исправить код.
+- Раз в квартал: удалить неактуальное, но не «для красоты».
+
+===== FILE: docs/Бриф.md =====
+
+# Бриф — аудит сайтов на 1С-Битрикс
+
+Одна-две страницы: зачем проект, для кого, что считаем успехом и чего **не**
+делаем. Решения по устройству — `project-context.md`.
+
+| Поле | Значение |
+|---|---|
+| Проект | Комплект снимка и отчёта для сайтов на 1С-Битрикс |
+| Владелец | Владелец комплекта |
+| Дата среза | 15.12.2026 |
+| Статус | Рабочий инструмент, внутреннее использование |
+
+## 1. Проблема
+
+Файловый снимок показывает код, но не видит `IBLOCK_ID`, коды свойств,
+HL-блоки, версию ядра, таблицы БД и режим работы. Аудит «на глаз» даёт список
+впечатлений: где-то закрыт `robots.txt`, где-то включена отладка, а что
+настроено на самом деле — неизвестно. Выгружать ядро и `upload/` дорого и
+небезопасно: в архиве оказываются ключи, дампы и персональные данные.
+
+**Доказательства:** рецензии 15.12.2026 (`D:\Анализ info\151226`) нашли мёртвый
+inline-путь, robots без групп `User-agent`, пропажу классов из
+`local/.../lib/cache/`, ключ аудит-страницы в снимке и слабый доступ к
+веб-странице. Всё это — дефекты инструмента, а не сайта.
+
+## 2. Пользователи и сценарии
+
+| Роль | Что делает сейчас | Что хочет | Частота |
+|---|---|---|---|
+| Владелец сайта / студия | смотрит админку и гадает | список настроек и находок с оценкой | перед работами и после |
+| Аналитик / ИИ-агент | читает код и БД по частям | карту «код → сущность → таблица → режим» | при разборе |
+| Подрядчик | собирает отчёт вручную | повторяемый снимок «до/после» | на проект |
+
+**Главный сценарий:**
+
+```text
+Как владелец сайта
+Я хочу одной командой (или кнопкой) получить снимок и отчёт
+Чтобы увидеть, что реально настроено, и не выгружать секреты и медиа
+```
+
+Второстепенные: веб-страница на хостинге без терминала; `.bat` на Windows;
+отчёт по уже готовому снимку без доступа к сайту; сравнение прогонов «до/после»
+и реестр работ для акта приёмки.
+
+## 3. Ценность и метрики
+
+| Метрика | Baseline | Цель | Как измеряем |
+|---|---|---|---|
+| Секреты в снимке | 0 находок на эталонном снимке | 0 | `check-secrets` по распакованному архиву |
+| Честность статусов | `no_data` вместо ложной «нормы» | нет `pass` без данных | отчёт по снимку без `runtime.json` |
+| Полнота проверок | 73 проверки, 36 `pass`, 0 критичных на стенде 04 | не меньше | `data/findings.json` → `summary` |
+| Внешний контур | 5 проверок `http.*` на 8081: 2 `pass`, 1 `warning`, 2 `not_applicable` | TLS и редирект проверяются на HTTPS-сайте | `check-external.php --findings=` |
+| Размер снимка кода | 311 файлов / 0,34 МБ без БД | без медиа и ядра | `manifest.json` |
+| Повторяемость | оценка 47/100 на эталонном снимке | та же после правок | `make-report.php` |
+| Доказательство закрытия | каждый прогон живёт отдельно | новые, закрытые и оставшиеся находки + дельта оценки | `compare-reports.php` |
+| Реестр для акта | список находок в отчёте | 35 строк (17 + 18) со статусами | `--registry-csv`, `--registry-md` |
+
+Оценка — не рейтинг сайта: `100 − 15×критичных − 5×внимание − 1×к сведению`.
+Она нужна, чтобы видеть динамику, а не чтобы «продать» сайт.
+
+## 4. Границы: чего не делаем
+
+- Не пентест: проверяются известные классы настроек, а не логика доступа и
+  чужие данные.
+- Не сервер и ОС, не тюнинг MySQL, не бэкапы, не нагрузка —
+  они в ручном чек-листе (18 пунктов) и блоке «Не проверялось». Внешний контур
+  (TLS, редирект, заголовки, служебные пути, TTFB) снимается отдельно и только
+  при сборке с `--url=`.
+- Не интеграции с 1С, платежами и доставками: на стенде «Стандарт» модулей нет.
+- Не правим сайт и БД: только чтение.
+- Не обещаем «полный аудит» и не подменяем ручную проверку.
+- Не храним секреты, ключи и персональные данные в снимке и репозитории.
+
+## 5. Риски
+
+| Риск | Как закрываем |
+|---|---|
+| Снимок утёк с ключами | `.settings.php` не копируется; ключи и дампы исключены; `check-secrets` |
+| Ложное «чисто» | статусы `no_data`/`not_checked`; `checks_ok` только по `pass` |
+| Веб-страница открыта наружу | ключ, CSRF, лимит по IP, 2 ч простоя, `0700`, `.htaccess` deny |
+| Архив попал в `DOCUMENT_ROOT` | проверка пути в `make-snapshot.php`; веб-режим — `elv-audit-data/` |
+| Инструмент обещает больше, чем делает | формулировка «срез конфигурации + карта проекта» |
+
+## 6. Go / No-Go
+
+Запускать на живом сайте можно, если:
+
+- [ ] ключ `ELV_AUDIT_KEY` заменён, страница доступна только по HTTPS;
+- [ ] архив и рабочий каталог — вне `DOCUMENT_ROOT`;
+- [ ] после аудита страница и `elv-audit-data/` удалены или закрыты;
+- [ ] отчёт прочитан человеком, ручной чек-лист и блок «Не проверялось» не
+      выброшены;
+- [ ] секретов в архиве нет.
+
+Иначе — только офлайн-снимок и отчёт без доступа к живому сайту.
+
+## 7. Ссылки
+
+- `README.md` — что и как запускается.
+- `project-context.md` — устройство и ограничения.
+- `docs\Тест-план.md` — чем проверяем.
+- `Что доделать.txt` — что осталось.
+
+===== FILE: docs/Тест-план.md =====
+
+# Тест-план
+
+Что и чем проверяем, когда считаем правку готовой. Команды — из `AGENTS.md`,
+устройство — `project-context.md`.
+
+## 1. Уровни
+
+| Уровень | Чем | Что ловит | Где |
+|---|---|---|---|
+| Синтаксис | `php -l` каждого изменённого файла | опечатки, незакрытые скобки | локально |
+| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок | 123 проверки |
+| Отчёт | `make-report.php` по эталонному снимку | регрессия проверок и оценки | 73 проверки, 47/100 |
+| Состав проекта | `scripts\gate.bat` | нет файла, разошлось зеркало, нет отчёта | exit 0 |
+| Веб-доступ | ручной прогон `elv-audit.php` на `php -S` | ключ, CSRF, лимит по IP, «прерван» | по чек-листу |
+| Стенд | снимок на Docker `D:\bitrix doker` | реальные БД, ядро, runtime | 8081 работает; 8080 — trial истёк |
+| Внешний контур | `check-external.php --url=…` | TLS, заголовки, коды путей, TTFB | 8081: `headers`/`paths` — `pass`, `ttfb` — `warning`; HTTPS-ветка — фикстуры |
+| PDF | `make-pdf.php --html=…\report.html` | печать и сигнатура `%PDF-` | 505,5 КБ, 20 страниц |
+| CI | GitHub Actions `.github\workflows\gate.yml` | `php -l`, smoke и гейт на push и pull request | прогон `49754271684` — success, 38 проверок (зеркала в CI нет) |
+
+## 2. Команды
+
+```bat
+rem Узкая проверка после правки
+php -l tools\bitrix\make-report.php
+
+rem Полный набор (состав, php -l, smoke, отчёт, зеркало)
+scripts\gate.bat
+
+rem Регрессия отчёта вручную
+php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot
+
+rem Сравнение прогонов и реестр работ
+php tools\bitrix\compare-reports.php --before=snapshot-p0\clean62 --after=snapshot-p0\myisam
+php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot ^
+  --registry-csv=registry.csv --registry-md=registry.md
+
+rem Внешний контур отдельным запуском
+php tools\bitrix\check-external.php --url=http://localhost:8081/ ^
+  --out=%TEMP%\external.json
+
+rem PDF из готового отчёта и синхронизация зеркала
+php tools\bitrix\make-pdf.php --html=snapshot-2026-12-15\bitrix-snapshot\report.html
+php scripts\mirror.php
+
+rem Веб-страница на локальном PHP
+php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
+```
+
+`gate.bat` сам находит PHP: `php` из PATH, иначе
+`C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
+
+## 3. Матрица рисков
+
+| Риск | Проверка | Статус |
+|---|---|---|
+| Секрет в снимке | default-исключения, `check-secrets` по архиву | автоматизировано частично |
+| Ключ аудит-страницы в архиве | `tests\smoke.php` + `tar -tzf` | авто |
+| Ложное «чисто» без данных | отчёт по снимку без `runtime.json` | авто |
+| Robots закрывает сайт из-за BadBot | фикстуры `badbot`, `all-closed`, `allow-root` | авто |
+| Пропал код из `local/.../cache/` | фикстура `local/modules/.../lib/cache` | авто |
+| Веб-страница открыта без ключа | ручной вход и неверный ключ | ручное |
+| Перебор ключа | 5 неудач → блокировка IP на 5 минут | ручное |
+| Зависший прогон | прогон старше 2 ч → «прерван» | ручное |
+| Параллельные прогоны | `run.lock` | ручное |
+| MyISAM, `.php` в `upload/`, `debug=true`, BadBot, `.default` | пять условий на стенде 8081, снимки `snapshot-p0\` | авто |
+| Находка закрыта после правки | `compare-reports.php`: закрытые, новые и оставшиеся; дельта из `summary` | авто |
+| Реестр расходится с отчётом | `tests\smoke.php`: строки, статусы, CSV, Markdown | авто |
+| Чужой сайт отдаёт `.git`/`.env`, нет заголовков, медленный ответ | `check-external.php`; фикстуры вердиктов и фактов в smoke | авто (HTTPS-ветка — только фикстуры) |
+| Spawn на Linux | прогон с `proc_open` | **не проверено** |
+| PDF расходится с HTML | `make-pdf.php` после каждой правки шаблона; дата и размер проверяются | авто (текст — глазами) |
+
+## 4. Exit criteria
+
+Правка закрыта, когда:
+
+- `php -l` изменённых файлов — 0 ошибок;
+- `scripts\gate.bat` — exit `0` (состав, smoke, отчёт, зеркало);
+- отчёт по эталонному снимку собирается и содержит 73 проверки;
+- `report.pdf` новее `report.html` (пересобран `make-pdf.php`);
+- CI на GitHub по запушенному коммиту — success (в CI 38 проверок: без зеркала);
+- в снимке нет `elv-audit*`, `.env`, дампов и медиа;
+- в `Что сделано.txt` записано, чем проверено и что **не** проверено.
+
+Если проверка невозможна (Linux), это записывается как блокер, а не
+как «пройдено».
+
+## 5. Что не автоматизировано
+
+- Реальный Битрикс и MySQL: дымовой тест работает на фикстурах; пять
+  негативных условий проверены вручную на стенде 8081 (`snapshot-p0\`), в
+  автотест они не входят.
+- Ветка spawn на Linux (таймауты, большие архивы, обрыв FPM).
+- Живой HTTPS-сайт для внешнего контура: проверен только стенд по HTTP, ветка
+  TLS и редиректа HTTP→HTTPS — на фикстурах.
+- Содержимое PDF: проверяются сигнатура, размер и свежесть файла, а не текст
+  страниц; вёрстка зависит от браузера.
+- Полнота отчёта по магазину (`sale`, `catalog`, обмен с 1С).
+
+Эти пункты — в `Что доделать.txt` с приоритетами; выдумывать «зелёный»
+результат вместо прогона запрещено.
+
+## 6. Признаки «зелено»
+
+- команда завершилась с кодом 0;
+- в выводе нет новых `FAIL`;
+- число проверок совпадает с ожидаемым (123 smoke, 73 отчёт);
+- проверка действительно выполнилась, а не была пропущена фильтром или
+  отсутствием данных.
+
+## 7. Если упало
+
+1. Прочитать ошибку целиком и назвать строку.
+2. Одна попытка исправления по причине, а не «наугад».
+3. Вторая неудача — стоп: ошибка, гипотеза, что уже пробовали.
+4. Не удалять проверку и не ставить `pass`, чтобы «позеленело».
+
+===== FILE: templates/verify-checklist.md =====
+
+# Чек-лист проверки (агент и человек)
+
+Проверка — часть шага, а не финальная формальность. Без команды и вывода
+«готово» ничего не значит.
+
+## Перед правкой
+
+- [ ] Понятно, какой пункт бэклога закрываем и какой у него критерий «готово».
+- [ ] Известны файлы, которые можно менять; соседние — отдельная задача.
+- [ ] Известна команда, которая подтвердит результат.
+- [ ] Риск-домен проверен: живой сайт / ключи / БД / публикация страницы.
+- [ ] Правка не требует ослабить проверку или `.settings.php`.
+
+## После правки
+
+- [ ] `php -l` изменённых файлов — 0 ошибок.
+- [ ] `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — «Все проверки
+      прошли: 123».
+- [ ] `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт, зеркало).
+- [ ] Отчёт по эталонному снимку собирается: 73 проверки, 47/100.
+- [ ] Реестр по эталонному снимку — 35 строк (17 + 18), сравнение снимка с
+      самим собой — 0 изменений.
+- [ ] В снимке нет `elv-audit*`, `.env`, дампов, медиа и `upload/`.
+- [ ] Зеркало `D:\info-main\00-Общее\tools\bitrix` совпадает по SHA-256.
+- [ ] Прочитан diff: нет случайных удалений, отладки, закомментированного кода.
+- [ ] `Что сделано.txt` обновлён; «не проверено» написано явно.
+- [ ] Пункт удалён из `Что доделать.txt`, счётчики в шапке совпадают.
+
+## Команды
+
+```bat
+php -l tools\bitrix\make-report.php
+php -d short_open_tag=1 tools\bitrix\tests\smoke.php
+php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot
+php tools\bitrix\compare-reports.php --before=old --after=new
+scripts\gate.bat
+```
+
+PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
+
+## Признаки «зелено»
+
+- команда завершилась с кодом 0;
+- в выводе нет новых `FAIL`;
+- число проверок совпадает с ожидаемым (123 smoke, 73 отчёт);
+- проверка действительно выполнилась, а не была пропущена фильтром или
+  отсутствием данных.
+
+## Если упало
+
+1. Прочитать ошибку целиком и назвать строку.
+2. Одна попытка исправления по причине, а не «наугад».
+3. Вторая неудача — стоп: ошибка, гипотеза, что уже пробовали.
+4. Не удалять проверку, не ставить `pass`, не расширять исключения, чтобы
+   «позеленело».
+
+## Что писать в отчёте
+
+```text
+Изменено: tools/bitrix/make-report.php:959
+Проверено: php -l — 0, smoke — 123/123, gate — exit 0, отчёт — 47/100
+Не проверено: spawn на Linux (P0-2), стенд 8080 (trial истёк)
+Следующий шаг: <одна строка>
+```

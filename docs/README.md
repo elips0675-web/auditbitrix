@@ -41,6 +41,8 @@
 | `snapshot-2026-12-15\bitrix-snapshot\report.pdf` | Печать `report.html` через `make-pdf.php` (Chrome/Edge), 20 страниц |
 | `snapshot-p0\compare\` | Сравнения «до/после» по снимкам P0: self, MyISAM, debug |
 | `tools\bitrix\snapshots\` | Рабочие прогоны `.bat` (в git не входят) |
+| `test\ai-chat\` | Снимок кода и документации для AI-чата: `php scripts\make-test-snapshot.php` (артефакт) |
+| `test\ai-chat\compact\` | Компактная версия того же снимка в пяти файлах: `php scripts\make-compact-snapshot.php` |
 
 Снимок — данные, а не документация: править его руками нельзя, он
 пересобирается инструментами.

@@ -43,6 +43,8 @@ request; зеркало базы знаний живёт только на ра�
 | `tools\bitrix\README.md` | полная документация: опции, состав архива, формат данных, проверки |
 | `scripts\gate.php`, `gate.bat` | гейт: состав, `php -l`, smoke, отчёт, сверка зеркала |
 | `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия и SHA-256, `--check` без записи |
+| `scripts\make-test-snapshot.php` | снимок кода и документации для AI-чата в `test\ai-chat` (тематические `.txt` + `ALL-IN-ONE.txt`) |
+| `scripts\make-compact-snapshot.php` | компактная версия того же снимка в `test\ai-chat\compact` (пять файлов, 433 КБ) |
 | `docs\` | карта документации, workflow, грабли, бриф, тест-план, архив |
 | `templates\verify-checklist.md` | чек-лист проверки до/после правки |
 | `snapshot-2026-12-15\bitrix-snapshot` | эталонный снимок стенда 04 (Битрикс 26.150.0): 47/100, 73 проверки, 0 критичных |

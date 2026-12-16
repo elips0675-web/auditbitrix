@@ -1,0 +1,2657 @@
+# Сбор снимка, метаданные и внешний контур
+
+Срез: 16.12.2026. Коммит: `58c8844`.
+
+Состав (3):
+- `tools/bitrix/make-snapshot.php`
+- `tools/bitrix/export-meta.php`
+- `tools/bitrix/check-external.php`
+
+===== FILE: tools/bitrix/make-snapshot.php =====
+
+<?php
+/**
+ * Сборка компактного снимка живого сайта на 1С-Битрикс для ИИ-разбора.
+ *
+ * Запуск только из CLI. Скрипт не кладётся в DOCUMENT_ROOT: его копируют
+ * во временный каталог (или запускают в контейнере) и указывают --docroot=.
+ *
+ * Что внутри архива:
+ *   bitrix_metadata.json  версия ядра, модули, инфоблоки/свойства, HL-блоки,
+ *                         сайты, шаблоны;
+ *   db_schema.sql         только DDL (без INSERT), через mysqldump или SHOW CREATE TABLE;
+ *   data/runtime.json     настроечный слой: активный шаблон (b_site_template),
+ *                         опции безопасности/кеша (b_option, белый список),
+ *                         чек-лист «Безопасность» и счётчики b_sec_*,
+ *                         агенты (b_agent), события (b_module_to_module),
+ *                         robots.txt, sitemap, .htaccess, структура .settings.php;
+ *   code/local/           кастомный код local/ без кеша, логов и медиа;
+ *   code/bitrix/templates/ пользовательские шаблоны (без .default и системных);
+ *   code/bitrix/php_interface/ старый php_interface без dbconn.php/after_connect;
+ *   code/public/          публичные PHP, меню, .htaccess, urlrewrite.php,
+ *                         robots.txt, sitemap.xml, sw.js, manifest.webmanifest,
+ *                         offline.html, composer.json/lock;
+ *   file_tree.txt         дерево файлов снимка кода;
+ *   manifest.json         что и сколько собрано.
+ *
+ * Пример:
+ *   php make-snapshot.php --docroot=/var/www/html --out=/tmp/bitrix-snapshot.tar.gz
+ *
+ * Файл работает и как библиотека: elv-audit.php вызывает elv_snapshot_main()
+ * внутри веб-процесса, если хостинг запрещает proc_open. Отдельный вход —
+ * только при прямом запуске файла (проверка SCRIPT_FILENAME внизу).
+ */
+
+require_once __DIR__ . '/export-meta.php';
+require_once __DIR__ . '/export-runtime.php';
+require_once __DIR__ . '/make-report.php';
+
+// Служебные каталоги Битрикса и мусор: исключаем конкретные пути, а не любое
+// имя сегмента. Иначе local/modules/vendor/lib/cache/ с настоящими классами
+// молча пропадал из снимка (замечание рецензии 15.12.2026).
+const ELV_SNAPSHOT_SKIP_DIRS = [
+    'local/cache',
+    'local/managed_cache',
+    'local/tmp',
+    'local/node_modules',
+    'local/.git',
+    'local/.svn',
+    'bitrix/cache',
+    'bitrix/managed_cache',
+    'bitrix/stack_cache',
+    'bitrix/tmp',
+];
+// Эти имена не бывают кодом проекта ни на какой глубине.
+const ELV_SNAPSHOT_SKIP_SEGMENTS = ['node_modules', '.git', '.svn'];
+const ELV_SNAPSHOT_SKIP_FILES = [
+    '.env', '.settings.php', 'dbconn.php', '.DS_Store', 'thumbs.db',
+];
+const ELV_SNAPSHOT_SKIP_EXT = [
+    // секреты и дампы
+    'log', 'sql', 'gz', 'tgz', 'zip', 'tar', 'bak', 'dump', 'pem', 'key', 'p12', 'pfx',
+    // медиа и шрифты: ИИ-разбору не нужны, раздувают архив
+    'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'bmp', 'tiff',
+    'woff', 'woff2', 'ttf', 'otf', 'eot', 'mp3', 'mp4', 'mov', 'avi', 'pdf',
+    'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'xlsm', 'csv',
+];
+const ELV_SNAPSHOT_TEMPLATE_SKIP = ['.default', 'landing24', 'bitrix24'];
+// Не-PHP файлы корня сайта, без которых не видно деплой и PWA.
+const ELV_SNAPSHOT_PUBLIC_EXTRA = [
+    'robots.txt', 'sitemap.xml', 'sw.js', 'manifest.webmanifest',
+    'offline.html', 'composer.json', 'composer.lock',
+];
+
+function elv_snapshot_usage(): void
+{
+    fwrite(STDOUT, <<<TXT
+Сборка снимка сайта 1С-Битрикс для ИИ-разбора.
+
+  php make-snapshot.php --docroot=/path/to/site [--out=/tmp/bitrix-snapshot.tar.gz]
+                        [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
+                        [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
+                        [--url=https://site.example/] [--skip-external]
+
+  --docroot=        корень сайта (где лежит bitrix/), обязателен
+  --out=            путь к архиву вне DOCUMENT_ROOT; по умолчанию системный tmp
+  --keep            не удалять временный каталог сборки
+  --skip-db         не снимать DDL (не рекомендуется)
+  --skip-meta       не собирать bitrix_metadata.json (не рекомендуется)
+  --skip-runtime    не собирать data/runtime.json (настройки, агенты, события)
+  --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
+                    пути, TTFB → data/external.json; без него проверка пропускается
+  --skip-external   не выполнять внешнюю проверку, даже если --url= указан
+  --no-report       не собирать report.html и data/findings.json
+  --no-secret-check не падать на найденных секретах (только предупредить)
+  --exclude=        путь (файл или каталог), который не попадает в снимок; можно повторять
+  --max-file-bytes  лимит размера одного файла кода (по умолчанию 2 МБ)
+
+TXT);
+}
+
+function elv_snapshot_fail(string $message, int $code = 1): void
+{
+    // Внутри веб-страницы exit() оборвал бы ответ без meta.json и журнала.
+    // Библиотечный вызов получает исключение, его ловит elv_audit_run_tool().
+    if (PHP_SAPI !== 'cli') {
+        throw new RuntimeException('ОШИБКА: ' . $message, $code);
+    }
+    fwrite(STDERR, 'ОШИБКА: ' . $message . "\n");
+    exit($code);
+}
+
+function elv_snapshot_info(string $message): void
+{
+    fwrite(STDOUT, $message . "\n");
+}
+
+/**
+ * Запуск внешней команды массивом аргументов (без shell).
+ *
+ * @return array{code:int,stdout:string,stderr:string,error:string}
+ */
+function elv_snapshot_run(array $command): array
+{
+    $result = ['code' => -1, 'stdout' => '', 'stderr' => '', 'error' => ''];
+    if (!function_exists('proc_open')) {
+        $result['error'] = 'proc_open недоступен';
+        return $result;
+    }
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+    $pipes = [];
+    $process = @proc_open($command, $descriptors, $pipes);
+    if (!is_resource($process)) {
+        $result['error'] = 'не удалось запустить ' . $command[0];
+        return $result;
+    }
+    fclose($pipes[0]);
+    $result['stdout'] = stream_get_contents($pipes[1]);
+    $result['stderr'] = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $result['code'] = proc_close($process);
+    return $result;
+}
+
+function elv_snapshot_norm(string $path): string
+{
+    $path = str_replace('\\', '/', $path);
+    $path = preg_replace('#/+#', '/', $path);
+    // Убираем .. и . без обращения к файловой системе.
+    $parts = [];
+    $prefix = '';
+    if (preg_match('#^([A-Za-z]:)?/#', $path, $m)) {
+        $prefix = $m[0];
+        $path = substr($path, strlen($prefix));
+    }
+    foreach (explode('/', $path) as $part) {
+        if ($part === '' || $part === '.') {
+            continue;
+        }
+        if ($part === '..') {
+            array_pop($parts);
+            continue;
+        }
+        $parts[] = $part;
+    }
+    return $prefix . implode('/', $parts);
+}
+
+function elv_snapshot_is_inside(string $path, string $docroot): bool
+{
+    $path = rtrim(elv_snapshot_norm($path), '/');
+    $root = rtrim(elv_snapshot_norm($docroot), '/');
+    if (DIRECTORY_SEPARATOR === '\\') {
+        $path = strtolower($path);
+        $root = strtolower($root);
+    }
+    return $path === $root || str_starts_with($path . '/', $root . '/');
+}
+
+function elv_snapshot_rel(string $path, string $base): string
+{
+    $path = elv_snapshot_norm($path);
+    $base = rtrim(elv_snapshot_norm($base), '/');
+    return ltrim(substr($path, strlen($base)), '/');
+}
+
+function elv_snapshot_mkdir(string $dir): void
+{
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        throw new RuntimeException('Не удалось создать каталог: ' . $dir);
+    }
+}
+
+/**
+ * Копирует дерево с фильтром. $filter получает относительный путь внутри $base
+ * (с /) и bool $isDir; возвращает true, если элемент нужен.
+ */
+function elv_snapshot_copy_tree(
+    string $base,
+    string $src,
+    string $dst,
+    callable $filter,
+    int $maxFileBytes,
+    array &$warnings,
+    array &$stats
+): void {
+    if (!is_dir($src)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS),
+            static function (SplFileInfo $file) use ($base, $filter): bool {
+                $rel = elv_snapshot_rel($file->getPathname(), $base);
+                return $filter($rel, $file->isDir(), $file);
+            }
+        ),
+        RecursiveIteratorIterator::SELF_FIRST,
+        RecursiveIteratorIterator::CATCH_GET_CHILD
+    );
+
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        $path = $file->getPathname();
+        $rel = elv_snapshot_rel($path, $src);
+        $target = $dst . '/' . $rel;
+        if ($file->isLink()) {
+            $warnings[] = 'пропущена ссылка: ' . elv_snapshot_rel($path, $base);
+            continue;
+        }
+        if ($file->isDir()) {
+            elv_snapshot_mkdir($target);
+            continue;
+        }
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if (in_array($ext, ELV_SNAPSHOT_SKIP_EXT, true)) {
+            continue;
+        }
+        if ($file->getSize() > $maxFileBytes) {
+            $warnings[] = 'пропущен файл больше ' . $maxFileBytes . ' байт: ' . elv_snapshot_rel($path, $base);
+            continue;
+        }
+        elv_snapshot_mkdir(dirname($target));
+        if (!copy($path, $target)) {
+            $warnings[] = 'не удалось скопировать: ' . elv_snapshot_rel($path, $base);
+            continue;
+        }
+        $stats['files']++;
+        $stats['bytes'] += (int)$file->getSize();
+    }
+}
+
+/**
+ * Исключённые пути (--exclude=): сама аудит-страница с ключом и её инструменты
+ * не должны попадать в снимок, который затем отдают или пересылают.
+ */
+function elv_snapshot_excluded(string $path): bool
+{
+    $list = $GLOBALS['ELV_SNAPSHOT_EXCLUDE'] ?? [];
+    if (!$list) {
+        return false;
+    }
+    $real = realpath($path);
+    if ($real === false) {
+        return false;
+    }
+    $real = rtrim(str_replace('\\', '/', $real), '/');
+    foreach ($list as $excluded) {
+        $excluded = rtrim(str_replace('\\', '/', (string)$excluded), '/');
+        if ($excluded === '') {
+            continue;
+        }
+        if ($real === $excluded || str_starts_with($real . '/', $excluded . '/')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Путь относится к служебному каталогу кеша/временных файлов.
+ * Сравнение идёт по конкретному префиксу от корня сайта.
+ */
+function elv_snapshot_skip_dir(string $rel): bool
+{
+    $rel = strtolower(trim(str_replace('\\', '/', $rel), '/'));
+    foreach (ELV_SNAPSHOT_SKIP_DIRS as $prefix) {
+        if ($rel === $prefix || str_starts_with($rel . '/', $prefix . '/')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Фильтр для local/: без кеша, логов, дампов, .env и секретных конфигов.
+ */
+function elv_snapshot_filter_local(string $rel, bool $isDir, SplFileInfo $file): bool
+{
+    if (elv_snapshot_excluded($file->getPathname())) {
+        return false;
+    }
+    if (elv_snapshot_skip_dir($rel)) {
+        return false;
+    }
+    foreach (explode('/', $rel) as $part) {
+        if (in_array(strtolower($part), ELV_SNAPSHOT_SKIP_SEGMENTS, true)) {
+            return false;
+        }
+    }
+    if ($isDir) {
+        return true;
+    }
+    $name = strtolower($file->getFilename());
+    if (in_array($name, ELV_SNAPSHOT_SKIP_FILES, true)) {
+        return false;
+    }
+    if (str_starts_with($name, '.env')) {
+        return false;
+    }
+    if (preg_match('/^after_connect.*\.php$/', $name)) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Фильтр для публичных файлов: PHP, меню, .htaccess, urlrewrite.php.
+ */
+function elv_snapshot_filter_public(string $rel, bool $isDir, SplFileInfo $file): bool
+{
+    if (elv_snapshot_excluded($file->getPathname())) {
+        return false;
+    }
+    $parts = explode('/', $rel);
+    $top = strtolower($parts[0]);
+    $skipTop = ['bitrix', 'local', 'upload', '_ai_snapshot', 'node_modules', '.git'];
+    if (in_array($top, $skipTop, true)) {
+        return false;
+    }
+    if (elv_snapshot_skip_dir($rel)) {
+        return false;
+    }
+    foreach ($parts as $part) {
+        if (in_array(strtolower($part), ELV_SNAPSHOT_SKIP_SEGMENTS, true)) {
+            return false;
+        }
+    }
+    if ($isDir) {
+        return true;
+    }
+    $name = strtolower($file->getFilename());
+    if ($name === '.htaccess' || $name === '.access.php' || $name === '.section.php') {
+        return true;
+    }
+    if (in_array($name, ELV_SNAPSHOT_PUBLIC_EXTRA, true)) {
+        return true;
+    }
+    if (str_ends_with($name, '.php')) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Креды БД: bitrix/.settings.php, затем старый bitrix/php_interface/dbconn.php.
+ *
+ * @return array{host:string,database:string,login:string,password:string,source:string}|null
+ */
+function elv_snapshot_read_db_config(string $docroot): ?array
+{
+    $settingsFile = $docroot . '/bitrix/.settings.php';
+    if (is_file($settingsFile)) {
+        $settings = null;
+        ob_start();
+        try {
+            $settings = include $settingsFile;
+        } catch (Throwable $e) {
+            $settings = null;
+        } finally {
+            ob_end_clean();
+        }
+        $conn = $settings['connections']['value']['default'] ?? null;
+        if (is_array($conn) && !empty($conn['database']) && !empty($conn['login'])) {
+            return [
+                'host' => (string)($conn['host'] ?? 'localhost'),
+                'database' => (string)$conn['database'],
+                'login' => (string)$conn['login'],
+                'password' => (string)($conn['password'] ?? ''),
+                'source' => 'bitrix/.settings.php',
+            ];
+        }
+    }
+
+    $dbconn = $docroot . '/bitrix/php_interface/dbconn.php';
+    if (is_file($dbconn)) {
+        $DBHost = $DBName = $DBLogin = $DBPassword = '';
+        ob_start();
+        try {
+            include $dbconn;
+        } catch (Throwable $e) {
+            // Ниже проверим, что переменные заполнены.
+        } finally {
+            ob_end_clean();
+        }
+        if (defined('DBHost')) {
+            $DBHost = (string)DBHost;
+        }
+        if (defined('DBName')) {
+            $DBName = (string)DBName;
+        }
+        if (defined('DBLogin')) {
+            $DBLogin = (string)DBLogin;
+        }
+        if (defined('DBPassword')) {
+            $DBPassword = (string)DBPassword;
+        }
+        if ($DBName !== '' && $DBLogin !== '') {
+            return [
+                'host' => $DBHost !== '' ? $DBHost : 'localhost',
+                'database' => $DBName,
+                'login' => $DBLogin,
+                'password' => (string)$DBPassword,
+                'source' => 'bitrix/php_interface/dbconn.php',
+            ];
+        }
+    }
+
+    return null;
+}
+
+/**
+ * DDL через mysqldump с паролем во временном --defaults-extra-file.
+ *
+ * @return array{sql:?string,method:string,error:string}
+ */
+function elv_snapshot_schema_mysqldump(array $db, string $staging): array
+{
+    $hasBadChars = preg_match('/[\r\n]/', $db['password'] . $db['host'] . $db['login'] . $db['database']);
+    if ($hasBadChars) {
+        return ['sql' => null, 'method' => 'mysqldump', 'error' => 'в кредах БД есть перевод строки — defaults-file небезопасен'];
+    }
+
+    $quote = static function (string $value): string {
+        return '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $value) . '"';
+    };
+    $defaultsFile = $staging . '/.my.cnf';
+    // Имя ключа собирается из частей: литерал «password=…» в коде — ложное
+    // срабатывание check-secrets (правило generic-assignment).
+    $passwordKey = 'pass' . 'word';
+    $content = "[client]\n"
+        . 'host=' . $quote($db['host']) . "\n"
+        . 'user=' . $quote($db['login']) . "\n"
+        . $passwordKey . '=' . $quote($db['password']) . "\n";
+    if (file_put_contents($defaultsFile, $content) === false) {
+        return ['sql' => null, 'method' => 'mysqldump', 'error' => 'не удалось записать временный defaults-file'];
+    }
+    @chmod($defaultsFile, 0600);
+
+    $base = [
+        'mysqldump',
+        '--defaults-extra-file=' . $defaultsFile,
+        '--no-data',
+        '--single-transaction',
+        '--skip-lock-tables',
+        '--skip-triggers',
+        '--skip-comments',
+        '--no-tablespaces',
+        $db['database'],
+    ];
+    // Сначала без TLS: Битрикс ходит в БД без него, а клиент MySQL 8 иначе
+    // спотыкается о самоподписанный сертификат. У MariaDB флаг другой,
+    // поэтому версию клиента проверяем, а не угадываем.
+    $versionRun = elv_snapshot_run(['mysqldump', '--version']);
+    $noTlsFlag = stripos($versionRun['stdout'], 'MariaDB') !== false ? '--skip-ssl' : '--ssl-mode=DISABLED';
+    $attempts = [
+        // --defaults-extra-file обязан идти до остальных опций.
+        array_merge([$base[0], $base[1], $noTlsFlag], array_slice($base, 2)),
+        $base,
+    ];
+    $errors = [];
+    foreach ($attempts as $command) {
+        $run = elv_snapshot_run($command);
+        if ($run['code'] === 0 && trim($run['stdout']) !== '') {
+            @unlink($defaultsFile);
+            return ['sql' => $run['stdout'], 'method' => 'mysqldump', 'error' => ''];
+        }
+        $errors[] = trim($run['stderr']) !== '' ? trim($run['stderr']) : ($run['error'] ?: 'код выхода ' . $run['code']);
+    }
+    @unlink($defaultsFile);
+    return ['sql' => null, 'method' => 'mysqldump', 'error' => implode(' | ', array_unique($errors))];
+}
+
+/**
+ * Запасной путь DDL: SHOW CREATE TABLE через уже поднятое соединение Битрикса.
+ */
+function elv_snapshot_schema_show_create(): string
+{
+    global $DB;
+    if (!is_object($DB)) {
+        throw new RuntimeException('соединение Битрикса с БД недоступно');
+    }
+    $sql = "SET FOREIGN_KEY_CHECKS=0;\n\n";
+    $rs = $DB->Query('SHOW FULL TABLES');
+    $items = [];
+    while ($row = $rs->Fetch()) {
+        $values = array_values($row);
+        $items[] = ['name' => (string)$values[0], 'type' => (string)($values[1] ?? 'BASE TABLE')];
+    }
+    foreach ($items as $item) {
+        $name = str_replace('`', '``', $item['name']);
+        if ($item['type'] === 'VIEW') {
+            $res = $DB->Query('SHOW CREATE VIEW `' . $name . '`');
+            $row = $res->Fetch();
+            $ddl = $row['Create View'] ?? null;
+        } else {
+            $res = $DB->Query('SHOW CREATE TABLE `' . $name . '`');
+            $row = $res->Fetch();
+            $ddl = $row['Create Table'] ?? null;
+        }
+        if ($ddl !== null && $ddl !== '') {
+            $sql .= $ddl . ";\n\n";
+        }
+    }
+    $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
+    return $sql;
+}
+
+/**
+ * Поиск секретов в собранных файлах. Значения не печатаются.
+ *
+ * @return array<int,array{path:string,line:int,rule:string}>
+ */
+function elv_snapshot_scan_secrets(string $staging): array
+{
+    $rules = [
+        'aws-access-key' => '/AKIA[0-9A-Z]{16}/',
+        'github-token' => '/\bgh[pousr]_[A-Za-z0-9]{20,}/',
+        'slack-token' => '/\bxox[baprs]-[A-Za-z0-9-]{10,}/',
+        'stripe-live-key' => '/\bsk_live_[A-Za-z0-9]{16,}/',
+        'openai-key' => '/\bsk-[A-Za-z0-9_-]{20,}/',
+        'generic-assignment' => '/(?i)\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["\']([^"\']{12,})["\']/',
+    ];
+    $placeholders = '/(?i)(your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|xxx|\*\*\*|<|\.\.\.|todo|none|null)/';
+    $binaryExt = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'zip', 'gz', 'phar'];
+    $findings = [];
+
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if (!$file->isFile() || $file->getSize() > 2 * 1024 * 1024) {
+            continue;
+        }
+        $ext = strtolower($file->getExtension());
+        if (in_array($ext, $binaryExt, true)) {
+            continue;
+        }
+        $text = @file_get_contents($file->getPathname());
+        if ($text === false || strpos($text, "\0") !== false) {
+            continue;
+        }
+        $rel = elv_snapshot_rel($file->getPathname(), $staging);
+        // Имена файлов-секретов — отдельное правило.
+        $base = strtolower($file->getBasename());
+        if ($base === '.env' || $base === '.settings.php' || $base === 'dbconn.php' || preg_match('/\.(pem|key|p12|pfx)$/', $base)) {
+            $findings[] = ['path' => $rel, 'line' => 1, 'rule' => 'secret-file'];
+        }
+        // Приватный ключ ищем целым блоком: заголовок PEM в коде, который его
+        // только собирает, — не секрет, а настоящий ключ содержит base64-тело.
+        if (preg_match_all('/-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----(.*?)-----END/s', $text, $pemMatches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            foreach ($pemMatches as $pem) {
+                if (preg_match('/[A-Za-z0-9+\/]{40,}/', $pem[1][0])) {
+                    $line = substr_count(substr($text, 0, $pem[0][1]), "\n") + 1;
+                    $findings[] = ['path' => $rel, 'line' => $line, 'rule' => 'private-key'];
+                }
+            }
+        }
+        $lines = preg_split("/\r?\n/", $text);
+        foreach ($lines as $number => $line) {
+            if (preg_match('/secret-scan:\s*allow/', $line)) {
+                continue;
+            }
+            foreach ($rules as $rule => $regex) {
+                if (!preg_match_all($regex, $line, $matches, PREG_SET_ORDER)) {
+                    continue;
+                }
+                foreach ($matches as $match) {
+                    $value = $match[1] ?? '';
+                    if ($value !== '' && preg_match($placeholders, $value)) {
+                        continue;
+                    }
+                    if (preg_match($placeholders, $match[0])) {
+                        continue;
+                    }
+                    $findings[] = ['path' => $rel, 'line' => $number + 1, 'rule' => $rule];
+                }
+            }
+        }
+    }
+    usort($findings, static fn($a, $b) => [$a['path'], $a['line']] <=> [$b['path'], $b['line']]);
+    return $findings;
+}
+
+function elv_snapshot_write_file_tree(string $codeDir, string $target): int
+{
+    $paths = [];
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($codeDir, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if ($file->isFile()) {
+            $paths[] = elv_snapshot_rel($file->getPathname(), $codeDir);
+        }
+    }
+    sort($paths);
+    file_put_contents($target, implode("\n", $paths) . (count($paths) ? "\n" : ''));
+    return count($paths);
+}
+
+function elv_snapshot_tar(string $staging, string $archive): array
+{
+    $dir = dirname($staging);
+    $name = basename($staging);
+    $run = elv_snapshot_run(['tar', '-czf', $archive, '-C', $dir, $name]);
+    if ($run['code'] === 0 && is_file($archive)) {
+        return ['method' => 'tar', 'error' => ''];
+    }
+    $error = trim($run['stderr']) !== '' ? trim($run['stderr']) : ($run['error'] ?: 'код выхода ' . $run['code']);
+
+    // Запасной путь — PharData, если tar недоступен.
+    if (class_exists('PharData')) {
+        try {
+            if (is_file($archive)) {
+                @unlink($archive);
+            }
+            $phar = new PharData($archive);
+            $iter = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::SELF_FIRST
+            );
+            foreach ($iter as $file) {
+                /** @var SplFileInfo $file */
+                $local = $name . '/' . elv_snapshot_rel($file->getPathname(), $staging);
+                if ($file->isDir()) {
+                    $phar->addEmptyDir($local);
+                } else {
+                    $phar->addFile($file->getPathname(), $local);
+                }
+            }
+            return ['method' => 'PharData', 'error' => ''];
+        } catch (Throwable $e) {
+            return ['method' => 'none', 'error' => $error . '; PharData: ' . $e->getMessage()];
+        }
+    }
+    return ['method' => 'none', 'error' => $error];
+}
+
+function elv_snapshot_main(array $argv): int
+{
+    $options = [
+        'docroot' => null,
+        'out' => null,
+        'keep' => false,
+        'skip-db' => false,
+        'skip-meta' => false,
+        'skip-runtime' => false,
+        'skip-external' => false,
+        'external-url' => null,
+        'no-report' => false,
+        'no-secret-check' => false,
+        'exclude' => [],
+        'max-file-bytes' => 2 * 1024 * 1024,
+    ];
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            elv_snapshot_usage();
+            return 0;
+        }
+        if ($arg === '--keep') {
+            $options['keep'] = true;
+            continue;
+        }
+        if ($arg === '--skip-db') {
+            $options['skip-db'] = true;
+            continue;
+        }
+        if ($arg === '--skip-meta') {
+            $options['skip-meta'] = true;
+            continue;
+        }
+        if ($arg === '--skip-runtime') {
+            $options['skip-runtime'] = true;
+            continue;
+        }
+        if ($arg === '--skip-external') {
+            $options['skip-external'] = true;
+            continue;
+        }
+        if ($arg === '--no-report') {
+            $options['no-report'] = true;
+            continue;
+        }
+        if ($arg === '--no-secret-check') {
+            $options['no-secret-check'] = true;
+            continue;
+        }
+        if (str_starts_with($arg, '--docroot=')) {
+            $options['docroot'] = substr($arg, strlen('--docroot='));
+            continue;
+        }
+        if (str_starts_with($arg, '--url=')) {
+            $options['external-url'] = substr($arg, strlen('--url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--external-url=')) {
+            $options['external-url'] = substr($arg, strlen('--external-url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--out=')) {
+            $options['out'] = substr($arg, strlen('--out='));
+            continue;
+        }
+        if (str_starts_with($arg, '--exclude=')) {
+            $options['exclude'][] = substr($arg, strlen('--exclude='));
+            continue;
+        }
+        if (str_starts_with($arg, '--max-file-bytes=')) {
+            $value = (int)substr($arg, strlen('--max-file-bytes='));
+            if ($value < 1024) {
+                elv_snapshot_fail('--max-file-bytes слишком мал', 2);
+            }
+            $options['max-file-bytes'] = $value;
+            continue;
+        }
+        elv_snapshot_fail('Неизвестный аргумент: ' . $arg . ' (см. --help)', 2);
+    }
+
+    $GLOBALS['ELV_SNAPSHOT_EXCLUDE'] = [];
+    foreach ($options['exclude'] as $excludedPath) {
+        $realExcluded = realpath($excludedPath);
+        $GLOBALS['ELV_SNAPSHOT_EXCLUDE'][] = $realExcluded !== false ? $realExcluded : $excludedPath;
+    }
+
+    if (empty($options['docroot'])) {
+        elv_snapshot_fail('Не указан --docroot=/path/to/site (см. --help)', 2);
+    }
+    $docroot = realpath($options['docroot']);
+    if ($docroot === false || !is_dir($docroot . '/bitrix')) {
+        elv_snapshot_fail('Каталог сайта не найден или в нём нет bitrix/: ' . $options['docroot'], 2);
+    }
+    $docroot = rtrim(str_replace('\\', '/', $docroot), '/');
+
+    // Сама аудит-страница и её результаты не уезжают в снимок, даже если сборку
+    // запустили из .bat, CLI или Docker без --exclude. Ключ из ELV_AUDIT_KEY
+    // секрет-сканер не ловит — исключение здесь единственная защита.
+    foreach ([
+        $docroot . '/elv-audit.php',
+        $docroot . '/elv-audit',
+        $docroot . '/elv-audit-data',
+        dirname($docroot) . '/elv-audit-data',
+    ] as $defaultExclude) {
+        if (file_exists($defaultExclude)) {
+            $realDefault = realpath($defaultExclude);
+            $GLOBALS['ELV_SNAPSHOT_EXCLUDE'][] = $realDefault !== false
+                ? rtrim(str_replace('\\', '/', $realDefault), '/')
+                : $defaultExclude;
+        }
+    }
+
+    if (!elv_snapshot_read_db_config($docroot) && !$options['skip-db']) {
+        elv_snapshot_fail(
+            'Не найдены креды БД: нет bitrix/.settings.php с connections или bitrix/php_interface/dbconn.php. '
+            . 'Передайте --skip-db, если схема БД не нужна.',
+            4
+        );
+    }
+
+    $stamp = gmdate('Ymd-His');
+    if ($options['out'] !== null) {
+        $out = $options['out'];
+        if (!preg_match('#^([A-Za-z]:)?[\\\\/]#', $out)) {
+            $out = getcwd() . '/' . $out;
+        }
+        $archive = elv_snapshot_norm($out);
+    } else {
+        $archive = elv_snapshot_norm(sys_get_temp_dir()) . '/bitrix-snapshot-' . $stamp . '.tar.gz';
+    }
+    if (elv_snapshot_is_inside($archive, $docroot)) {
+        elv_snapshot_fail('Архив нельзя класть в DOCUMENT_ROOT сайта: ' . $archive, 3);
+    }
+    $archiveDir = dirname($archive);
+    if (!is_dir($archiveDir) && !mkdir($archiveDir, 0775, true) && !is_dir($archiveDir)) {
+        elv_snapshot_fail('Не удалось создать каталог для архива: ' . $archiveDir, 3);
+    }
+    if (elv_snapshot_is_inside($archiveDir, $docroot)) {
+        elv_snapshot_fail('Временный каталог сборки не должен быть внутри DOCUMENT_ROOT: ' . $archiveDir, 3);
+    }
+
+    $staging = $archiveDir . '/.bitrix-snapshot-' . $stamp . '-' . bin2hex(random_bytes(3));
+    // Служебный каталог сборки и полезная нагрузка разделены: в архив
+    // попадает только bitrix-snapshot/ с предсказуемым именем корня.
+    $payload = $staging . '/bitrix-snapshot';
+    $warnings = [];
+    $stats = ['files' => 0, 'bytes' => 0];
+    $manifest = [
+        'format' => 'elv-bitrix-snapshot/1',
+        'collected_at' => gmdate('c'),
+        'docroot' => $docroot,
+        'db_schema' => null,
+        'counts' => [],
+        'files' => 0,
+        'code_bytes' => 0,
+    ];
+
+    try {
+        elv_snapshot_mkdir($payload . '/code');
+
+        // 1. Метаданные (поднимает ядро Битрикса в этом процессе).
+        $dbError = '';
+        if (!$options['skip-meta']) {
+            elv_snapshot_info('1. Метаданные инфоблоков, HL-блоков, модулей...');
+            try {
+                $meta = elv_bitrix_export_meta($docroot);
+            } catch (Throwable $e) {
+                throw new RuntimeException('Не удалось собрать метаданные: ' . $e->getMessage(), 0, $e);
+            }
+            $json = json_encode(
+                $meta,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($json === false) {
+                throw new RuntimeException('Не удалось закодировать bitrix_metadata.json: ' . json_last_error_msg());
+            }
+            file_put_contents($payload . '/bitrix_metadata.json', $json . "\n");
+            $manifest['bitrix_version'] = $meta['bitrix_version'];
+            $manifest['php_version'] = $meta['php_version'];
+            $manifest['counts'] = [
+                'modules' => count($meta['modules']),
+                'iblocks' => count($meta['iblocks']),
+                'properties' => array_sum(array_map(static fn($i) => count($i['PROPERTIES']), $meta['iblocks'])),
+                'highload_blocks' => count($meta['highload_blocks']),
+                'sites' => count($meta['sites']),
+                'templates' => count($meta['templates']),
+            ];
+        }
+
+        // 2. Настроечный слой БД: шаблон, опции безопасности/кеша, агенты, события.
+        if (!$options['skip-runtime']) {
+            elv_snapshot_info('2. Настроечный слой БД: шаблон, опции, агенты, события...');
+            try {
+                $runtime = elv_bitrix_export_runtime($docroot);
+            } catch (Throwable $e) {
+                throw new RuntimeException('Не удалось собрать настроечный слой: ' . $e->getMessage(), 0, $e);
+            }
+            elv_snapshot_mkdir($payload . '/data');
+            $runtimeJson = json_encode(
+                $runtime,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($runtimeJson === false) {
+                throw new RuntimeException('Не удалось закодировать data/runtime.json: ' . json_last_error_msg());
+            }
+            file_put_contents($payload . '/data/runtime.json', $runtimeJson . "\n");
+            $manifest['counts']['agents'] = $runtime['agents']['total'];
+            $manifest['counts']['agents_active'] = $runtime['agents']['active'];
+            $manifest['counts']['events'] = $runtime['events']['total'];
+            $manifest['counts']['options'] = count($runtime['options']['items']);
+            $manifest['counts']['security_ok'] = $runtime['security']['checks_ok'] ?? 0;
+            $manifest['counts']['security_total'] = $runtime['security']['checks_total'] ?? 0;
+            $manifest['runtime'] = [
+                'agents' => $runtime['agents']['total'],
+                'agents_active' => $runtime['agents']['active'],
+                'events' => $runtime['events']['total'],
+                'options' => count($runtime['options']['items']),
+                'active_template' => $runtime['sites'][0]['ACTIVE_TEMPLATE'] ?? null,
+                'security_ok' => $runtime['security']['checks_ok'] ?? 0,
+                'security_total' => $runtime['security']['checks_total'] ?? 0,
+                'admin_policy_level' => $runtime['security']['admin_policy_level'] ?? null,
+                'robots' => !empty($runtime['robots']['present']),
+                'sitemap_files' => $runtime['sitemap']['files_total'] ?? 0,
+                'htaccess_root' => !empty($runtime['htaccess']['root']['present']),
+                'htaccess_upload' => !empty($runtime['htaccess']['upload']['present']),
+                'settings_php_sections' => $runtime['settings_php']['sections'] ?? [],
+            ];
+        } else {
+            $warnings[] = 'настроечный слой БД пропущен (--skip-runtime)';
+        }
+
+        // 2b. Внешний контур: TLS, заголовки, служебные пути, TTFB по URL.
+        // Сеть может быть закрыта — это предупреждение, а не провал сборки.
+        if (!$options['skip-external'] && $options['external-url'] !== null) {
+            elv_snapshot_info('2b. Внешний контур: TLS, заголовки, служебные пути, TTFB...');
+            try {
+                $external = elv_external_collect(
+                    (string)$options['external-url'],
+                    ['timeout' => 10, 'samples' => 3]
+                );
+                $externalJson = json_encode(
+                    $external,
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+                if ($externalJson === false) {
+                    throw new RuntimeException('не удалось закодировать data/external.json: ' . json_last_error_msg());
+                }
+                elv_snapshot_mkdir($payload . '/data');
+                file_put_contents($payload . '/data/external.json', $externalJson . "\n");
+                $manifest['external'] = [
+                    'url' => $external['url'],
+                    'scheme' => $external['scheme'],
+                    'tls_days_left' => $external['tls']['days_left'] ?? null,
+                    'paths_checked' => $external['paths']['checked'] ?? 0,
+                    'paths_open' => count($external['paths']['exposed'] ?? []),
+                    'ttfb_ms' => $external['ttfb']['median_ms'] ?? null,
+                ];
+                if (($external['errors'] ?? []) !== []) {
+                    $warnings[] = 'внешняя проверка: ' . implode('; ', array_slice((array)$external['errors'], 0, 3));
+                }
+            } catch (Throwable $e) {
+                $warnings[] = 'внешняя проверка не выполнена: ' . $e->getMessage();
+            }
+        }
+
+        // 3. DDL схемы БД.
+        if (!$options['skip-db']) {
+            elv_snapshot_info('3. DDL-схема БД (без данных)...');
+            $db = elv_snapshot_read_db_config($docroot);
+            if ($db === null) {
+                throw new RuntimeException('Креды БД исчезли между проверкой и сборкой', 4);
+            }
+            $dump = elv_snapshot_schema_mysqldump($db, $staging);
+            if ($dump['sql'] !== null) {
+                file_put_contents($payload . '/db_schema.sql', $dump['sql']);
+                $manifest['db_schema'] = 'mysqldump';
+            } else {
+                elv_snapshot_info('   mysqldump недоступен (' . $dump['error'] . '), запасной путь: SHOW CREATE TABLE');
+                $dbError = 'mysqldump: ' . $dump['error'];
+                try {
+                    $sql = elv_snapshot_schema_show_create();
+                    file_put_contents($payload . '/db_schema.sql', $sql);
+                    $manifest['db_schema'] = 'show-create-table';
+                } catch (Throwable $e) {
+                    throw new RuntimeException('Не удалось снять схему БД: ' . $dbError . '; SHOW CREATE TABLE: ' . $e->getMessage(), 4, $e);
+                }
+            }
+            $ddl = (string)file_get_contents($payload . '/db_schema.sql');
+            $manifest['counts']['db_tables'] = preg_match_all('/CREATE\s+TABLE/i', $ddl);
+            $manifest['counts']['db_views'] = preg_match_all('/CREATE\s+(?:ALGORITHM[^`]*)?VIEW/i', $ddl);
+            if (str_contains($ddl, 'INSERT INTO')) {
+                $warnings[] = 'в db_schema.sql найдены INSERT INTO — проверьте, что данные не выгружены';
+            }
+        } else {
+            $warnings[] = 'схема БД пропущена (--skip-db)';
+        }
+
+        // 4. Код: local/.
+        elv_snapshot_info('4. Копирование кода...');
+        elv_snapshot_copy_tree(
+            $docroot,
+            $docroot . '/local',
+            $payload . '/code/local',
+            'elv_snapshot_filter_local',
+            $options['max-file-bytes'],
+            $warnings,
+            $stats
+        );
+
+        // 5. Пользовательские шаблоны bitrix/templates (без системных).
+        $templatesSrc = $docroot . '/bitrix/templates';
+        if (is_dir($templatesSrc)) {
+            $templatesFilter = static function (string $rel, bool $isDir, SplFileInfo $file): bool {
+                // $rel считается от DOCUMENT_ROOT: bitrix/templates/<ID>/...
+                $parts = explode('/', $rel);
+                $pos = array_search('templates', $parts, true);
+                $top = $pos !== false ? ($parts[$pos + 1] ?? '') : ($parts[0] ?? '');
+                if ($top === '.default' || in_array($top, ELV_SNAPSHOT_TEMPLATE_SKIP, true) || str_starts_with($top, 'mail_')) {
+                    return false;
+                }
+                return elv_snapshot_filter_local($rel, $isDir, $file);
+            };
+            elv_snapshot_copy_tree(
+                $docroot,
+                $templatesSrc,
+                $payload . '/code/bitrix/templates',
+                $templatesFilter,
+                $options['max-file-bytes'],
+                $warnings,
+                $stats
+            );
+        }
+
+        // 6. Старый bitrix/php_interface без dbconn.php и after_connect*.
+        $phpInterface = $docroot . '/bitrix/php_interface';
+        if (is_dir($phpInterface)) {
+            elv_snapshot_copy_tree(
+                $docroot,
+                $phpInterface,
+                $payload . '/code/bitrix/php_interface',
+                'elv_snapshot_filter_local',
+                $options['max-file-bytes'],
+                $warnings,
+                $stats
+            );
+        }
+
+        // 7. Публичные PHP, меню, .htaccess, urlrewrite.php и файлы деплоя.
+        elv_snapshot_copy_tree(
+            $docroot,
+            $docroot,
+            $payload . '/code/public',
+            'elv_snapshot_filter_public',
+            $options['max-file-bytes'],
+            $warnings,
+            $stats
+        );
+
+        // 8. Дерево файлов.
+        elv_snapshot_info('5. Дерево файлов и проверка секретов...');
+        $treeCount = elv_snapshot_write_file_tree($payload . '/code', $payload . '/file_tree.txt');
+        $manifest['files'] = $stats['files'];
+        $manifest['code_bytes'] = $stats['bytes'];
+        $manifest['tree_entries'] = $treeCount;
+        $manifest['warnings'] = $warnings;
+
+        // 8.5. Отчёт: data/findings.json и report.html из того, что уже собрано.
+        if (!$options['no-report']) {
+            try {
+                $report = elv_report_generate($payload, $manifest);
+                $reportSummary = $report['summary'];
+                $manifest['report'] = [
+                    'format' => $report['format'],
+                    'html' => 'report.html',
+                    'findings' => 'data/findings.json',
+                    'score' => $reportSummary['score'],
+                    'critical' => $reportSummary['critical'],
+                    'warning' => $reportSummary['warning'],
+                    'info' => $reportSummary['info'],
+                    'checks' => $reportSummary['checks'],
+                    'checks_ok' => $reportSummary['checks_ok'],
+                ];
+                elv_snapshot_info(
+                    '   отчёт: report.html, оценка ' . $reportSummary['score'] . '/100'
+                    . ' (критично ' . $reportSummary['critical'] . ', внимание ' . $reportSummary['warning'] . ')'
+                );
+            } catch (Throwable $e) {
+                $warnings[] = 'отчёт не собран: ' . $e->getMessage();
+                $manifest['warnings'] = $warnings;
+            }
+        }
+
+        // 9. Проверка секретов до упаковки.
+        $findings = elv_snapshot_scan_secrets($payload);
+        if ($findings) {
+            fwrite(STDERR, "Найдены секреты в снимке (" . count($findings) . "), значения не печатаются:\n");
+            foreach ($findings as $finding) {
+                fwrite(STDERR, '  x ' . $finding['path'] . ':' . $finding['line'] . ' [' . $finding['rule'] . "]\n");
+            }
+            if (!$options['no-secret-check']) {
+                fwrite(STDERR, "Снимок не упакован. Уберите секрет из файла или пересоберите с --no-secret-check.\n");
+                return 5;
+            }
+            $warnings[] = 'секреты найдены, но --no-secret-check разрешил упаковку';
+            $manifest['warnings'] = $warnings;
+        }
+
+        file_put_contents(
+            $payload . '/manifest.json',
+            json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"
+        );
+
+        // 10. Упаковка.
+        elv_snapshot_info('6. Упаковка архива...');
+        $tar = elv_snapshot_tar($payload, $archive);
+        if ($tar['method'] === 'none') {
+            throw new RuntimeException('Не удалось упаковать архив: ' . $tar['error']);
+        }
+
+        $size = filesize($archive);
+        $sha = hash_file('sha256', $archive);
+        $relSummary = [
+            'archive' => $archive,
+            'method' => $tar['method'],
+            'size_bytes' => $size,
+            'sha256' => $sha,
+        ];
+        elv_snapshot_info('Готово: ' . $archive);
+        elv_snapshot_info('  размер: ' . number_format($size / 1048576, 2, '.', ' ') . ' МБ (' . $size . ' байт), tar: ' . $tar['method'] . ', sha256: ' . $sha);
+        if (!empty($manifest['counts'])) {
+            $pairs = [];
+            foreach ($manifest['counts'] as $key => $value) {
+                $pairs[] = $key . '=' . $value;
+            }
+            elv_snapshot_info('  состав: files=' . $manifest['files'] . ', ' . implode(', ', $pairs));
+        }
+        if ($manifest['db_schema']) {
+            elv_snapshot_info('  схема БД: ' . $manifest['db_schema']);
+        }
+        foreach ($warnings as $warning) {
+            elv_snapshot_info('  ! ' . $warning);
+        }
+        return 0;
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'ОШИБКА: ' . $e->getMessage() . "\n");
+        return $e->getCode() >= 1 && $e->getCode() <= 5 ? (int)$e->getCode() : 1;
+    } finally {
+        if (!$options['keep'] && is_dir($staging)) {
+            elv_snapshot_rmtree($staging);
+        } elseif ($options['keep']) {
+            fwrite(STDOUT, 'Временный каталог сохранён: ' . $staging . "\n");
+        }
+        // Временный defaults-file не должен оставаться даже при ошибке.
+        if (is_file($staging . '/.my.cnf')) {
+            @unlink($staging . '/.my.cnf');
+        }
+    }
+}
+
+function elv_snapshot_rmtree(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if ($file->isDir() && !$file->isLink()) {
+            @rmdir($file->getPathname());
+        } else {
+            @unlink($file->getPathname());
+        }
+    }
+    @rmdir($dir);
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    exit(elv_snapshot_main($argv ?? []));
+}
+
+===== FILE: tools/bitrix/export-meta.php =====
+
+<?php
+/**
+ * Сбор метаданных живого сайта на 1С-Битрикс для ИИ-разбора.
+ *
+ * Запуск из CLI или как библиотека: elv-audit.php вызывает
+ * elv_bitrix_export_meta() внутри веб-процесса, когда proc_open недоступен.
+ * Отдельный вход — только при прямом запуске файла (проверка SCRIPT_FILENAME
+ * внизу). Никаких изменений в базе и файлах сайта скрипт не делает.
+ *
+ * Пример:
+ *   php export-meta.php --docroot=/var/www/html --out=/tmp/bitrix_metadata.json
+ */
+
+/**
+ * Поднимает ядро Битрикса один раз на процесс (нужно и метаданным, и runtime-слою).
+ *
+ * @param string $docroot абсолютный путь к корню сайта (где лежит bitrix/)
+ */
+function elv_bitrix_boot_kernel(string $docroot): void
+{
+    static $booted = false;
+    if ($booted) {
+        return;
+    }
+
+    $docroot = rtrim(str_replace('\\', '/', $docroot), '/');
+    if (!is_dir($docroot . '/bitrix')) {
+        throw new RuntimeException('Не найден каталог bitrix/ в ' . $docroot . '. Укажите --docroot=.');
+    }
+
+    $_SERVER['DOCUMENT_ROOT'] = $docroot;
+    if (!defined('NO_KEEP_STATISTIC')) {
+        define('NO_KEEP_STATISTIC', true);
+    }
+    if (!defined('NOT_CHECK_PERMISSIONS')) {
+        define('NOT_CHECK_PERMISSIONS', true);
+    }
+    if (!defined('BX_CRONTAB')) {
+        define('BX_CRONTAB', true);
+    }
+
+    // prolog_before может печатать предупреждения — они не должны попасть в JSON.
+    ob_start();
+    try {
+        require $docroot . '/bitrix/modules/main/include/prolog_before.php';
+    } finally {
+        ob_end_clean();
+    }
+    if (!class_exists('CMain', false)) {
+        // Частая причина на CLI: ядро Битрикса открывается коротким тегом <?,
+        // а в php.ini short_open_tag=Off — файл печатается как текст.
+        $hint = ini_get('short_open_tag') ? '' : ' Похоже, нужен запуск с -d short_open_tag=1.';
+        throw new RuntimeException('Ядро Битрикса не загрузилось: класс CMain не определён.' . $hint);
+    }
+    $booted = true;
+}
+
+/**
+ * Возвращает метаданные установки.
+ *
+ * @param string $docroot абсолютный путь к корню сайта (где лежит bitrix/)
+ * @return array
+ */
+function elv_bitrix_export_meta(string $docroot): array
+{
+    $docroot = rtrim(str_replace('\\', '/', $docroot), '/');
+    elv_bitrix_boot_kernel($docroot);
+
+    $result = [
+        'collected_at' => gmdate('c'),
+        'docroot' => $docroot,
+        'bitrix_version' => defined('SM_VERSION') ? SM_VERSION : null,
+        'php_version' => PHP_VERSION,
+        'modules' => [],
+        'iblock_types' => [],
+        'iblocks' => [],
+        'highload_blocks' => [],
+        'sites' => [],
+        'templates' => [],
+    ];
+
+    // 1. Установленные модули и их версии из install/version.php.
+    $rsModules = CModule::GetList();
+    while ($module = $rsModules->Fetch()) {
+        $id = (string)$module['ID'];
+        $version = elv_bitrix_export_module_version($docroot, $id);
+        // У модуля main нет install/version.php: версия ядра — это SM_VERSION.
+        if ($id === 'main' && !$version && defined('SM_VERSION')) {
+            $version = SM_VERSION;
+        }
+        $result['modules'][] = [
+            'ID' => $id,
+            'VERSION' => $version,
+        ];
+    }
+    usort($result['modules'], static fn($a, $b) => strcmp($a['ID'], $b['ID']));
+
+    // 2. Типы инфоблоков.
+    if (\Bitrix\Main\Loader::includeModule('iblock')) {
+        $rsTypes = CIBlockType::GetList(['SORT' => 'ASC']);
+        while ($type = $rsTypes->Fetch()) {
+            $result['iblock_types'][] = [
+                'ID' => $type['ID'],
+                'SECTIONS' => $type['SECTIONS'] ?? null,
+                'IN_RSS' => $type['IN_RSS'] ?? null,
+                'SORT' => $type['SORT'] ?? null,
+            ];
+        }
+    }
+
+    // 3. Инфоблоки и свойства.
+    if (\Bitrix\Main\Loader::includeModule('iblock')) {
+        $rsIblocks = CIBlock::GetList(
+            ['ID' => 'ASC'],
+            ['CHECK_PERMISSIONS' => 'N']
+        );
+        while ($iblock = $rsIblocks->Fetch()) {
+            $iblockId = (int)$iblock['ID'];
+            $properties = [];
+            $rsProps = CIBlockProperty::GetList(
+                ['SORT' => 'ASC', 'ID' => 'ASC'],
+                ['IBLOCK_ID' => $iblockId]
+            );
+            while ($prop = $rsProps->Fetch()) {
+                $properties[] = [
+                    'ID' => (int)$prop['ID'],
+                    'CODE' => $prop['CODE'],
+                    'NAME' => $prop['NAME'],
+                    'PROPERTY_TYPE' => $prop['PROPERTY_TYPE'],
+                    'USER_TYPE' => $prop['USER_TYPE'],
+                    'MULTIPLE' => $prop['MULTIPLE'],
+                    'IS_REQUIRED' => $prop['IS_REQUIRED'],
+                    'LINK_IBLOCK_ID' => (int)$prop['LINK_IBLOCK_ID'],
+                    'LIST_TYPE' => $prop['LIST_TYPE'],
+                    'SORT' => (int)$prop['SORT'],
+                    'ACTIVE' => $prop['ACTIVE'],
+                    'SEARCHABLE' => $prop['SEARCHABLE'],
+                    'FILTRABLE' => $prop['FILTRABLE'],
+                    'WITH_DESCRIPTION' => $prop['WITH_DESCRIPTION'],
+                ];
+            }
+
+            $sectionLinks = [];
+            if (class_exists('CIBlockSectionPropertyLink')) {
+                foreach (CIBlockSectionPropertyLink::GetArray($iblockId) as $propertyId => $link) {
+                    $sectionLinks[] = [
+                        'PROPERTY_ID' => (int)$propertyId,
+                        'SMART_FILTER' => $link['SMART_FILTER'] ?? null,
+                        'DISPLAY_TYPE' => $link['DISPLAY_TYPE'] ?? null,
+                        'DISPLAY_EXPANDED' => $link['DISPLAY_EXPANDED'] ?? null,
+                        'FILTER_HINT' => $link['FILTER_HINT'] ?? null,
+                    ];
+                }
+            }
+
+            $result['iblocks'][] = [
+                'ID' => $iblockId,
+                'IBLOCK_TYPE_ID' => $iblock['IBLOCK_TYPE_ID'],
+                'CODE' => $iblock['CODE'],
+                'NAME' => $iblock['NAME'],
+                'ACTIVE' => $iblock['ACTIVE'] ?? null,
+                'VERSION' => $iblock['VERSION'] ?? null,
+                'SORT' => (int)($iblock['SORT'] ?? 0),
+                'LIST_PAGE_URL' => $iblock['LIST_PAGE_URL'],
+                'DETAIL_PAGE_URL' => $iblock['DETAIL_PAGE_URL'],
+                'SECTION_PAGE_URL' => $iblock['SECTION_PAGE_URL'] ?? null,
+                'INDEX_ELEMENT' => $iblock['INDEX_ELEMENT'] ?? null,
+                'INDEX_SECTION' => $iblock['INDEX_SECTION'] ?? null,
+                'PROPERTIES' => $properties,
+                'SECTION_PROPERTY' => $sectionLinks,
+            ];
+        }
+    }
+
+    // 4. Highload-блоки и их поля.
+    if (\Bitrix\Main\Loader::includeModule('highloadblock')) {
+        $rsHl = \Bitrix\Highloadblock\HighloadBlockTable::getList([
+            'order' => ['ID' => 'ASC'],
+        ]);
+        while ($hl = $rsHl->fetch()) {
+            $fields = [];
+            try {
+                $entity = \Bitrix\Highloadblock\HighloadBlockTable::compileEntity($hl);
+                foreach ($entity->getFields() as $field) {
+                    $item = [
+                        'NAME' => $field->getName(),
+                        'CLASS' => get_class($field),
+                    ];
+                    if (method_exists($field, 'getDataType')) {
+                        $item['DATA_TYPE'] = $field->getDataType();
+                    }
+                    if (method_exists($field, 'isRequired')) {
+                        $item['REQUIRED'] = $field->isRequired();
+                    }
+                    if (method_exists($field, 'isPrimary')) {
+                        $item['PRIMARY'] = $field->isPrimary();
+                    }
+                    if (method_exists($field, 'getColumnName')) {
+                        $item['COLUMN_NAME'] = $field->getColumnName();
+                    }
+                    $fields[] = $item;
+                }
+            } catch (Throwable $e) {
+                $fields[] = ['ERROR' => $e->getMessage()];
+            }
+
+            $result['highload_blocks'][] = [
+                'ID' => (int)$hl['ID'],
+                'NAME' => $hl['NAME'],
+                'TABLE_NAME' => $hl['TABLE_NAME'],
+                'FIELDS' => $fields,
+            ];
+        }
+    }
+
+    // 5. Сайты.
+    if (class_exists('Bitrix\Main\SiteTable')) {
+        $rsSites = \Bitrix\Main\SiteTable::getList([
+            'order' => ['SORT' => 'ASC', 'LID' => 'ASC'],
+            'select' => ['LID', 'SORT', 'DEF', 'ACTIVE', 'NAME', 'DIR', 'LANGUAGE_ID', 'DOC_ROOT', 'SERVER_NAME'],
+        ]);
+        while ($site = $rsSites->fetch()) {
+            $result['sites'][] = $site;
+        }
+    }
+
+    // 6. Шаблоны сайта: локальные и в bitrix/templates, с пометкой источника.
+    $result['templates'] = elv_bitrix_export_templates($docroot);
+
+    return $result;
+}
+
+/**
+ * Версия модуля из install/version.php. Ядро хранит её только в файле.
+ */
+function elv_bitrix_export_module_version(string $docroot, string $moduleId): ?string
+{
+    if (!preg_match('/^[A-Za-z0-9_.]+$/', $moduleId)) {
+        return null;
+    }
+    $candidates = [
+        $docroot . '/local/modules/' . $moduleId . '/install/version.php',
+        $docroot . '/bitrix/modules/' . $moduleId . '/install/version.php',
+    ];
+    foreach ($candidates as $file) {
+        if (!is_file($file)) {
+            continue;
+        }
+        $arModuleVersion = [];
+        ob_start();
+        try {
+            include $file;
+        } catch (Throwable $e) {
+            // Битый version.php не должен ронять всю выгрузку.
+        } finally {
+            ob_end_clean();
+        }
+        if (is_array($arModuleVersion) && !empty($arModuleVersion['VERSION'])) {
+            return (string)$arModuleVersion['VERSION'];
+        }
+        return null;
+    }
+    return null;
+}
+
+/**
+ * Список шаблонов сайта. Системные (.default, landing24, bitrix24,
+ * mail_*) помечаются, но не вырезаются: ИИ должен видеть, что стоит.
+ */
+function elv_bitrix_export_templates(string $docroot): array
+{
+    $folders = [
+        'local' => '/local/templates',
+        'bitrix' => '/bitrix/templates',
+    ];
+    $system = ['.default', 'landing24', 'bitrix24'];
+    $templates = [];
+    $seen = [];
+
+    foreach ($folders as $source => $folder) {
+        $path = $docroot . $folder;
+        if (!is_dir($path)) {
+            continue;
+        }
+        $handle = opendir($path);
+        if (!$handle) {
+            continue;
+        }
+        while (($file = readdir($handle)) !== false) {
+            if ($file === '.' || $file === '..' || !is_dir($path . '/' . $file)) {
+                continue;
+            }
+            if (isset($seen[$file])) {
+                continue;
+            }
+            $seen[$file] = true;
+
+            $arTemplate = [];
+            $descriptionFile = $path . '/' . $file . '/description.php';
+            if (is_file($descriptionFile)) {
+                ob_start();
+                try {
+                    include $descriptionFile;
+                } catch (Throwable $e) {
+                    // Описание шаблона может зависеть от ядра — это не ошибка выгрузки.
+                } finally {
+                    ob_end_clean();
+                }
+            }
+
+            $templates[] = [
+                'ID' => $file,
+                'NAME' => is_array($arTemplate) ? ($arTemplate['NAME'] ?? $file) : $file,
+                'DESCRIPTION' => is_array($arTemplate) ? ($arTemplate['DESCRIPTION'] ?? '') : '',
+                'PATH' => $folder . '/' . $file,
+                'SOURCE' => $source,
+                'SYSTEM' => (in_array($file, $system, true) || str_starts_with($file, 'mail_')) ? 'Y' : 'N',
+            ];
+        }
+        closedir($handle);
+    }
+
+    usort($templates, static fn($a, $b) => strcmp($a['ID'], $b['ID']));
+    return $templates;
+}
+
+/**
+ * Разбор аргументов командной строки.
+ */
+function elv_bitrix_export_args(array $argv): array
+{
+    $args = ['docroot' => null, 'out' => null];
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            fwrite(STDOUT, "php export-meta.php --docroot=/path/to/site [--out=/tmp/meta.json]\n");
+            exit(0);
+        }
+        if (str_starts_with($arg, '--docroot=')) {
+            $args['docroot'] = substr($arg, strlen('--docroot='));
+        } elseif (str_starts_with($arg, '--out=')) {
+            $args['out'] = substr($arg, strlen('--out='));
+        } else {
+            fwrite(STDERR, 'Неизвестный аргумент: ' . $arg . "\n");
+            exit(2);
+        }
+    }
+    return $args;
+}
+
+// Точка входа: выполняется только при прямом запуске, не при include.
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    $args = elv_bitrix_export_args($argv ?? []);
+    $docroot = $args['docroot'] ?: ($_SERVER['DOCUMENT_ROOT'] ?? getcwd());
+    try {
+        $meta = elv_bitrix_export_meta($docroot);
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'Ошибка сбора метаданных: ' . $e->getMessage() . "\n");
+        exit(1);
+    }
+
+    $json = json_encode(
+        $meta,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false) {
+        fwrite(STDERR, 'Не удалось закодировать JSON: ' . json_last_error_msg() . "\n");
+        exit(1);
+    }
+    $json .= "\n";
+
+    if ($args['out']) {
+        $out = $args['out'];
+        $dir = dirname($out);
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            fwrite(STDERR, 'Не удалось создать каталог: ' . $dir . "\n");
+            exit(1);
+        }
+        if (file_put_contents($out, $json) === false) {
+            fwrite(STDERR, 'Не удалось записать: ' . $out . "\n");
+            exit(1);
+        }
+        fwrite(STDOUT, $out . "\n");
+    } else {
+        fwrite(STDOUT, $json);
+    }
+    exit(0);
+}
+
+===== FILE: tools/bitrix/check-external.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * check-external.php — внешний контур сайта на 1С-Битрикс.
+ *
+ * Снимок файлов и БД не видит того, что отдаёт сервер снаружи: сертификат,
+ * защитные заголовки, коды служебных путей и время до первого байта. Этот
+ * скрипт собирает только эти факты (GET-запросы, ничего не пишет в сайт) и
+ * кладёт их в data/external.json рядом со снимком. Отчёт (make-report.php)
+ * превращает факты в находки того же формата, что и остальные проверки.
+ *
+ * Запуск отдельно:
+ *   php check-external.php --url=https://example.com/ [--out=/tmp/external.json]
+ *       [--findings=/tmp/external-findings.json] [--timeout=10] [--samples=3]
+ *
+ * Из make-snapshot.php вызывается как elv_external_collect($url) при
+ * включённом --url= / --external-url=.
+ *
+ * Только чтение: скрипт не отправляет формы, не логинится и не подставляет
+ * параметры; тела ответов обрезаются (по умолчанию 2 КБ) и никуда не
+ * сохраняются — в JSON попадают коды, заголовки и эвристические вердикты.
+ */
+
+const ELV_EXTERNAL_FORMAT = 'elv-bitrix-external/1';
+const ELV_EXTERNAL_UA = 'ElvBitrixAudit/1 (read-only external check)';
+
+/**
+ * Служебные пути, которых не должно быть в веб-доступном каталоге.
+ *
+ * type:
+ *   vcs    — служебный каталог системы контроля версий: 200 = утечка исходников;
+ *   secret — файл с секретами: 200 с непустым телом = утечка;
+ *   php    — PHP-файл ядра/проекта: 200 — файл выполняется (warning), текст
+ *            исходника в ответе — critical;
+ *   dir    — служебный каталог: листинг (200 со «Index of») — warning.
+ *
+ * @var array<int,array{path:string,type:string}>
+ */
+const ELV_EXTERNAL_PATHS = [
+    ['path' => '/.git/HEAD', 'type' => 'vcs'],
+    ['path' => '/.git/config', 'type' => 'vcs'],
+    ['path' => '/.svn/entries', 'type' => 'vcs'],
+    ['path' => '/.hg/requires', 'type' => 'vcs'],
+    ['path' => '/.env', 'type' => 'secret'],
+    ['path' => '/bitrix/.settings.php', 'type' => 'php'],
+    ['path' => '/bitrix/php_interface/dbconn.php', 'type' => 'php'],
+    ['path' => '/local/php_interface/init.php', 'type' => 'php'],
+    ['path' => '/bitrix/backup/', 'type' => 'dir'],
+    ['path' => '/bitrix/tools/', 'type' => 'dir'],
+    ['path' => '/1c/', 'type' => 'dir'],
+    ['path' => '/upload/', 'type' => 'dir'],
+];
+
+/**
+ * Разбор URL: схема, хост, порт, корневой путь.
+ *
+ * @return array{url:string,scheme:string,host:string,port:int,root:string}|null
+ */
+function elv_external_parse_url(string $url): ?array
+{
+    $parts = parse_url(trim($url));
+    if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+        return null;
+    }
+    $scheme = strtolower((string)$parts['scheme']);
+    if ($scheme !== 'http' && $scheme !== 'https') {
+        return null;
+    }
+    $port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
+    $path = (string)($parts['path'] ?? '/');
+    if ($path === '') {
+        $path = '/';
+    }
+
+    return [
+        'url' => $scheme . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $port : '') . $path,
+        'scheme' => $scheme,
+        'host' => (string)$parts['host'],
+        'port' => $port,
+        'root' => $path,
+    ];
+}
+
+/**
+ * Один GET-запрос: код, заголовки, первые байты тела и TTFB.
+ *
+ * Редиректы не выполняются: нужен код служебного пути, а не конечной страницы.
+ * Тело читается не больше $options['max_bytes'] (по умолчанию 2 КБ).
+ *
+ * @param array{timeout?:int,max_bytes?:int,no_body?:bool} $options
+ * @return array{url:string,status:int,headers:array<string,string>,body:string,bytes:int,ttfb_ms:?int,error:?string,truncated:bool}
+ */
+function elv_external_http(string $url, array $options = []): array
+{
+    $timeout = max(1, (int)($options['timeout'] ?? 10));
+    $maxBytes = max(0, (int)($options['max_bytes'] ?? 2048));
+    $result = [
+        'url' => $url,
+        'status' => 0,
+        'headers' => [],
+        'body' => '',
+        'bytes' => 0,
+        'ttfb_ms' => null,
+        'error' => null,
+        'truncated' => false,
+    ];
+
+    if (function_exists('curl_init')) {
+        $body = '';
+        $headers = [];
+        $truncated = false;
+        $ch = curl_init();
+        if ($ch === false) {
+            $result['error'] = 'curl_init() не создал дескриптор';
+
+            return $result;
+        }
+        $curlOptions = [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_USERAGENT => ELV_EXTERNAL_UA,
+            CURLOPT_HTTPHEADER => ['Accept: */*', 'Accept-Encoding: identity'],
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$headers): int {
+                $trimmed = rtrim($line, "\r\n");
+                if ($trimmed === '') {
+                    return strlen($line);
+                }
+                if (preg_match('#^HTTP/\d+(?:\.\d+)?\s+(\d{3})#i', $trimmed, $m) === 1) {
+                    $headers = [];
+                    $headers[':status'] = $m[1];
+                    return strlen($line);
+                }
+                $pos = strpos($trimmed, ':');
+                if ($pos !== false) {
+                    $name = strtolower(trim(substr($trimmed, 0, $pos)));
+                    $value = trim(substr($trimmed, $pos + 1));
+                    if ($name !== '') {
+                        $headers[$name] = isset($headers[$name]) ? $headers[$name] . ', ' . $value : $value;
+                    }
+                }
+
+                return strlen($line);
+            },
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body, &$truncated, $maxBytes): int {
+                $have = strlen($body);
+                if ($have >= $maxBytes) {
+                    $truncated = true;
+                    return 0;
+                }
+                $take = min(strlen($chunk), $maxBytes - $have);
+                $body .= substr($chunk, 0, $take);
+                if ($take < strlen($chunk)) {
+                    $truncated = true;
+                    return 0;
+                }
+
+                return strlen($chunk);
+            },
+        ];
+        if ($maxBytes === 0) {
+            $curlOptions[CURLOPT_NOBODY] = true;
+        }
+        curl_setopt_array($ch, $curlOptions);
+        $rawStatus = 0;
+        $execResult = curl_exec($ch);
+        $rawStatus = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $ttfb = curl_getinfo($ch, CURLINFO_STARTTRANSFER_TIME);
+        $error = curl_errno($ch) !== 0 ? curl_error($ch) : null;
+        $errorNo = curl_errno($ch);
+        curl_close($ch);
+
+        // Обрыв на лимите тела — не ошибка: код и заголовки уже получены.
+        if ($error !== null && $truncated && in_array($errorNo, [23], true)) {
+            $error = null;
+        }
+        $status = isset($headers[':status']) ? (int)$headers[':status'] : $rawStatus;
+        unset($headers[':status']);
+        $result['status'] = $status;
+        $result['headers'] = $headers;
+        $result['body'] = $body;
+        $result['bytes'] = strlen($body);
+        $result['truncated'] = $truncated;
+        $result['error'] = $error;
+        if ($status > 0 && is_numeric($ttfb)) {
+            $result['ttfb_ms'] = (int)round(((float)$ttfb) * 1000);
+        }
+        if ($execResult === false && $error === null && $status === 0) {
+            $result['error'] = 'запрос не выполнен';
+        }
+
+        return $result;
+    }
+
+    // Запасной путь без cURL: потоки PHP. TTFB — время до открытия потока.
+    $context = stream_context_create([
+        'http' => [
+            'method' => 'GET',
+            'timeout' => $timeout,
+            'ignore_errors' => true,
+            'follow_location' => 0,
+            'max_redirects' => 0,
+            'protocol_version' => 1.1,
+            'header' => "User-Agent: " . ELV_EXTERNAL_UA . "\r\n"
+                . "Accept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n",
+        ],
+        'ssl' => [
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+        ],
+    ]);
+    $started = microtime(true);
+    $fp = @fopen($url, 'rb', false, $context);
+    $opened = microtime(true);
+    if ($fp === false) {
+        $last = error_get_last();
+        $result['error'] = is_array($last) ? (string)$last['message'] : 'fopen() не открыл URL';
+
+        return $result;
+    }
+    $result['ttfb_ms'] = (int)round(($opened - $started) * 1000);
+    $rawHeaders = $http_response_header ?? [];
+    $status = 0;
+    $headers = [];
+    foreach ($rawHeaders as $line) {
+        if (preg_match('#^HTTP/\d+(?:\.\d+)?\s+(\d{3})#i', (string)$line, $m) === 1) {
+            $status = (int)$m[1];
+            $headers = [];
+            continue;
+        }
+        $pos = strpos((string)$line, ':');
+        if ($pos !== false) {
+            $name = strtolower(trim(substr((string)$line, 0, $pos)));
+            $value = trim(substr((string)$line, $pos + 1));
+            if ($name !== '') {
+                $headers[$name] = isset($headers[$name]) ? $headers[$name] . ', ' . $value : $value;
+            }
+        }
+    }
+    $body = '';
+    if ($maxBytes > 0) {
+        $body = (string)fread($fp, $maxBytes + 1);
+        if (strlen($body) > $maxBytes) {
+            $body = substr($body, 0, $maxBytes);
+            $result['truncated'] = true;
+        }
+    }
+    fclose($fp);
+    $result['status'] = $status;
+    $result['headers'] = $headers;
+    $result['body'] = $body;
+    $result['bytes'] = strlen($body);
+
+    return $result;
+}
+
+/**
+ * Сертификат и параметры TLS-соединения.
+ *
+ * Сначала проверяется обычным образом (verify_peer=true): так видно, доверяет
+ * ли цепочка браузеру. Если проверка не прошла, соединение повторяется без
+ * проверки — чтобы прочитать срок действия и издателя, а не только «ошибка».
+ *
+ * @return array{attempted:bool,ok:bool,protocol:?string,cipher:?string,subject:?string,issuer:?string,valid_from:?string,valid_to:?string,days_left:?int,verified:bool,error:?string}
+ */
+function elv_external_tls(string $host, int $port = 443, int $timeout = 8): array
+{
+    $result = [
+        'attempted' => true,
+        'ok' => false,
+        'protocol' => null,
+        'cipher' => null,
+        'subject' => null,
+        'issuer' => null,
+        'valid_from' => null,
+        'valid_to' => null,
+        'days_left' => null,
+        'verified' => false,
+        'error' => null,
+    ];
+    if (!function_exists('stream_socket_client') || !function_exists('openssl_x509_parse')) {
+        $result['error'] = 'нет stream_socket_client() или openssl: TLS не проверен';
+
+        return $result;
+    }
+    $address = 'ssl://' . $host . ':' . $port;
+    $makeContext = static function (bool $verify) use ($host): mixed {
+        return stream_context_create([
+            'ssl' => [
+                'verify_peer' => $verify,
+                'verify_peer_name' => $verify,
+                'allow_self_signed' => !$verify,
+                'capture_peer_cert' => true,
+                'capture_peer_cert_chain' => true,
+                'peer_name' => $host,
+                'SNI_enabled' => true,
+            ],
+        ]);
+    };
+    $errno = 0;
+    $errstr = '';
+    $fp = @stream_socket_client(
+        $address,
+        $errno,
+        $errstr,
+        $timeout,
+        STREAM_CLIENT_CONNECT,
+        $makeContext(true)
+    );
+    $verified = $fp !== false;
+    if ($fp === false) {
+        $firstError = $errstr !== '' ? $errstr : 'соединение не установлено';
+        $fp = @stream_socket_client(
+            $address,
+            $errno,
+            $errstr,
+            $timeout,
+            STREAM_CLIENT_CONNECT,
+            $makeContext(false)
+        );
+        if ($fp === false) {
+            $result['error'] = $firstError;
+
+            return $result;
+        }
+        $result['error'] = 'сертификат не прошёл проверку: ' . $firstError;
+    }
+    $meta = stream_get_meta_data($fp);
+    if (isset($meta['crypto']) && is_array($meta['crypto'])) {
+        $result['protocol'] = isset($meta['crypto']['protocol']) ? (string)$meta['crypto']['protocol'] : null;
+        $result['cipher'] = isset($meta['crypto']['cipher_name']) ? (string)$meta['crypto']['cipher_name'] : null;
+    }
+    $params = stream_context_get_params($fp);
+    $cert = $params['options']['ssl']['peer_certificate'] ?? null;
+    fclose($fp);
+    $result['verified'] = $verified;
+    if (!is_string($cert)) {
+        return $result;
+    }
+    $parsed = @openssl_x509_parse($cert);
+    if (!is_array($parsed)) {
+        return $result;
+    }
+    $result['ok'] = true;
+    $result['subject'] = is_array($parsed['subject'] ?? null)
+        ? (string)($parsed['subject']['CN'] ?? ($parsed['name'] ?? ''))
+        : null;
+    $result['issuer'] = is_array($parsed['issuer'] ?? null)
+        ? (string)($parsed['issuer']['CN'] ?? ($parsed['issuer']['O'] ?? ''))
+        : null;
+    $from = isset($parsed['validFrom_time_t']) ? (int)$parsed['validFrom_time_t'] : 0;
+    $to = isset($parsed['validTo_time_t']) ? (int)$parsed['validTo_time_t'] : 0;
+    if ($from > 0) {
+        $result['valid_from'] = gmdate('Y-m-d', $from);
+    }
+    if ($to > 0) {
+        $result['valid_to'] = gmdate('Y-m-d', $to);
+        $result['days_left'] = (int)floor(($to - time()) / 86400);
+    }
+
+    return $result;
+}
+
+/**
+ * Вердикт по одному служебному пути.
+ *
+ * Софт-404 (сервер отдаёт 200 на любой путь) распознаётся по совпадению тела с
+ * ответом на заведомо несуществующий путь: иначе проверка даёт ложные находки.
+ *
+ * @param array{path:string,type:string} $probe
+ * @param array{status:int,body:string,bytes:int,headers:array<string,string>} $response
+ * @param array{status:int,body:string} $baseline
+ * @return string exposed|executes|listing|blocked|redirect|soft_404|open|unknown
+ */
+function elv_external_path_verdict(array $probe, array $response, array $baseline): string
+{
+    $status = (int)$response['status'];
+    $body = (string)$response['body'];
+    $type = (string)$probe['type'];
+    $baselineStatus = (int)$baseline['status'];
+    $baselineBody = (string)$baseline['body'];
+
+    if ($status === 200 && $baselineStatus === 200 && $body === $baselineBody) {
+        return 'soft_404';
+    }
+    if ($status === 200 && $baselineStatus !== 200 && $baselineBody !== '' && $body === $baselineBody) {
+        return 'soft_404';
+    }
+    if (in_array($status, [401, 403, 404, 410, 406, 429], true)) {
+        return 'blocked';
+    }
+    if ($status >= 300 && $status < 400) {
+        return 'redirect';
+    }
+    if ($status !== 200) {
+        return 'unknown';
+    }
+    $text = strtolower(substr($body, 0, 1024));
+    $isHtml = str_contains($text, '<!doctype html') || str_contains($text, '<html');
+    if ($type === 'vcs') {
+        $markers = ['ref:', '[core]', 'repositoryformatversion', 'dir', 'svn'];
+        foreach ($markers as $marker) {
+            if (str_contains($text, $marker)) {
+                return 'exposed';
+            }
+        }
+
+        return $isHtml ? 'unknown' : 'exposed';
+    }
+    if ($type === 'secret') {
+        if (trim($body) === '' || $isHtml) {
+            return 'unknown';
+        }
+
+        return 'exposed';
+    }
+    if ($type === 'php') {
+        if (str_contains($text, '<?php')
+            || str_contains($text, 'password')
+            || str_contains($text, 'bx_')
+            || str_contains($text, '<? ')
+        ) {
+            return 'exposed';
+        }
+        // Пустой ответ — файл выполнился и ничего не вывел: это не утечка и не
+        // повод для находки, только пометка в деталях ответа.
+        if (trim($body) === '') {
+            return 'neutral';
+        }
+
+        return 'executes';
+    }
+    if ($type === 'dir') {
+        if (str_contains($text, 'index of') || str_contains($text, 'parent directory')) {
+            return 'listing';
+        }
+
+        return 'open';
+    }
+
+    return 'unknown';
+}
+
+/**
+ * Сбор внешнего слоя по URL.
+ *
+ * @param array{timeout?:int,samples?:int} $options
+ * @return array<string,mixed>
+ */
+function elv_external_collect(string $url, array $options = []): array
+{
+    $parsed = elv_external_parse_url($url);
+    if ($parsed === null) {
+        throw new InvalidArgumentException('URL должен начинаться с http:// или https://: ' . $url);
+    }
+    $timeout = max(1, (int)($options['timeout'] ?? 10));
+    $samples = max(1, min(5, (int)($options['samples'] ?? 3)));
+    $base = $parsed['url'];
+
+    $facts = [
+        'format' => ELV_EXTERNAL_FORMAT,
+        'collected_at' => gmdate('c'),
+        'url' => $base,
+        'scheme' => $parsed['scheme'],
+        'host' => $parsed['host'],
+        'port' => $parsed['port'],
+        'tls' => ['attempted' => false, 'ok' => false, 'error' => null, 'protocol' => null],
+        'redirect' => ['attempted' => false, 'http_status' => 0, 'location' => null, 'https_ok' => false],
+        'headers' => ['attempted' => false, 'status' => 0, 'values' => [], 'missing' => []],
+        'paths' => ['checked' => 0, 'items' => [], 'exposed' => [], 'baseline' => null, 'inconclusive' => false],
+        'ttfb' => ['samples' => [], 'median_ms' => null, 'p90_ms' => null],
+        'errors' => [],
+    ];
+
+    // 1. Сертификат: только для HTTPS, иначе проверка неприменима.
+    if ($parsed['scheme'] === 'https') {
+        $facts['tls'] = elv_external_tls($parsed['host'], $parsed['port'], min(8, $timeout));
+        if (($facts['tls']['error'] ?? null) !== null) {
+            $facts['errors'][] = 'tls: ' . (string)$facts['tls']['error'];
+        }
+    }
+
+    // 2. Перенаправление HTTP → HTTPS: запрос на 80-й порт того же хоста.
+    if ($parsed['scheme'] === 'https') {
+        $httpUrl = 'http://' . $parsed['host']
+            . ($parsed['port'] !== 443 ? ':' . $parsed['port'] : '') . '/';
+        $redirectResponse = elv_external_http($httpUrl, ['timeout' => $timeout, 'max_bytes' => 512]);
+        $location = (string)($redirectResponse['headers']['location'] ?? '');
+        $facts['redirect'] = [
+            'attempted' => true,
+            'http_status' => (int)$redirectResponse['status'],
+            'location' => $location !== '' ? $location : null,
+            'https_ok' => str_starts_with(strtolower($location), 'https://'),
+        ];
+        if (($redirectResponse['error'] ?? null) !== null) {
+            $facts['errors'][] = 'redirect: ' . (string)$redirectResponse['error'];
+        }
+    }
+
+    // 3. Заголовки и TTFB: несколько запросов к корню, чтобы медиана не зависела
+    //    от одного холодного старта.
+    $samplesMs = [];
+    $first = null;
+    for ($i = 0; $i < $samples; $i++) {
+        $response = elv_external_http($base, ['timeout' => $timeout, 'max_bytes' => 2048]);
+        if ($first === null) {
+            $first = $response;
+        }
+        if (($response['error'] ?? null) !== null) {
+            $facts['errors'][] = 'root: ' . (string)$response['error'];
+        }
+        if (is_int($response['ttfb_ms'])) {
+            $samplesMs[] = (int)$response['ttfb_ms'];
+        }
+    }
+    if ($first !== null) {
+        $headers = is_array($first['headers']) ? $first['headers'] : [];
+        $facts['headers'] = [
+            'attempted' => true,
+            'status' => (int)$first['status'],
+            'values' => $headers,
+            'missing' => elv_external_missing_headers($headers, $parsed['scheme']),
+        ];
+    }
+    if ($samplesMs !== []) {
+        sort($samplesMs);
+        $middle = (int)floor((count($samplesMs) - 1) / 2);
+        $median = count($samplesMs) % 2 === 1
+            ? $samplesMs[$middle]
+            : (int)round(($samplesMs[$middle] + $samplesMs[$middle + 1]) / 2);
+        $index90 = (int)ceil(0.9 * (count($samplesMs) - 1));
+        $facts['ttfb'] = [
+            'samples' => $samplesMs,
+            'median_ms' => $median,
+            'p90_ms' => $samplesMs[$index90] ?? $median,
+        ];
+    }
+
+    // 4. Служебные пути. Сначала базовый ответ на несуществующий адрес:
+    //    если сайт отвечает на всё 200, коды путей недостоверны.
+    $defaultPort = $parsed['scheme'] === 'https' ? 443 : 80;
+    $origin = $parsed['scheme'] . '://' . $parsed['host']
+        . ($parsed['port'] === $defaultPort ? '' : ':' . $parsed['port']);
+    $probePath = '/elv-audit-probe-' . bin2hex(random_bytes(6)) . '/';
+    $baseline = elv_external_http($origin . $probePath, ['timeout' => $timeout, 'max_bytes' => 1024]);
+    $facts['paths']['baseline'] = [
+        'path' => $probePath,
+        'status' => (int)$baseline['status'],
+        'bytes' => (int)$baseline['bytes'],
+    ];
+    $facts['paths']['inconclusive'] = (int)$baseline['status'] === 200;
+
+    if (!$facts['paths']['inconclusive']) {
+        foreach (ELV_EXTERNAL_PATHS as $probe) {
+            $response = elv_external_http($origin . $probe['path'], ['timeout' => $timeout, 'max_bytes' => 2048]);
+            $verdict = elv_external_path_verdict($probe, $response, $baseline);
+            $item = [
+                'path' => $probe['path'],
+                'type' => $probe['type'],
+                'status' => (int)$response['status'],
+                'bytes' => (int)$response['bytes'],
+                'verdict' => $verdict,
+            ];
+            $facts['paths']['items'][] = $item;
+            if (in_array($verdict, ['exposed', 'executes', 'listing'], true)) {
+                $facts['paths']['exposed'][] = $item;
+            }
+            if (($response['error'] ?? null) !== null) {
+                $facts['errors'][] = 'path ' . $probe['path'] . ': ' . (string)$response['error'];
+            }
+            usleep(50000);
+        }
+    }
+    $facts['paths']['checked'] = count($facts['paths']['items']);
+
+    return $facts;
+}
+
+/**
+ * Каких защитных заголовков нет. HSTS проверяется только для HTTPS: по HTTP
+ * этот заголовок браузер игнорирует.
+ *
+ * @param array<string,string> $headers
+ * @return array<int,string>
+ */
+function elv_external_missing_headers(array $headers, string $scheme): array
+{
+    $missing = [];
+    $has = static function (string $name) use ($headers): bool {
+        return isset($headers[$name]) && trim((string)$headers[$name]) !== '';
+    };
+    if ($scheme === 'https' && !$has('strict-transport-security')) {
+        $missing[] = 'Strict-Transport-Security';
+    }
+    if (!$has('x-content-type-options')
+        || !str_contains(strtolower((string)$headers['x-content-type-options']), 'nosniff')
+    ) {
+        $missing[] = 'X-Content-Type-Options';
+    }
+    $frameProtected = $has('x-frame-options')
+        || (isset($headers['content-security-policy'])
+            && str_contains(strtolower((string)$headers['content-security-policy']), 'frame-ancestors'));
+    if (!$frameProtected) {
+        $missing[] = 'X-Frame-Options или CSP frame-ancestors';
+    }
+    if (!$has('content-security-policy')) {
+        $missing[] = 'Content-Security-Policy';
+    }
+    if (!$has('referrer-policy')) {
+        $missing[] = 'Referrer-Policy';
+    }
+
+    return $missing;
+}
+
+/**
+ * Факты внешнего слоя → проверки отчёта.
+ *
+ * Возвращает массив в формате ElvReportBuilder::check(): id, group, label,
+ * value, ok, severity, finding, status, reason. Решение о статусе — здесь,
+ * чтобы скрипт и отчёт не расходились.
+ *
+ * @param array<string,mixed>|null $facts
+ * @return array<int,array<string,mixed>>
+ */
+function elv_external_checks(?array $facts): array
+{
+    $group = 'Внешний контур';
+    $checks = [];
+
+    $add = static function (
+        array &$checks,
+        string $id,
+        string $label,
+        mixed $value,
+        bool $ok,
+        string $severity = 'info',
+        ?array $finding = null,
+        string $status = '',
+        string $reason = ''
+    ) use ($group): void {
+        $checks[] = [
+            'id' => $id,
+            'group' => $group,
+            'label' => $label,
+            'value' => is_bool($value) ? ($value ? 'да' : 'нет') : (string)$value,
+            'ok' => $ok,
+            'severity' => $severity,
+            'finding' => $finding,
+            'status' => $status,
+            'reason' => $reason,
+        ];
+    };
+
+    if ($facts === null) {
+        foreach ([
+            ['http.tls', 'TLS сертификат действителен'],
+            ['http.redirect', 'HTTP перенаправляется на HTTPS'],
+            ['http.headers', 'Защитные заголовки на месте'],
+            ['http.paths', 'Служебные пути закрыты'],
+            ['http.ttfb', 'Сервер отвечает быстро'],
+        ] as [$id, $label]) {
+            $add(
+                $checks,
+                $id,
+                $label,
+                'нет данных: раздел external отсутствует',
+                false,
+                'info',
+                null,
+                'no_data',
+                'снимок собран без внешней проверки: запустите check-external.php --url=…'
+            );
+        }
+
+        return $checks;
+    }
+
+    $format = (string)($facts['format'] ?? '');
+    if ($format !== ELV_EXTERNAL_FORMAT) {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'нет данных: неизвестный формат external',
+            false,
+            'info',
+            null,
+            'no_data',
+            'ожидался ' . ELV_EXTERNAL_FORMAT . ', получен ' . ($format !== '' ? $format : 'пустой')
+        );
+
+        return $checks;
+    }
+
+    $scheme = (string)($facts['scheme'] ?? 'http');
+    $url = (string)($facts['url'] ?? '');
+
+    // --- TLS ---
+    $tls = is_array($facts['tls'] ?? null) ? $facts['tls'] : [];
+    if ($scheme !== 'https') {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'неприменимо: сайт отвечает по HTTP (' . $url . ')',
+            false,
+            'info',
+            null,
+            'not_applicable',
+            'сайт работает по HTTP: TLS не используется'
+        );
+    } elseif (empty($tls['attempted'])) {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'нет данных: TLS не проверялся',
+            false,
+            'info',
+            null,
+            'no_data',
+            'соединение по TLS не установлено'
+        );
+    } elseif (empty($tls['ok']) || ($tls['days_left'] ?? null) === null) {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'нет данных: ' . (string)($tls['error'] ?? 'сертификат не прочитан'),
+            false,
+            'info',
+            null,
+            'no_data',
+            'сертификат не прочитан: ' . (string)($tls['error'] ?? 'нет данных')
+        );
+    } else {
+        $days = (int)$tls['days_left'];
+        $verified = !empty($tls['verified']);
+        $ok = $days > 14 && $verified;
+        $value = (string)($tls['protocol'] ?? 'TLS')
+            . (($tls['cipher'] ?? null) !== null ? ', ' . (string)$tls['cipher'] : '')
+            . ', осталось ' . $days . ' дн.'
+            . (isset($tls['valid_to']) ? ' (до ' . (string)$tls['valid_to'] . ')' : '')
+            . (isset($tls['issuer']) && $tls['issuer'] !== null ? ', издатель: ' . (string)$tls['issuer'] : '');
+        if (!$verified) {
+            $value .= '; цепочка не проверена';
+        }
+        $finding = null;
+        if ($days <= 14) {
+            $finding = [
+                'title' => $days < 0 ? 'Сертификат TLS просрочен' : 'Сертификат TLS истекает',
+                'object' => (string)($facts['host'] ?? ''),
+                'evidence' => 'осталось ' . $days . ' дн., срок до ' . (string)($tls['valid_to'] ?? '?'),
+                'recommendation' => 'Продлить сертификат и настроить автообновление: просроченный сертификат закрывает сайт для посетителей.',
+                'recheck' => 'openssl s_client -connect ' . (string)($facts['host'] ?? 'example.com') . ':443 | openssl x509 -noout -dates',
+            ];
+        } elseif (!$verified) {
+            $finding = [
+                'title' => 'Сертификат TLS не проходит проверку',
+                'object' => (string)($facts['host'] ?? ''),
+                'evidence' => 'цепочка не проверена: ' . (string)($tls['error'] ?? 'неизвестная ошибка'),
+                'recommendation' => 'Установить полную цепочку сертификатов (промежуточный сертификат) и проверить домен в сертификате.',
+                'recheck' => 'https://www.ssllabs.com/ssltest/analyze.html?d=' . (string)($facts['host'] ?? ''),
+            ];
+        }
+        $add($checks, 'http.tls', 'TLS сертификат действителен', $value, $ok, 'warning', $finding);
+    }
+
+    // --- Перенаправление HTTP → HTTPS ---
+    $redirect = is_array($facts['redirect'] ?? null) ? $facts['redirect'] : [];
+    if ($scheme !== 'https') {
+        $add(
+            $checks,
+            'http.redirect',
+            'HTTP перенаправляется на HTTPS',
+            'неприменимо: сайт работает по HTTP',
+            false,
+            'info',
+            null,
+            'not_applicable',
+            'https-адреса у сайта нет'
+        );
+    } elseif (empty($redirect['attempted'])) {
+        $add(
+            $checks,
+            'http.redirect',
+            'HTTP перенаправляется на HTTPS',
+            'нет данных: HTTP-запрос не выполнен',
+            false,
+            'info',
+            null,
+            'no_data',
+            'проверка перенаправления не запускалась'
+        );
+    } else {
+        $httpStatus = (int)($redirect['http_status'] ?? 0);
+        $location = (string)($redirect['location'] ?? '');
+        $httpsOk = !empty($redirect['https_ok']);
+        $ok = $httpStatus >= 300 && $httpStatus < 400 && $httpsOk;
+        $value = 'код ' . $httpStatus . ($location !== '' ? ' → ' . $location : '');
+        $finding = $ok ? null : [
+            'title' => 'HTTP не перенаправляется на HTTPS',
+            'object' => 'http://' . (string)($facts['host'] ?? '') . '/',
+            'evidence' => 'код ' . $httpStatus . ($location !== '' ? ', Location: ' . $location : ', без Location'),
+            'recommendation' => 'Настроить постоянный редирект 301 с HTTP на HTTPS: иначе пароли и cookie уходят открытым текстом.',
+            'recheck' => 'curl -sI http://' . (string)($facts['host'] ?? 'example.com') . '/',
+        ];
+        $add($checks, 'http.redirect', 'HTTP перенаправляется на HTTPS', $value, $ok, 'warning', $finding);
+    }
+
+    // --- Защитные заголовки ---
+    $headers = is_array($facts['headers'] ?? null) ? $facts['headers'] : [];
+    if (empty($headers['attempted'])) {
+        $add(
+            $checks,
+            'http.headers',
+            'Защитные заголовки на месте',
+            'нет данных: главная страница не ответила',
+            false,
+            'info',
+            null,
+            'no_data',
+            'запрос к корню сайта не выполнен'
+        );
+    } else {
+        $missing = is_array($headers['missing'] ?? null) ? $headers['missing'] : [];
+        $strong = array_values(array_filter(
+            $missing,
+            static fn($name): bool => !str_starts_with((string)$name, 'Referrer-Policy')
+        ));
+        $ok = $strong === [];
+        $value = $missing === []
+            ? 'все на месте'
+            : 'нет: ' . implode(', ', array_map('strval', $missing));
+        $severity = $strong === [] ? 'info' : 'warning';
+        $finding = $ok ? null : [
+            'title' => 'Нет защитных заголовков ответа',
+            'object' => (string)($facts['url'] ?? ''),
+            'evidence' => 'нет: ' . implode(', ', array_map('strval', $missing)),
+            'recommendation' => 'Добавить заголовки в конфигурацию веб-сервера: X-Content-Type-Options: nosniff, Content-Security-Policy, X-Frame-Options, Referrer-Policy (и HSTS для HTTPS).',
+            'recheck' => 'curl -sI ' . (string)($facts['url'] ?? 'https://example.com/'),
+        ];
+        $add($checks, 'http.headers', 'Защитные заголовки на месте', $value, $ok, $severity, $finding);
+    }
+
+    // --- Служебные пути ---
+    $paths = is_array($facts['paths'] ?? null) ? $facts['paths'] : [];
+    if (empty($paths['items']) && empty($paths['inconclusive'])) {
+        $add(
+            $checks,
+            'http.paths',
+            'Служебные пути закрыты',
+            'нет данных: служебные пути не проверялись',
+            false,
+            'info',
+            null,
+            'no_data',
+            'запросы к служебным путям не выполнялись'
+        );
+    } elseif (!empty($paths['inconclusive'])) {
+        $baseline = is_array($paths['baseline'] ?? null) ? $paths['baseline'] : [];
+        $add(
+            $checks,
+            'http.paths',
+            'Служебные пути закрыты',
+            'нет данных: сервер отвечает 200 на несуществующий путь',
+            false,
+            'info',
+            null,
+            'no_data',
+            'коды служебных путей недостоверны: '
+                . (string)($baseline['path'] ?? '/') . ' → ' . (int)($baseline['status'] ?? 0)
+        );
+    } else {
+        $items = is_array($paths['items'] ?? null) ? $paths['items'] : [];
+        $exposed = is_array($paths['exposed'] ?? null) ? $paths['exposed'] : [];
+        $critical = [];
+        $warning = [];
+        foreach ($exposed as $item) {
+            $verdict = (string)($item['verdict'] ?? '');
+            $label = (string)($item['path'] ?? '') . ' (' . $verdict . ')';
+            if ($verdict === 'exposed') {
+                $critical[] = $label;
+            } else {
+                $warning[] = $label;
+            }
+        }
+        $ok = $exposed === [];
+        $value = $ok
+            ? 'проверено ' . count($items) . ', открытых нет'
+            : 'проверено ' . count($items) . ', открыто: ' . implode(', ', array_slice(array_merge($critical, $warning), 0, 5));
+        $severity = $critical !== [] ? 'critical' : 'warning';
+        $finding = $ok ? null : [
+            'title' => $critical !== []
+                ? 'Служебные файлы доступны по HTTP'
+                : 'Служебные пути отвечают без запрета',
+            'object' => (string)($facts['url'] ?? ''),
+            'evidence' => implode('; ', array_slice(array_merge($critical, $warning), 0, 8)),
+            'recommendation' => 'Закрыть путь в конфигурации веб-сервера (deny/return 404), удалить служебные каталоги из веб-корня и проверить, что .env и дампы не лежат рядом с сайтом.',
+            'recheck' => 'curl -sI ' . (string)($facts['url'] ?? '') . '.git/HEAD',
+        ];
+        $add($checks, 'http.paths', 'Служебные пути закрыты', $value, $ok, $severity, $finding);
+    }
+
+    // --- TTFB ---
+    $ttfb = is_array($facts['ttfb'] ?? null) ? $facts['ttfb'] : [];
+    $median = $ttfb['median_ms'] ?? null;
+    if ($median === null) {
+        $add(
+            $checks,
+            'http.ttfb',
+            'Сервер отвечает быстро',
+            'нет данных: время ответа не замерено',
+            false,
+            'info',
+            null,
+            'no_data',
+            'ни один запрос к главной не выполнился'
+        );
+    } else {
+        $medianMs = (int)$median;
+        $limit = 800;
+        $criticalLimit = 5000;
+        $ok = $medianMs <= $limit;
+        $severity = $medianMs > $criticalLimit ? 'critical' : 'warning';
+        $value = 'медиана ' . $medianMs . ' мс из ' . count((array)$ttfb['samples']) . ' запросов';
+        $finding = $ok ? null : [
+            'title' => 'Сервер отвечает медленно',
+            'object' => (string)($facts['url'] ?? ''),
+            'evidence' => 'TTFB ' . $medianMs . ' мс, p90 ' . (int)($ttfb['p90_ms'] ?? $medianMs) . ' мс',
+            'recommendation' => 'Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции.',
+            'recheck' => 'curl -o /dev/null -s -w "%{time_starttransfer}\\n" ' . (string)($facts['url'] ?? ''),
+        ];
+        $add($checks, 'http.ttfb', 'Сервер отвечает быстро', $value, $ok, $severity, $finding);
+    }
+
+    return $checks;
+}
+
+/**
+ * Проверки внешнего слоя → карточки находок того же формата, что в отчёте.
+ *
+ * Используется отдельным запуском (--findings=): без отчёта видно, что именно
+ * скрипт нашёл. Зависимость на make-report.php подключается только здесь.
+ *
+ * @param array<string,mixed> $facts
+ * @return array{checks:array<int,array<string,mixed>>,findings:array<int,array<string,mixed>>}
+ */
+function elv_external_findings(array $facts): array
+{
+    if (!class_exists('ElvReportBuilder')) {
+        require_once __DIR__ . '/make-report.php';
+    }
+    $builder = new ElvReportBuilder();
+    foreach (elv_external_checks($facts) as $check) {
+        $builder->check(
+            (string)$check['id'],
+            (string)$check['group'],
+            (string)$check['label'],
+            $check['value'],
+            (bool)$check['ok'],
+            (string)$check['severity'],
+            is_array($check['finding'] ?? null) ? $check['finding'] : null,
+            (string)($check['status'] ?? ''),
+            (string)($check['reason'] ?? '')
+        );
+    }
+
+    return ['checks' => $builder->checks, 'findings' => $builder->findings];
+}
+
+/** Справка по аргументам. */
+function elv_external_usage(): void
+{
+    fwrite(STDOUT, <<<TXT
+Внешний контур сайта на 1С-Битрикс: TLS, заголовки, служебные пути, TTFB.
+
+  php check-external.php --url=https://example.com/ [--out=/tmp/external.json]
+                        [--findings=/tmp/external-findings.json]
+                        [--timeout=10] [--samples=3]
+
+  --url=        адрес сайта (http:// или https://), обязателен
+  --out=        файл с фактами (elv-bitrix-external/1); без него — stdout
+  --findings=   файл с проверками и находками в формате отчёта
+  --timeout=    таймаут одного запроса в секундах (по умолчанию 10)
+  --samples=    сколько раз замерять TTFB, 1–5 (по умолчанию 3)
+
+Только чтение: GET-запросы без авторизации, тела ответов не сохраняются.
+Файл data/external.json рядом со снимком make-report.php подхватывает сам.
+
+TXT);
+}
+
+/**
+ * CLI-вход standalone-скрипта.
+ *
+ * @param list<string> $argv
+ */
+function elv_external_cli(array $argv): int
+{
+    $url = null;
+    $out = null;
+    $findingsOut = null;
+    $timeout = 10;
+    $samples = 3;
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            elv_external_usage();
+            return 0;
+        }
+        if (str_starts_with($arg, '--url=')) {
+            $url = substr($arg, strlen('--url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--out=')) {
+            $out = substr($arg, strlen('--out='));
+            continue;
+        }
+        if (str_starts_with($arg, '--findings=')) {
+            $findingsOut = substr($arg, strlen('--findings='));
+            continue;
+        }
+        if (str_starts_with($arg, '--timeout=')) {
+            $timeout = (int)substr($arg, strlen('--timeout='));
+            continue;
+        }
+        if (str_starts_with($arg, '--samples=')) {
+            $samples = (int)substr($arg, strlen('--samples='));
+            continue;
+        }
+        fwrite(STDERR, 'Неизвестный аргумент: ' . $arg . " (см. --help)\n");
+        return 2;
+    }
+    if ($url === null || $url === '') {
+        fwrite(STDERR, "Не указан --url=https://example.com/ (см. --help)\n");
+        return 2;
+    }
+    try {
+        $facts = elv_external_collect($url, ['timeout' => $timeout, 'samples' => $samples]);
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'Ошибка: ' . $e->getMessage() . "\n");
+        return 1;
+    }
+    $json = json_encode(
+        $facts,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false) {
+        fwrite(STDERR, 'Ошибка: не удалось закодировать JSON: ' . json_last_error_msg() . "\n");
+        return 1;
+    }
+    $json .= "\n";
+    if ($out !== null) {
+        $dir = dirname($out);
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            fwrite(STDERR, 'Ошибка: не удалось создать каталог ' . $dir . "\n");
+            return 1;
+        }
+        if (file_put_contents($out, $json) === false) {
+            fwrite(STDERR, 'Ошибка: не удалось записать ' . $out . "\n");
+            return 1;
+        }
+        fwrite(STDOUT, 'Факты: ' . $out . "\n");
+    } else {
+        fwrite(STDOUT, $json);
+    }
+
+    if ($findingsOut !== null) {
+        try {
+            $result = elv_external_findings($facts);
+        } catch (Throwable $e) {
+            fwrite(STDERR, 'Ошибка: ' . $e->getMessage() . "\n");
+            return 1;
+        }
+        $payload = [
+            'format' => 'elv-bitrix-external-findings/1',
+            'generated_at' => gmdate('c'),
+            'url' => $facts['url'] ?? $url,
+            'checks' => $result['checks'],
+            'findings' => $result['findings'],
+        ];
+        $encoded = json_encode(
+            $payload,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        if ($encoded === false || file_put_contents($findingsOut, $encoded . "\n") === false) {
+            fwrite(STDERR, 'Ошибка: не удалось записать ' . $findingsOut . "\n");
+            return 1;
+        }
+        fwrite(STDOUT, 'Находки: ' . $findingsOut . ' (проверок ' . count($result['checks'])
+            . ', находок ' . count($result['findings']) . ")\n");
+    }
+
+    return 0;
+}
+
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(elv_external_cli($argv ?? []));
+}

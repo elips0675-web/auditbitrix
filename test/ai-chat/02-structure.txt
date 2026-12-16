@@ -1,0 +1,95 @@
+# Структура репозитория «Аудит сайтов на 1С-Битрикс»
+
+Срез: 16.12.2026. Коммит: `58c8844`.
+
+Отслеживаемые файлы (`git ls-files`), всего 1626.
+Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
+это тысячи файлов кода и DDL, для анализа они не нужны.
+
+
+## Корень
+
+- `.gitattributes`
+- `.gitignore`
+- `AGENTS.md`
+- `CHANGELOG.md`
+- `README.md`
+- `project-context.md`
+- `prompts.md`
+- `ЧИТАЙ.md`
+- `Что доделать.txt`
+- `Что сделано.txt`
+
+## tools/bitrix
+
+- `tools/bitrix/README.md`
+- `tools/bitrix/check-external.php`
+- `tools/bitrix/compare-reports.php`
+- `tools/bitrix/elv-audit.php`
+- `tools/bitrix/export-meta.php`
+- `tools/bitrix/export-runtime.php`
+- `tools/bitrix/make-pdf.php`
+- `tools/bitrix/make-report.php`
+- `tools/bitrix/make-snapshot.php`
+- `tools/bitrix/report/checks-external.php`
+- `tools/bitrix/report/checks-infrastructure.php`
+- `tools/bitrix/report/checks-snapshot.php`
+- `tools/bitrix/report/providers.php`
+- `tools/bitrix/snapshot-report.bat`
+- `tools/bitrix/tests/smoke.php`
+
+## scripts
+
+- `scripts/gate.bat`
+- `scripts/gate.php`
+- `scripts/mirror.php`
+
+## .github
+
+- `.github/workflows/gate.yml`
+
+## docs
+
+- `docs/AGENTS-pitfalls.md`
+- `docs/AGENTS-workflow.md`
+- `docs/README.md`
+- `docs/archive/2026-12-15-Оптимизация nlb.html`
+- `docs/Бриф.md`
+- `docs/Тест-план.md`
+
+## templates
+
+- `templates/verify-checklist.md`
+
+## snapshot-2026-12-15 (эталон, сводка)
+
+- `snapshot-2026-12-15/bitrix-snapshot` — 143 файл(ов)
+
+## snapshot-p0 (снимки до/после, сводка)
+
+- `snapshot-p0/README.md` — 1 файл(ов)
+- `snapshot-p0/before` — 143 файл(ов)
+- `snapshot-p0/before.tar.gz` — 1 файл(ов)
+- `snapshot-p0/clean62` — 143 файл(ов)
+- `snapshot-p0/clean62.tar.gz` — 1 файл(ов)
+- `snapshot-p0/compare` — 6 файл(ов)
+- `snapshot-p0/debug` — 143 файл(ов)
+- `snapshot-p0/debug.tar.gz` — 1 файл(ов)
+- `snapshot-p0/debug62` — 143 файл(ов)
+- `snapshot-p0/debug62.tar.gz` — 1 файл(ов)
+- `snapshot-p0/myisam` — 143 файл(ов)
+- `snapshot-p0/myisam.tar.gz` — 1 файл(ов)
+- `snapshot-p0/robots` — 143 файл(ов)
+- `snapshot-p0/robots.tar.gz` — 1 файл(ов)
+- `snapshot-p0/robots62` — 143 файл(ов)
+- `snapshot-p0/robots62.tar.gz` — 1 файл(ов)
+- `snapshot-p0/template` — 143 файл(ов)
+- `snapshot-p0/template.tar.gz` — 1 файл(ов)
+- `snapshot-p0/template62` — 143 файл(ов)
+- `snapshot-p0/template62.tar.gz` — 1 файл(ов)
+- `snapshot-p0/upload` — 143 файл(ов)
+- `snapshot-p0/upload.tar.gz` — 1 файл(ов)
+
+## test/ai-chat
+
+- `test/ai-chat/` — этот снимок кода для AI-чата (собран `php scripts/make-test-snapshot.php`)

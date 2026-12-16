@@ -1,0 +1,2616 @@
+# Внешний контур, веб-страница сбора и PDF
+
+Срез: 16.12.2026. Коммит: `58c8844`.
+
+===== FILE: tools/bitrix/check-external.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * check-external.php — внешний контур сайта на 1С-Битрикс.
+ *
+ * Снимок файлов и БД не видит того, что отдаёт сервер снаружи: сертификат,
+ * защитные заголовки, коды служебных путей и время до первого байта. Этот
+ * скрипт собирает только эти факты (GET-запросы, ничего не пишет в сайт) и
+ * кладёт их в data/external.json рядом со снимком. Отчёт (make-report.php)
+ * превращает факты в находки того же формата, что и остальные проверки.
+ *
+ * Запуск отдельно:
+ *   php check-external.php --url=https://example.com/ [--out=/tmp/external.json]
+ *       [--findings=/tmp/external-findings.json] [--timeout=10] [--samples=3]
+ *
+ * Из make-snapshot.php вызывается как elv_external_collect($url) при
+ * включённом --url= / --external-url=.
+ *
+ * Только чтение: скрипт не отправляет формы, не логинится и не подставляет
+ * параметры; тела ответов обрезаются (по умолчанию 2 КБ) и никуда не
+ * сохраняются — в JSON попадают коды, заголовки и эвристические вердикты.
+ */
+
+const ELV_EXTERNAL_FORMAT = 'elv-bitrix-external/1';
+const ELV_EXTERNAL_UA = 'ElvBitrixAudit/1 (read-only external check)';
+
+/**
+ * Служебные пути, которых не должно быть в веб-доступном каталоге.
+ *
+ * type:
+ *   vcs    — служебный каталог системы контроля версий: 200 = утечка исходников;
+ *   secret — файл с секретами: 200 с непустым телом = утечка;
+ *   php    — PHP-файл ядра/проекта: 200 — файл выполняется (warning), текст
+ *            исходника в ответе — critical;
+ *   dir    — служебный каталог: листинг (200 со «Index of») — warning.
+ *
+ * @var array<int,array{path:string,type:string}>
+ */
+const ELV_EXTERNAL_PATHS = [
+    ['path' => '/.git/HEAD', 'type' => 'vcs'],
+    ['path' => '/.git/config', 'type' => 'vcs'],
+    ['path' => '/.svn/entries', 'type' => 'vcs'],
+    ['path' => '/.hg/requires', 'type' => 'vcs'],
+    ['path' => '/.env', 'type' => 'secret'],
+    ['path' => '/bitrix/.settings.php', 'type' => 'php'],
+    ['path' => '/bitrix/php_interface/dbconn.php', 'type' => 'php'],
+    ['path' => '/local/php_interface/init.php', 'type' => 'php'],
+    ['path' => '/bitrix/backup/', 'type' => 'dir'],
+    ['path' => '/bitrix/tools/', 'type' => 'dir'],
+    ['path' => '/1c/', 'type' => 'dir'],
+    ['path' => '/upload/', 'type' => 'dir'],
+];
+
+/**
+ * Разбор URL: схема, хост, порт, корневой путь.
+ *
+ * @return array{url:string,scheme:string,host:string,port:int,root:string}|null
+ */
+function elv_external_parse_url(string $url): ?array
+{
+    $parts = parse_url(trim($url));
+    if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+        return null;
+    }
+    $scheme = strtolower((string)$parts['scheme']);
+    if ($scheme !== 'http' && $scheme !== 'https') {
+        return null;
+    }
+    $port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
+    $path = (string)($parts['path'] ?? '/');
+    if ($path === '') {
+        $path = '/';
+    }
+
+    return [
+        'url' => $scheme . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $port : '') . $path,
+        'scheme' => $scheme,
+        'host' => (string)$parts['host'],
+        'port' => $port,
+        'root' => $path,
+    ];
+}
+
+/**
+ * Один GET-запрос: код, заголовки, первые байты тела и TTFB.
+ *
+ * Редиректы не выполняются: нужен код служебного пути, а не конечной страницы.
+ * Тело читается не больше $options['max_bytes'] (по умолчанию 2 КБ).
+ *
+ * @param array{timeout?:int,max_bytes?:int,no_body?:bool} $options
+ * @return array{url:string,status:int,headers:array<string,string>,body:string,bytes:int,ttfb_ms:?int,error:?string,truncated:bool}
+ */
+function elv_external_http(string $url, array $options = []): array
+{
+    $timeout = max(1, (int)($options['timeout'] ?? 10));
+    $maxBytes = max(0, (int)($options['max_bytes'] ?? 2048));
+    $result = [
+        'url' => $url,
+        'status' => 0,
+        'headers' => [],
+        'body' => '',
+        'bytes' => 0,
+        'ttfb_ms' => null,
+        'error' => null,
+        'truncated' => false,
+    ];
+
+    if (function_exists('curl_init')) {
+        $body = '';
+        $headers = [];
+        $truncated = false;
+        $ch = curl_init();
+        if ($ch === false) {
+            $result['error'] = 'curl_init() не создал дескриптор';
+
+            return $result;
+        }
+        $curlOptions = [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_USERAGENT => ELV_EXTERNAL_UA,
+            CURLOPT_HTTPHEADER => ['Accept: */*', 'Accept-Encoding: identity'],
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$headers): int {
+                $trimmed = rtrim($line, "\r\n");
+                if ($trimmed === '') {
+                    return strlen($line);
+                }
+                if (preg_match('#^HTTP/\d+(?:\.\d+)?\s+(\d{3})#i', $trimmed, $m) === 1) {
+                    $headers = [];
+                    $headers[':status'] = $m[1];
+                    return strlen($line);
+                }
+                $pos = strpos($trimmed, ':');
+                if ($pos !== false) {
+                    $name = strtolower(trim(substr($trimmed, 0, $pos)));
+                    $value = trim(substr($trimmed, $pos + 1));
+                    if ($name !== '') {
+                        $headers[$name] = isset($headers[$name]) ? $headers[$name] . ', ' . $value : $value;
+                    }
+                }
+
+                return strlen($line);
+            },
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body, &$truncated, $maxBytes): int {
+                $have = strlen($body);
+                if ($have >= $maxBytes) {
+                    $truncated = true;
+                    return 0;
+                }
+                $take = min(strlen($chunk), $maxBytes - $have);
+                $body .= substr($chunk, 0, $take);
+                if ($take < strlen($chunk)) {
+                    $truncated = true;
+                    return 0;
+                }
+
+                return strlen($chunk);
+            },
+        ];
+        if ($maxBytes === 0) {
+            $curlOptions[CURLOPT_NOBODY] = true;
+        }
+        curl_setopt_array($ch, $curlOptions);
+        $rawStatus = 0;
+        $execResult = curl_exec($ch);
+        $rawStatus = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $ttfb = curl_getinfo($ch, CURLINFO_STARTTRANSFER_TIME);
+        $error = curl_errno($ch) !== 0 ? curl_error($ch) : null;
+        $errorNo = curl_errno($ch);
+        curl_close($ch);
+
+        // Обрыв на лимите тела — не ошибка: код и заголовки уже получены.
+        if ($error !== null && $truncated && in_array($errorNo, [23], true)) {
+            $error = null;
+        }
+        $status = isset($headers[':status']) ? (int)$headers[':status'] : $rawStatus;
+        unset($headers[':status']);
+        $result['status'] = $status;
+        $result['headers'] = $headers;
+        $result['body'] = $body;
+        $result['bytes'] = strlen($body);
+        $result['truncated'] = $truncated;
+        $result['error'] = $error;
+        if ($status > 0 && is_numeric($ttfb)) {
+            $result['ttfb_ms'] = (int)round(((float)$ttfb) * 1000);
+        }
+        if ($execResult === false && $error === null && $status === 0) {
+            $result['error'] = 'запрос не выполнен';
+        }
+
+        return $result;
+    }
+
+    // Запасной путь без cURL: потоки PHP. TTFB — время до открытия потока.
+    $context = stream_context_create([
+        'http' => [
+            'method' => 'GET',
+            'timeout' => $timeout,
+            'ignore_errors' => true,
+            'follow_location' => 0,
+            'max_redirects' => 0,
+            'protocol_version' => 1.1,
+            'header' => "User-Agent: " . ELV_EXTERNAL_UA . "\r\n"
+                . "Accept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n",
+        ],
+        'ssl' => [
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+        ],
+    ]);
+    $started = microtime(true);
+    $fp = @fopen($url, 'rb', false, $context);
+    $opened = microtime(true);
+    if ($fp === false) {
+        $last = error_get_last();
+        $result['error'] = is_array($last) ? (string)$last['message'] : 'fopen() не открыл URL';
+
+        return $result;
+    }
+    $result['ttfb_ms'] = (int)round(($opened - $started) * 1000);
+    $rawHeaders = $http_response_header ?? [];
+    $status = 0;
+    $headers = [];
+    foreach ($rawHeaders as $line) {
+        if (preg_match('#^HTTP/\d+(?:\.\d+)?\s+(\d{3})#i', (string)$line, $m) === 1) {
+            $status = (int)$m[1];
+            $headers = [];
+            continue;
+        }
+        $pos = strpos((string)$line, ':');
+        if ($pos !== false) {
+            $name = strtolower(trim(substr((string)$line, 0, $pos)));
+            $value = trim(substr((string)$line, $pos + 1));
+            if ($name !== '') {
+                $headers[$name] = isset($headers[$name]) ? $headers[$name] . ', ' . $value : $value;
+            }
+        }
+    }
+    $body = '';
+    if ($maxBytes > 0) {
+        $body = (string)fread($fp, $maxBytes + 1);
+        if (strlen($body) > $maxBytes) {
+            $body = substr($body, 0, $maxBytes);
+            $result['truncated'] = true;
+        }
+    }
+    fclose($fp);
+    $result['status'] = $status;
+    $result['headers'] = $headers;
+    $result['body'] = $body;
+    $result['bytes'] = strlen($body);
+
+    return $result;
+}
+
+/**
+ * Сертификат и параметры TLS-соединения.
+ *
+ * Сначала проверяется обычным образом (verify_peer=true): так видно, доверяет
+ * ли цепочка браузеру. Если проверка не прошла, соединение повторяется без
+ * проверки — чтобы прочитать срок действия и издателя, а не только «ошибка».
+ *
+ * @return array{attempted:bool,ok:bool,protocol:?string,cipher:?string,subject:?string,issuer:?string,valid_from:?string,valid_to:?string,days_left:?int,verified:bool,error:?string}
+ */
+function elv_external_tls(string $host, int $port = 443, int $timeout = 8): array
+{
+    $result = [
+        'attempted' => true,
+        'ok' => false,
+        'protocol' => null,
+        'cipher' => null,
+        'subject' => null,
+        'issuer' => null,
+        'valid_from' => null,
+        'valid_to' => null,
+        'days_left' => null,
+        'verified' => false,
+        'error' => null,
+    ];
+    if (!function_exists('stream_socket_client') || !function_exists('openssl_x509_parse')) {
+        $result['error'] = 'нет stream_socket_client() или openssl: TLS не проверен';
+
+        return $result;
+    }
+    $address = 'ssl://' . $host . ':' . $port;
+    $makeContext = static function (bool $verify) use ($host): mixed {
+        return stream_context_create([
+            'ssl' => [
+                'verify_peer' => $verify,
+                'verify_peer_name' => $verify,
+                'allow_self_signed' => !$verify,
+                'capture_peer_cert' => true,
+                'capture_peer_cert_chain' => true,
+                'peer_name' => $host,
+                'SNI_enabled' => true,
+            ],
+        ]);
+    };
+    $errno = 0;
+    $errstr = '';
+    $fp = @stream_socket_client(
+        $address,
+        $errno,
+        $errstr,
+        $timeout,
+        STREAM_CLIENT_CONNECT,
+        $makeContext(true)
+    );
+    $verified = $fp !== false;
+    if ($fp === false) {
+        $firstError = $errstr !== '' ? $errstr : 'соединение не установлено';
+        $fp = @stream_socket_client(
+            $address,
+            $errno,
+            $errstr,
+            $timeout,
+            STREAM_CLIENT_CONNECT,
+            $makeContext(false)
+        );
+        if ($fp === false) {
+            $result['error'] = $firstError;
+
+            return $result;
+        }
+        $result['error'] = 'сертификат не прошёл проверку: ' . $firstError;
+    }
+    $meta = stream_get_meta_data($fp);
+    if (isset($meta['crypto']) && is_array($meta['crypto'])) {
+        $result['protocol'] = isset($meta['crypto']['protocol']) ? (string)$meta['crypto']['protocol'] : null;
+        $result['cipher'] = isset($meta['crypto']['cipher_name']) ? (string)$meta['crypto']['cipher_name'] : null;
+    }
+    $params = stream_context_get_params($fp);
+    $cert = $params['options']['ssl']['peer_certificate'] ?? null;
+    fclose($fp);
+    $result['verified'] = $verified;
+    if (!is_string($cert)) {
+        return $result;
+    }
+    $parsed = @openssl_x509_parse($cert);
+    if (!is_array($parsed)) {
+        return $result;
+    }
+    $result['ok'] = true;
+    $result['subject'] = is_array($parsed['subject'] ?? null)
+        ? (string)($parsed['subject']['CN'] ?? ($parsed['name'] ?? ''))
+        : null;
+    $result['issuer'] = is_array($parsed['issuer'] ?? null)
+        ? (string)($parsed['issuer']['CN'] ?? ($parsed['issuer']['O'] ?? ''))
+        : null;
+    $from = isset($parsed['validFrom_time_t']) ? (int)$parsed['validFrom_time_t'] : 0;
+    $to = isset($parsed['validTo_time_t']) ? (int)$parsed['validTo_time_t'] : 0;
+    if ($from > 0) {
+        $result['valid_from'] = gmdate('Y-m-d', $from);
+    }
+    if ($to > 0) {
+        $result['valid_to'] = gmdate('Y-m-d', $to);
+        $result['days_left'] = (int)floor(($to - time()) / 86400);
+    }
+
+    return $result;
+}
+
+/**
+ * Вердикт по одному служебному пути.
+ *
+ * Софт-404 (сервер отдаёт 200 на любой путь) распознаётся по совпадению тела с
+ * ответом на заведомо несуществующий путь: иначе проверка даёт ложные находки.
+ *
+ * @param array{path:string,type:string} $probe
+ * @param array{status:int,body:string,bytes:int,headers:array<string,string>} $response
+ * @param array{status:int,body:string} $baseline
+ * @return string exposed|executes|listing|blocked|redirect|soft_404|open|unknown
+ */
+function elv_external_path_verdict(array $probe, array $response, array $baseline): string
+{
+    $status = (int)$response['status'];
+    $body = (string)$response['body'];
+    $type = (string)$probe['type'];
+    $baselineStatus = (int)$baseline['status'];
+    $baselineBody = (string)$baseline['body'];
+
+    if ($status === 200 && $baselineStatus === 200 && $body === $baselineBody) {
+        return 'soft_404';
+    }
+    if ($status === 200 && $baselineStatus !== 200 && $baselineBody !== '' && $body === $baselineBody) {
+        return 'soft_404';
+    }
+    if (in_array($status, [401, 403, 404, 410, 406, 429], true)) {
+        return 'blocked';
+    }
+    if ($status >= 300 && $status < 400) {
+        return 'redirect';
+    }
+    if ($status !== 200) {
+        return 'unknown';
+    }
+    $text = strtolower(substr($body, 0, 1024));
+    $isHtml = str_contains($text, '<!doctype html') || str_contains($text, '<html');
+    if ($type === 'vcs') {
+        $markers = ['ref:', '[core]', 'repositoryformatversion', 'dir', 'svn'];
+        foreach ($markers as $marker) {
+            if (str_contains($text, $marker)) {
+                return 'exposed';
+            }
+        }
+
+        return $isHtml ? 'unknown' : 'exposed';
+    }
+    if ($type === 'secret') {
+        if (trim($body) === '' || $isHtml) {
+            return 'unknown';
+        }
+
+        return 'exposed';
+    }
+    if ($type === 'php') {
+        if (str_contains($text, '<?php')
+            || str_contains($text, 'password')
+            || str_contains($text, 'bx_')
+            || str_contains($text, '<? ')
+        ) {
+            return 'exposed';
+        }
+        // Пустой ответ — файл выполнился и ничего не вывел: это не утечка и не
+        // повод для находки, только пометка в деталях ответа.
+        if (trim($body) === '') {
+            return 'neutral';
+        }
+
+        return 'executes';
+    }
+    if ($type === 'dir') {
+        if (str_contains($text, 'index of') || str_contains($text, 'parent directory')) {
+            return 'listing';
+        }
+
+        return 'open';
+    }
+
+    return 'unknown';
+}
+
+/**
+ * Сбор внешнего слоя по URL.
+ *
+ * @param array{timeout?:int,samples?:int} $options
+ * @return array<string,mixed>
+ */
+function elv_external_collect(string $url, array $options = []): array
+{
+    $parsed = elv_external_parse_url($url);
+    if ($parsed === null) {
+        throw new InvalidArgumentException('URL должен начинаться с http:// или https://: ' . $url);
+    }
+    $timeout = max(1, (int)($options['timeout'] ?? 10));
+    $samples = max(1, min(5, (int)($options['samples'] ?? 3)));
+    $base = $parsed['url'];
+
+    $facts = [
+        'format' => ELV_EXTERNAL_FORMAT,
+        'collected_at' => gmdate('c'),
+        'url' => $base,
+        'scheme' => $parsed['scheme'],
+        'host' => $parsed['host'],
+        'port' => $parsed['port'],
+        'tls' => ['attempted' => false, 'ok' => false, 'error' => null, 'protocol' => null],
+        'redirect' => ['attempted' => false, 'http_status' => 0, 'location' => null, 'https_ok' => false],
+        'headers' => ['attempted' => false, 'status' => 0, 'values' => [], 'missing' => []],
+        'paths' => ['checked' => 0, 'items' => [], 'exposed' => [], 'baseline' => null, 'inconclusive' => false],
+        'ttfb' => ['samples' => [], 'median_ms' => null, 'p90_ms' => null],
+        'errors' => [],
+    ];
+
+    // 1. Сертификат: только для HTTPS, иначе проверка неприменима.
+    if ($parsed['scheme'] === 'https') {
+        $facts['tls'] = elv_external_tls($parsed['host'], $parsed['port'], min(8, $timeout));
+        if (($facts['tls']['error'] ?? null) !== null) {
+            $facts['errors'][] = 'tls: ' . (string)$facts['tls']['error'];
+        }
+    }
+
+    // 2. Перенаправление HTTP → HTTPS: запрос на 80-й порт того же хоста.
+    if ($parsed['scheme'] === 'https') {
+        $httpUrl = 'http://' . $parsed['host']
+            . ($parsed['port'] !== 443 ? ':' . $parsed['port'] : '') . '/';
+        $redirectResponse = elv_external_http($httpUrl, ['timeout' => $timeout, 'max_bytes' => 512]);
+        $location = (string)($redirectResponse['headers']['location'] ?? '');
+        $facts['redirect'] = [
+            'attempted' => true,
+            'http_status' => (int)$redirectResponse['status'],
+            'location' => $location !== '' ? $location : null,
+            'https_ok' => str_starts_with(strtolower($location), 'https://'),
+        ];
+        if (($redirectResponse['error'] ?? null) !== null) {
+            $facts['errors'][] = 'redirect: ' . (string)$redirectResponse['error'];
+        }
+    }
+
+    // 3. Заголовки и TTFB: несколько запросов к корню, чтобы медиана не зависела
+    //    от одного холодного старта.
+    $samplesMs = [];
+    $first = null;
+    for ($i = 0; $i < $samples; $i++) {
+        $response = elv_external_http($base, ['timeout' => $timeout, 'max_bytes' => 2048]);
+        if ($first === null) {
+            $first = $response;
+        }
+        if (($response['error'] ?? null) !== null) {
+            $facts['errors'][] = 'root: ' . (string)$response['error'];
+        }
+        if (is_int($response['ttfb_ms'])) {
+            $samplesMs[] = (int)$response['ttfb_ms'];
+        }
+    }
+    if ($first !== null) {
+        $headers = is_array($first['headers']) ? $first['headers'] : [];
+        $facts['headers'] = [
+            'attempted' => true,
+            'status' => (int)$first['status'],
+            'values' => $headers,
+            'missing' => elv_external_missing_headers($headers, $parsed['scheme']),
+        ];
+    }
+    if ($samplesMs !== []) {
+        sort($samplesMs);
+        $middle = (int)floor((count($samplesMs) - 1) / 2);
+        $median = count($samplesMs) % 2 === 1
+            ? $samplesMs[$middle]
+            : (int)round(($samplesMs[$middle] + $samplesMs[$middle + 1]) / 2);
+        $index90 = (int)ceil(0.9 * (count($samplesMs) - 1));
+        $facts['ttfb'] = [
+            'samples' => $samplesMs,
+            'median_ms' => $median,
+            'p90_ms' => $samplesMs[$index90] ?? $median,
+        ];
+    }
+
+    // 4. Служебные пути. Сначала базовый ответ на несуществующий адрес:
+    //    если сайт отвечает на всё 200, коды путей недостоверны.
+    $defaultPort = $parsed['scheme'] === 'https' ? 443 : 80;
+    $origin = $parsed['scheme'] . '://' . $parsed['host']
+        . ($parsed['port'] === $defaultPort ? '' : ':' . $parsed['port']);
+    $probePath = '/elv-audit-probe-' . bin2hex(random_bytes(6)) . '/';
+    $baseline = elv_external_http($origin . $probePath, ['timeout' => $timeout, 'max_bytes' => 1024]);
+    $facts['paths']['baseline'] = [
+        'path' => $probePath,
+        'status' => (int)$baseline['status'],
+        'bytes' => (int)$baseline['bytes'],
+    ];
+    $facts['paths']['inconclusive'] = (int)$baseline['status'] === 200;
+
+    if (!$facts['paths']['inconclusive']) {
+        foreach (ELV_EXTERNAL_PATHS as $probe) {
+            $response = elv_external_http($origin . $probe['path'], ['timeout' => $timeout, 'max_bytes' => 2048]);
+            $verdict = elv_external_path_verdict($probe, $response, $baseline);
+            $item = [
+                'path' => $probe['path'],
+                'type' => $probe['type'],
+                'status' => (int)$response['status'],
+                'bytes' => (int)$response['bytes'],
+                'verdict' => $verdict,
+            ];
+            $facts['paths']['items'][] = $item;
+            if (in_array($verdict, ['exposed', 'executes', 'listing'], true)) {
+                $facts['paths']['exposed'][] = $item;
+            }
+            if (($response['error'] ?? null) !== null) {
+                $facts['errors'][] = 'path ' . $probe['path'] . ': ' . (string)$response['error'];
+            }
+            usleep(50000);
+        }
+    }
+    $facts['paths']['checked'] = count($facts['paths']['items']);
+
+    return $facts;
+}
+
+/**
+ * Каких защитных заголовков нет. HSTS проверяется только для HTTPS: по HTTP
+ * этот заголовок браузер игнорирует.
+ *
+ * @param array<string,string> $headers
+ * @return array<int,string>
+ */
+function elv_external_missing_headers(array $headers, string $scheme): array
+{
+    $missing = [];
+    $has = static function (string $name) use ($headers): bool {
+        return isset($headers[$name]) && trim((string)$headers[$name]) !== '';
+    };
+    if ($scheme === 'https' && !$has('strict-transport-security')) {
+        $missing[] = 'Strict-Transport-Security';
+    }
+    if (!$has('x-content-type-options')
+        || !str_contains(strtolower((string)$headers['x-content-type-options']), 'nosniff')
+    ) {
+        $missing[] = 'X-Content-Type-Options';
+    }
+    $frameProtected = $has('x-frame-options')
+        || (isset($headers['content-security-policy'])
+            && str_contains(strtolower((string)$headers['content-security-policy']), 'frame-ancestors'));
+    if (!$frameProtected) {
+        $missing[] = 'X-Frame-Options или CSP frame-ancestors';
+    }
+    if (!$has('content-security-policy')) {
+        $missing[] = 'Content-Security-Policy';
+    }
+    if (!$has('referrer-policy')) {
+        $missing[] = 'Referrer-Policy';
+    }
+
+    return $missing;
+}
+
+/**
+ * Факты внешнего слоя → проверки отчёта.
+ *
+ * Возвращает массив в формате ElvReportBuilder::check(): id, group, label,
+ * value, ok, severity, finding, status, reason. Решение о статусе — здесь,
+ * чтобы скрипт и отчёт не расходились.
+ *
+ * @param array<string,mixed>|null $facts
+ * @return array<int,array<string,mixed>>
+ */
+function elv_external_checks(?array $facts): array
+{
+    $group = 'Внешний контур';
+    $checks = [];
+
+    $add = static function (
+        array &$checks,
+        string $id,
+        string $label,
+        mixed $value,
+        bool $ok,
+        string $severity = 'info',
+        ?array $finding = null,
+        string $status = '',
+        string $reason = ''
+    ) use ($group): void {
+        $checks[] = [
+            'id' => $id,
+            'group' => $group,
+            'label' => $label,
+            'value' => is_bool($value) ? ($value ? 'да' : 'нет') : (string)$value,
+            'ok' => $ok,
+            'severity' => $severity,
+            'finding' => $finding,
+            'status' => $status,
+            'reason' => $reason,
+        ];
+    };
+
+    if ($facts === null) {
+        foreach ([
+            ['http.tls', 'TLS сертификат действителен'],
+            ['http.redirect', 'HTTP перенаправляется на HTTPS'],
+            ['http.headers', 'Защитные заголовки на месте'],
+            ['http.paths', 'Служебные пути закрыты'],
+            ['http.ttfb', 'Сервер отвечает быстро'],
+        ] as [$id, $label]) {
+            $add(
+                $checks,
+                $id,
+                $label,
+                'нет данных: раздел external отсутствует',
+                false,
+                'info',
+                null,
+                'no_data',
+                'снимок собран без внешней проверки: запустите check-external.php --url=…'
+            );
+        }
+
+        return $checks;
+    }
+
+    $format = (string)($facts['format'] ?? '');
+    if ($format !== ELV_EXTERNAL_FORMAT) {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'нет данных: неизвестный формат external',
+            false,
+            'info',
+            null,
+            'no_data',
+            'ожидался ' . ELV_EXTERNAL_FORMAT . ', получен ' . ($format !== '' ? $format : 'пустой')
+        );
+
+        return $checks;
+    }
+
+    $scheme = (string)($facts['scheme'] ?? 'http');
+    $url = (string)($facts['url'] ?? '');
+
+    // --- TLS ---
+    $tls = is_array($facts['tls'] ?? null) ? $facts['tls'] : [];
+    if ($scheme !== 'https') {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'неприменимо: сайт отвечает по HTTP (' . $url . ')',
+            false,
+            'info',
+            null,
+            'not_applicable',
+            'сайт работает по HTTP: TLS не используется'
+        );
+    } elseif (empty($tls['attempted'])) {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'нет данных: TLS не проверялся',
+            false,
+            'info',
+            null,
+            'no_data',
+            'соединение по TLS не установлено'
+        );
+    } elseif (empty($tls['ok']) || ($tls['days_left'] ?? null) === null) {
+        $add(
+            $checks,
+            'http.tls',
+            'TLS сертификат действителен',
+            'нет данных: ' . (string)($tls['error'] ?? 'сертификат не прочитан'),
+            false,
+            'info',
+            null,
+            'no_data',
+            'сертификат не прочитан: ' . (string)($tls['error'] ?? 'нет данных')
+        );
+    } else {
+        $days = (int)$tls['days_left'];
+        $verified = !empty($tls['verified']);
+        $ok = $days > 14 && $verified;
+        $value = (string)($tls['protocol'] ?? 'TLS')
+            . (($tls['cipher'] ?? null) !== null ? ', ' . (string)$tls['cipher'] : '')
+            . ', осталось ' . $days . ' дн.'
+            . (isset($tls['valid_to']) ? ' (до ' . (string)$tls['valid_to'] . ')' : '')
+            . (isset($tls['issuer']) && $tls['issuer'] !== null ? ', издатель: ' . (string)$tls['issuer'] : '');
+        if (!$verified) {
+            $value .= '; цепочка не проверена';
+        }
+        $finding = null;
+        if ($days <= 14) {
+            $finding = [
+                'title' => $days < 0 ? 'Сертификат TLS просрочен' : 'Сертификат TLS истекает',
+                'object' => (string)($facts['host'] ?? ''),
+                'evidence' => 'осталось ' . $days . ' дн., срок до ' . (string)($tls['valid_to'] ?? '?'),
+                'recommendation' => 'Продлить сертификат и настроить автообновление: просроченный сертификат закрывает сайт для посетителей.',
+                'recheck' => 'openssl s_client -connect ' . (string)($facts['host'] ?? 'example.com') . ':443 | openssl x509 -noout -dates',
+            ];
+        } elseif (!$verified) {
+            $finding = [
+                'title' => 'Сертификат TLS не проходит проверку',
+                'object' => (string)($facts['host'] ?? ''),
+                'evidence' => 'цепочка не проверена: ' . (string)($tls['error'] ?? 'неизвестная ошибка'),
+                'recommendation' => 'Установить полную цепочку сертификатов (промежуточный сертификат) и проверить домен в сертификате.',
+                'recheck' => 'https://www.ssllabs.com/ssltest/analyze.html?d=' . (string)($facts['host'] ?? ''),
+            ];
+        }
+        $add($checks, 'http.tls', 'TLS сертификат действителен', $value, $ok, 'warning', $finding);
+    }
+
+    // --- Перенаправление HTTP → HTTPS ---
+    $redirect = is_array($facts['redirect'] ?? null) ? $facts['redirect'] : [];
+    if ($scheme !== 'https') {
+        $add(
+            $checks,
+            'http.redirect',
+            'HTTP перенаправляется на HTTPS',
+            'неприменимо: сайт работает по HTTP',
+            false,
+            'info',
+            null,
+            'not_applicable',
+            'https-адреса у сайта нет'
+        );
+    } elseif (empty($redirect['attempted'])) {
+        $add(
+            $checks,
+            'http.redirect',
+            'HTTP перенаправляется на HTTPS',
+            'нет данных: HTTP-запрос не выполнен',
+            false,
+            'info',
+            null,
+            'no_data',
+            'проверка перенаправления не запускалась'
+        );
+    } else {
+        $httpStatus = (int)($redirect['http_status'] ?? 0);
+        $location = (string)($redirect['location'] ?? '');
+        $httpsOk = !empty($redirect['https_ok']);
+        $ok = $httpStatus >= 300 && $httpStatus < 400 && $httpsOk;
+        $value = 'код ' . $httpStatus . ($location !== '' ? ' → ' . $location : '');
+        $finding = $ok ? null : [
+            'title' => 'HTTP не перенаправляется на HTTPS',
+            'object' => 'http://' . (string)($facts['host'] ?? '') . '/',
+            'evidence' => 'код ' . $httpStatus . ($location !== '' ? ', Location: ' . $location : ', без Location'),
+            'recommendation' => 'Настроить постоянный редирект 301 с HTTP на HTTPS: иначе пароли и cookie уходят открытым текстом.',
+            'recheck' => 'curl -sI http://' . (string)($facts['host'] ?? 'example.com') . '/',
+        ];
+        $add($checks, 'http.redirect', 'HTTP перенаправляется на HTTPS', $value, $ok, 'warning', $finding);
+    }
+
+    // --- Защитные заголовки ---
+    $headers = is_array($facts['headers'] ?? null) ? $facts['headers'] : [];
+    if (empty($headers['attempted'])) {
+        $add(
+            $checks,
+            'http.headers',
+            'Защитные заголовки на месте',
+            'нет данных: главная страница не ответила',
+            false,
+            'info',
+            null,
+            'no_data',
+            'запрос к корню сайта не выполнен'
+        );
+    } else {
+        $missing = is_array($headers['missing'] ?? null) ? $headers['missing'] : [];
+        $strong = array_values(array_filter(
+            $missing,
+            static fn($name): bool => !str_starts_with((string)$name, 'Referrer-Policy')
+        ));
+        $ok = $strong === [];
+        $value = $missing === []
+            ? 'все на месте'
+            : 'нет: ' . implode(', ', array_map('strval', $missing));
+        $severity = $strong === [] ? 'info' : 'warning';
+        $finding = $ok ? null : [
+            'title' => 'Нет защитных заголовков ответа',
+            'object' => (string)($facts['url'] ?? ''),
+            'evidence' => 'нет: ' . implode(', ', array_map('strval', $missing)),
+            'recommendation' => 'Добавить заголовки в конфигурацию веб-сервера: X-Content-Type-Options: nosniff, Content-Security-Policy, X-Frame-Options, Referrer-Policy (и HSTS для HTTPS).',
+            'recheck' => 'curl -sI ' . (string)($facts['url'] ?? 'https://example.com/'),
+        ];
+        $add($checks, 'http.headers', 'Защитные заголовки на месте', $value, $ok, $severity, $finding);
+    }
+
+    // --- Служебные пути ---
+    $paths = is_array($facts['paths'] ?? null) ? $facts['paths'] : [];
+    if (empty($paths['items']) && empty($paths['inconclusive'])) {
+        $add(
+            $checks,
+            'http.paths',
+            'Служебные пути закрыты',
+            'нет данных: служебные пути не проверялись',
+            false,
+            'info',
+            null,
+            'no_data',
+            'запросы к служебным путям не выполнялись'
+        );
+    } elseif (!empty($paths['inconclusive'])) {
+        $baseline = is_array($paths['baseline'] ?? null) ? $paths['baseline'] : [];
+        $add(
+            $checks,
+            'http.paths',
+            'Служебные пути закрыты',
+            'нет данных: сервер отвечает 200 на несуществующий путь',
+            false,
+            'info',
+            null,
+            'no_data',
+            'коды служебных путей недостоверны: '
+                . (string)($baseline['path'] ?? '/') . ' → ' . (int)($baseline['status'] ?? 0)
+        );
+    } else {
+        $items = is_array($paths['items'] ?? null) ? $paths['items'] : [];
+        $exposed = is_array($paths['exposed'] ?? null) ? $paths['exposed'] : [];
+        $critical = [];
+        $warning = [];
+        foreach ($exposed as $item) {
+            $verdict = (string)($item['verdict'] ?? '');
+            $label = (string)($item['path'] ?? '') . ' (' . $verdict . ')';
+            if ($verdict === 'exposed') {
+                $critical[] = $label;
+            } else {
+                $warning[] = $label;
+            }
+        }
+        $ok = $exposed === [];
+        $value = $ok
+            ? 'проверено ' . count($items) . ', открытых нет'
+            : 'проверено ' . count($items) . ', открыто: ' . implode(', ', array_slice(array_merge($critical, $warning), 0, 5));
+        $severity = $critical !== [] ? 'critical' : 'warning';
+        $finding = $ok ? null : [
+            'title' => $critical !== []
+                ? 'Служебные файлы доступны по HTTP'
+                : 'Служебные пути отвечают без запрета',
+            'object' => (string)($facts['url'] ?? ''),
+            'evidence' => implode('; ', array_slice(array_merge($critical, $warning), 0, 8)),
+            'recommendation' => 'Закрыть путь в конфигурации веб-сервера (deny/return 404), удалить служебные каталоги из веб-корня и проверить, что .env и дампы не лежат рядом с сайтом.',
+            'recheck' => 'curl -sI ' . (string)($facts['url'] ?? '') . '.git/HEAD',
+        ];
+        $add($checks, 'http.paths', 'Служебные пути закрыты', $value, $ok, $severity, $finding);
+    }
+
+    // --- TTFB ---
+    $ttfb = is_array($facts['ttfb'] ?? null) ? $facts['ttfb'] : [];
+    $median = $ttfb['median_ms'] ?? null;
+    if ($median === null) {
+        $add(
+            $checks,
+            'http.ttfb',
+            'Сервер отвечает быстро',
+            'нет данных: время ответа не замерено',
+            false,
+            'info',
+            null,
+            'no_data',
+            'ни один запрос к главной не выполнился'
+        );
+    } else {
+        $medianMs = (int)$median;
+        $limit = 800;
+        $criticalLimit = 5000;
+        $ok = $medianMs <= $limit;
+        $severity = $medianMs > $criticalLimit ? 'critical' : 'warning';
+        $value = 'медиана ' . $medianMs . ' мс из ' . count((array)$ttfb['samples']) . ' запросов';
+        $finding = $ok ? null : [
+            'title' => 'Сервер отвечает медленно',
+            'object' => (string)($facts['url'] ?? ''),
+            'evidence' => 'TTFB ' . $medianMs . ' мс, p90 ' . (int)($ttfb['p90_ms'] ?? $medianMs) . ' мс',
+            'recommendation' => 'Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции.',
+            'recheck' => 'curl -o /dev/null -s -w "%{time_starttransfer}\\n" ' . (string)($facts['url'] ?? ''),
+        ];
+        $add($checks, 'http.ttfb', 'Сервер отвечает быстро', $value, $ok, $severity, $finding);
+    }
+
+    return $checks;
+}
+
+/**
+ * Проверки внешнего слоя → карточки находок того же формата, что в отчёте.
+ *
+ * Используется отдельным запуском (--findings=): без отчёта видно, что именно
+ * скрипт нашёл. Зависимость на make-report.php подключается только здесь.
+ *
+ * @param array<string,mixed> $facts
+ * @return array{checks:array<int,array<string,mixed>>,findings:array<int,array<string,mixed>>}
+ */
+function elv_external_findings(array $facts): array
+{
+    if (!class_exists('ElvReportBuilder')) {
+        require_once __DIR__ . '/make-report.php';
+    }
+    $builder = new ElvReportBuilder();
+    foreach (elv_external_checks($facts) as $check) {
+        $builder->check(
+            (string)$check['id'],
+            (string)$check['group'],
+            (string)$check['label'],
+            $check['value'],
+            (bool)$check['ok'],
+            (string)$check['severity'],
+            is_array($check['finding'] ?? null) ? $check['finding'] : null,
+            (string)($check['status'] ?? ''),
+            (string)($check['reason'] ?? '')
+        );
+    }
+
+    return ['checks' => $builder->checks, 'findings' => $builder->findings];
+}
+
+/** Справка по аргументам. */
+function elv_external_usage(): void
+{
+    fwrite(STDOUT, <<<TXT
+Внешний контур сайта на 1С-Битрикс: TLS, заголовки, служебные пути, TTFB.
+
+  php check-external.php --url=https://example.com/ [--out=/tmp/external.json]
+                        [--findings=/tmp/external-findings.json]
+                        [--timeout=10] [--samples=3]
+
+  --url=        адрес сайта (http:// или https://), обязателен
+  --out=        файл с фактами (elv-bitrix-external/1); без него — stdout
+  --findings=   файл с проверками и находками в формате отчёта
+  --timeout=    таймаут одного запроса в секундах (по умолчанию 10)
+  --samples=    сколько раз замерять TTFB, 1–5 (по умолчанию 3)
+
+Только чтение: GET-запросы без авторизации, тела ответов не сохраняются.
+Файл data/external.json рядом со снимком make-report.php подхватывает сам.
+
+TXT);
+}
+
+/**
+ * CLI-вход standalone-скрипта.
+ *
+ * @param list<string> $argv
+ */
+function elv_external_cli(array $argv): int
+{
+    $url = null;
+    $out = null;
+    $findingsOut = null;
+    $timeout = 10;
+    $samples = 3;
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            elv_external_usage();
+            return 0;
+        }
+        if (str_starts_with($arg, '--url=')) {
+            $url = substr($arg, strlen('--url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--out=')) {
+            $out = substr($arg, strlen('--out='));
+            continue;
+        }
+        if (str_starts_with($arg, '--findings=')) {
+            $findingsOut = substr($arg, strlen('--findings='));
+            continue;
+        }
+        if (str_starts_with($arg, '--timeout=')) {
+            $timeout = (int)substr($arg, strlen('--timeout='));
+            continue;
+        }
+        if (str_starts_with($arg, '--samples=')) {
+            $samples = (int)substr($arg, strlen('--samples='));
+            continue;
+        }
+        fwrite(STDERR, 'Неизвестный аргумент: ' . $arg . " (см. --help)\n");
+        return 2;
+    }
+    if ($url === null || $url === '') {
+        fwrite(STDERR, "Не указан --url=https://example.com/ (см. --help)\n");
+        return 2;
+    }
+    try {
+        $facts = elv_external_collect($url, ['timeout' => $timeout, 'samples' => $samples]);
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'Ошибка: ' . $e->getMessage() . "\n");
+        return 1;
+    }
+    $json = json_encode(
+        $facts,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false) {
+        fwrite(STDERR, 'Ошибка: не удалось закодировать JSON: ' . json_last_error_msg() . "\n");
+        return 1;
+    }
+    $json .= "\n";
+    if ($out !== null) {
+        $dir = dirname($out);
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            fwrite(STDERR, 'Ошибка: не удалось создать каталог ' . $dir . "\n");
+            return 1;
+        }
+        if (file_put_contents($out, $json) === false) {
+            fwrite(STDERR, 'Ошибка: не удалось записать ' . $out . "\n");
+            return 1;
+        }
+        fwrite(STDOUT, 'Факты: ' . $out . "\n");
+    } else {
+        fwrite(STDOUT, $json);
+    }
+
+    if ($findingsOut !== null) {
+        try {
+            $result = elv_external_findings($facts);
+        } catch (Throwable $e) {
+            fwrite(STDERR, 'Ошибка: ' . $e->getMessage() . "\n");
+            return 1;
+        }
+        $payload = [
+            'format' => 'elv-bitrix-external-findings/1',
+            'generated_at' => gmdate('c'),
+            'url' => $facts['url'] ?? $url,
+            'checks' => $result['checks'],
+            'findings' => $result['findings'],
+        ];
+        $encoded = json_encode(
+            $payload,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        if ($encoded === false || file_put_contents($findingsOut, $encoded . "\n") === false) {
+            fwrite(STDERR, 'Ошибка: не удалось записать ' . $findingsOut . "\n");
+            return 1;
+        }
+        fwrite(STDOUT, 'Находки: ' . $findingsOut . ' (проверок ' . count($result['checks'])
+            . ', находок ' . count($result['findings']) . ")\n");
+    }
+
+    return 0;
+}
+
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(elv_external_cli($argv ?? []));
+}
+
+===== FILE: tools/bitrix/elv-audit.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * elv-audit.php — снимок и отчёт по сайту 1С-Битрикс «одной кнопкой» из браузера.
+ *
+ * Кладётся в корень сайта, рядом с index.php. Инструменты — в elv-audit/tools/
+ * (make-snapshot.php, make-report.php, export-meta.php, export-runtime.php).
+ *
+ * Что делает страница:
+ *   «Сделать снимок» — запускает make-snapshot.php, показывает журнал, кладёт
+ *                      архив и распакованный снимок в папку прогона;
+ *   «Собрать отчёт»  — запускает make-report.php по выбранному снимку и даёт
+ *                      ссылки на report.html и findings.json.
+ *
+ * Результаты по умолчанию лежат ВНЕ DOCUMENT_ROOT (рядом с корнем сайта),
+ * поэтому архив и отчёт не открываются по прямой ссылке. Скачивание — только
+ * после входа, по этой странице.
+ *
+ * Доступ закрыт, пока не заменён ELV_AUDIT_KEY: строка 'CHANGE_ME' ниже.
+ * Ключ должен быть не короче 12 символов. Сессия живёт до закрытия браузера.
+ *
+ * Требования: PHP 8.0+, те же расширения, что у сайта (mysqli, mbstring, json).
+ * Если хостинг разрешает proc_open, инструменты запускаются отдельным процессом
+ * PHP CLI (как в командной строке). Если запрещает — вызываются внутри страницы.
+ *
+ * После работы страницу и папку elv-audit/ с сервера лучше удалить.
+ */
+
+// ---------------------------------------------------------------------------
+// Настройки
+// ---------------------------------------------------------------------------
+
+/** Пароль на страницу. Замените CHANGE_ME на свой ключ (12+ символов). */
+const ELV_AUDIT_KEY = 'CHANGE_ME';
+
+/** Где лежат инструменты. Пусто — искать автоматически (см. ниже). */
+const ELV_AUDIT_TOOLS_DIR = '';
+
+/** Куда складывать снимки. Пусто — рядом с корнем сайта, вне DOCUMENT_ROOT. */
+const ELV_AUDIT_DATA_DIR = '';
+
+/** Сколько прогонов показывать в списке. */
+const ELV_AUDIT_MAX_RUNS = 20;
+
+// ---------------------------------------------------------------------------
+// Помощники
+// ---------------------------------------------------------------------------
+
+function elv_audit_h(mixed $value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function elv_audit_norm(string $path): string
+{
+    return rtrim(str_replace('\\', '/', $path), '/');
+}
+
+function elv_audit_inside(string $path, string $root): bool
+{
+    $path = elv_audit_norm($path);
+    $root = elv_audit_norm($root);
+    return $path === $root || str_starts_with($path . '/', $root . '/');
+}
+
+/**
+ * Разрешённый путь. Строковая проверка префикса не годится: «runs/../../www»
+ * начинается с «runs/», но указывает на сайт. Поэтому всё, что удаляем или
+ * отдаём, сверяем по realpath и по прямому родителю.
+ */
+function elv_audit_real(string $path): string
+{
+    $real = realpath($path);
+    return $real === false ? '' : elv_audit_norm($real);
+}
+
+/** Файл или каталог лежит непосредственно внутри $root. */
+function elv_audit_direct_child(string $path, string $root): bool
+{
+    $real = elv_audit_real($path);
+    $rootReal = elv_audit_real($root);
+    if ($real === '' || $rootReal === '') {
+        return false;
+    }
+    return elv_audit_norm(dirname($real)) === $rootReal;
+}
+
+function elv_audit_size(int $bytes): string
+{
+    if ($bytes >= 1048576) {
+        return number_format($bytes / 1048576, 2, '.', ' ') . ' МБ';
+    }
+    if ($bytes >= 1024) {
+        return number_format($bytes / 1024, 0, '.', ' ') . ' КБ';
+    }
+    return $bytes . ' Б';
+}
+
+function elv_audit_rmtree(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if ($file->isDir() && !$file->isLink()) {
+            @rmdir($file->getPathname());
+        } else {
+            @unlink($file->getPathname());
+        }
+    }
+    @rmdir($dir);
+}
+
+function elv_audit_dirsize(string $dir): int
+{
+    if (!is_dir($dir)) {
+        return 0;
+    }
+    $total = 0;
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if ($file->isFile()) {
+            $total += (int)$file->getSize();
+        }
+    }
+    return $total;
+}
+
+function elv_audit_json(string $file): ?array
+{
+    if (!is_file($file)) {
+        return null;
+    }
+    $raw = @file_get_contents($file);
+    if ($raw === false || $raw === '') {
+        return null;
+    }
+    $data = json_decode($raw, true);
+    return is_array($data) ? $data : null;
+}
+
+function elv_audit_write_json(string $file, array $data): void
+{
+    // Пишем во временный файл и переименовываем: при обрыве процесса
+    // meta.json не остаётся битым.
+    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        return;
+    }
+    $tmp = $file . '.tmp.' . bin2hex(random_bytes(4));
+    if (@file_put_contents($tmp, $json) === false) {
+        return;
+    }
+    if (!@rename($tmp, $file)) {
+        @unlink($tmp);
+    }
+}
+
+/**
+ * Счётчик неудачных попыток входа: файл по IP в папке результатов.
+ * Раньше лимит жил в сессии, и сброс cookie снимал блокировку.
+ *
+ * @return array<string,array{fails:int,until:int}>
+ */
+function elv_audit_auth_read(string $file): array
+{
+    $data = elv_audit_json($file);
+    return is_array($data) ? $data : [];
+}
+
+/** @param array<string,array{fails:int,until:int}> $state */
+function elv_audit_auth_write(string $file, array $state): void
+{
+    // Старые записи не нужны: 500 IP более чем достаточно.
+    if (count($state) > 500) {
+        $state = array_slice($state, -500, null, true);
+    }
+    $tmp = $file . '.tmp.' . bin2hex(random_bytes(4));
+    $json = json_encode($state, JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        return;
+    }
+    if (@file_put_contents($tmp, $json, LOCK_EX) !== false) {
+        @rename($tmp, $file);
+    } else {
+        @unlink($tmp);
+    }
+}
+
+/**
+ * Путь к PHP CLI. В FPM и mod_php PHP_BINARY — это php-fpm или Apache,
+ * поэтому сначала смотрим PHP_BINDIR: там же лежит обычный php.
+ */
+function elv_audit_php_cli(): ?string
+{
+    $candidates = [];
+    $binDir = defined('PHP_BINDIR') ? PHP_BINDIR : '';
+    if ($binDir !== '') {
+        $candidates[] = $binDir . DIRECTORY_SEPARATOR . 'php';
+        $candidates[] = $binDir . DIRECTORY_SEPARATOR . 'php.exe';
+    }
+    if (in_array(PHP_SAPI, ['cli', 'cli-server', 'phpdbg'], true)) {
+        $candidates[] = PHP_BINARY;
+    }
+    if (DIRECTORY_SEPARATOR === '\\') {
+        foreach ((array)@glob('C:/laragon/bin/php/php-8.*', GLOB_ONLYDIR) as $dir) {
+            $candidates[] = $dir . '/php.exe';
+        }
+        $candidates[] = 'C:/xampp/php/php.exe';
+        $candidates[] = 'C:/php/php.exe';
+    } else {
+        foreach (['/usr/bin/php', '/usr/local/bin/php', '/opt/php/bin/php'] as $path) {
+            $candidates[] = $path;
+        }
+    }
+    foreach (array_unique($candidates) as $candidate) {
+        if ($candidate !== '' && is_file($candidate) && is_executable($candidate)) {
+            return $candidate;
+        }
+    }
+    if (function_exists('shell_exec')) {
+        $found = trim((string)@shell_exec('command -v php 2>/dev/null'));
+        if ($found !== '' && is_file($found) && is_executable($found)) {
+            return $found;
+        }
+    }
+    return null;
+}
+
+/** Вывод строк журнала по мере готовности; хвост без \n остаётся в буфере. */
+function elv_audit_flush_lines(string &$buffer, bool $force = false): void
+{
+    $last = strrpos($buffer, "\n");
+    if ($force) {
+        $out = $buffer;
+        $buffer = '';
+    } elseif ($last !== false) {
+        $out = substr($buffer, 0, $last + 1);
+        $buffer = substr($buffer, $last + 1);
+    } else {
+        return;
+    }
+    if ($out !== '') {
+        echo elv_audit_h($out);
+        @flush();
+    }
+}
+
+/**
+ * Запуск инструмента отдельным процессом PHP CLI с выводом в страницу.
+ * Возвращает код выхода; null — если процесс запустить нельзя.
+ *
+ * @param string[] $args
+ */
+function elv_audit_spawn(string $php, string $script, array $args, string $cwd): ?int
+{
+    if (!function_exists('proc_open')) {
+        return null;
+    }
+    if (DIRECTORY_SEPARATOR === '\\') {
+        // stream_select() с каналами proc_open на Windows не работает,
+        // поэтому там честнее запасной путь внутри страницы.
+        return null;
+    }
+    $command = array_merge([$php, $script], $args);
+    $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+    $process = @proc_open($command, $descriptors, $pipes, $cwd);
+    if (!is_resource($process)) {
+        return null;
+    }
+    stream_set_blocking($pipes[1], false);
+    stream_set_blocking($pipes[2], false);
+    $buffers = [1 => '', 2 => ''];
+    $deadline = time() + 3600;
+    $exitCode = null;
+    while (true) {
+        $read = [$pipes[1], $pipes[2]];
+        $write = null;
+        $except = null;
+        $ready = @stream_select($read, $write, $except, 0, 200000);
+        if ($ready > 0) {
+            foreach ($read as $stream) {
+                $index = $stream === $pipes[2] ? 2 : 1;
+                $chunk = @fread($stream, 8192);
+                if ($chunk !== false && $chunk !== '') {
+                    $buffers[$index] .= $chunk;
+                    if ($index === 2) {
+                        // Ошибки пишем сразу, пометив цветом.
+                        $text = $buffers[2];
+                        $buffers[2] = '';
+                        if ($text !== '') {
+                            echo '<span class="err">', elv_audit_h($text), '</span>';
+                            @flush();
+                        }
+                    } else {
+                        elv_audit_flush_lines($buffers[1]);
+                    }
+                }
+            }
+        }
+        $status = proc_get_status($process);
+        if (!$status['running']) {
+            $exitCode = (int)$status['exitcode'];
+            break;
+        }
+        if (time() > $deadline) {
+            @proc_terminate($process);
+            echo "\nОстановлено по времени (1 час).\n";
+            $exitCode = 124;
+            break;
+        }
+    }
+    foreach ([1, 2] as $index) {
+        $stream = $pipes[$index];
+        $rest = @stream_get_contents($stream);
+        if ($rest !== false && $rest !== '') {
+            $buffers[$index] .= $rest;
+        }
+        @fclose($stream);
+    }
+    elv_audit_flush_lines($buffers[1], true);
+    if ($buffers[2] !== '') {
+        echo '<span class="err">', elv_audit_h($buffers[2]), '</span>';
+    }
+    @proc_close($process);
+    return $exitCode;
+}
+
+/**
+ * Запасной путь: инструмент вызывается внутри страницы. Так работает, если
+ * хостинг запрещает proc_open. STDOUT/STDERR направляем в вывод страницы.
+ *
+ * @param string[] $args
+ */
+function elv_audit_inline(string $script, array $args): int
+{
+    if (!defined('STDOUT')) {
+        define('STDOUT', fopen('php://output', 'w'));
+    }
+    if (!defined('STDERR')) {
+        define('STDERR', STDOUT);
+    }
+    require_once $script;
+    $argv = array_merge([$script], $args);
+    $code = 1;
+    ob_start();
+    try {
+        if (str_ends_with($script, 'make-snapshot.php')) {
+            $code = elv_snapshot_main($argv);
+        } else {
+            $code = elv_report_main($argv);
+        }
+    } finally {
+        $text = (string)ob_get_clean();
+        if ($text !== '') {
+            echo elv_audit_h($text);
+            @flush();
+        }
+    }
+    return (int)$code;
+}
+
+/** Общий запуск: сначала отдельным процессом, иначе внутри страницы. */
+function elv_audit_run_tool(string $script, array $args, string $cwd): int
+{
+    $php = elv_audit_php_cli();
+    if ($php !== null) {
+        $code = elv_audit_spawn($php, $script, $args, $cwd);
+        if ($code !== null) {
+            return $code;
+        }
+    }
+    return elv_audit_inline($script, $args);
+}
+
+/** @return array<int,array<string,mixed>> */
+function elv_audit_runs(string $runsDir): array
+{
+    if (!is_dir($runsDir)) {
+        return [];
+    }
+    $runs = [];
+    foreach ((array)@scandir($runsDir) as $entry) {
+        if ($entry === '.' || $entry === '..' || !is_dir($runsDir . '/' . $entry)) {
+            continue;
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d+)?$/', $entry)) {
+            continue;
+        }
+        $path = $runsDir . '/' . $entry;
+        $meta = elv_audit_json($path . '/meta.json') ?? [];
+        $findings = elv_audit_json($path . '/findings.json');
+        $score = isset($findings['summary']['score'])
+            ? (int)$findings['summary']['score']
+            : (isset($meta['summary']['score']) ? (int)$meta['summary']['score'] : null);
+        $state = (string)($meta['state'] ?? '');
+        $metaTime = is_file($path . '/meta.json') ? (int)@filemtime($path . '/meta.json') : 0;
+        // FPM мог убить запрос: прогон навсегда оставался «выполняется».
+        if ($state === 'running' && $metaTime > 0 && $metaTime < time() - 7200) {
+            $state = 'stale';
+        }
+        // Размер каталога считается один раз и хранится в meta.json:
+        // иначе каждая загрузка страницы обходила бы все прогоны.
+        $size = isset($meta['size_bytes']) ? (int)$meta['size_bytes'] : elv_audit_dirsize($path);
+        if ($meta !== [] && !isset($meta['size_bytes']) && $state !== 'running') {
+            // Первый показ старого прогона: запоминаем размер, чтобы не считать
+            // его на каждой загрузке. Во время сборки файл ещё растёт — не пишем.
+            $meta['size_bytes'] = $size;
+            elv_audit_write_json($path . '/meta.json', $meta);
+            if ($metaTime > 0) {
+                // Иначе запись сбросит mtime, и «зависший» прогон снова
+                // станет «выполняется» ещё на два часа.
+                @touch($path . '/meta.json', $metaTime);
+            }
+        }
+        $runs[] = [
+            'name' => $entry,
+            'path' => $path,
+            'meta' => $meta,
+            'state' => $state,
+            'score' => $score,
+            'has_report' => is_file($path . '/report.html'),
+            'has_json' => is_file($path . '/findings.json'),
+            'has_archive' => is_file($path . '/bitrix-snapshot.tar.gz'),
+            'has_payload' => is_dir($path . '/bitrix-snapshot'),
+            'size' => $size,
+            'time' => (int)@filemtime($path),
+        ];
+    }
+    usort($runs, static fn(array $a, array $b): int => $b['time'] <=> $a['time']);
+    return array_slice($runs, 0, ELV_AUDIT_MAX_RUNS);
+}
+
+/** Распакованный снимок кладём рядом с архивом, отчёт копируем наверх. */
+function elv_audit_finalize_snapshot(string $runPath): void
+{
+    $staging = glob($runPath . '/.bitrix-snapshot-*', GLOB_ONLYDIR) ?: [];
+    $payload = $runPath . '/bitrix-snapshot';
+    foreach ($staging as $dir) {
+        if (is_dir($dir . '/bitrix-snapshot') && !is_dir($payload)) {
+            @rename($dir . '/bitrix-snapshot', $payload);
+        }
+        elv_audit_rmtree($dir);
+    }
+    foreach (['report.html' => 'report.html', 'findings.json' => 'data/findings.json'] as $to => $from) {
+        if (is_file($payload . '/' . $from)) {
+            @copy($payload . '/' . $from, $runPath . '/' . $to);
+        }
+    }
+}
+
+/** Отчёт по снимку; при необходимости снимок распаковывается из архива. */
+function elv_audit_prepare_report(string $runPath): string
+{
+    $payload = $runPath . '/bitrix-snapshot';
+    if (!is_dir($payload)) {
+        $archive = $runPath . '/bitrix-snapshot.tar.gz';
+        if (!is_file($archive)) {
+            throw new RuntimeException('В прогоне нет ни распакованного снимка, ни архива.');
+        }
+        echo "Распаковываю архив снимка...\n";
+        @flush();
+        $phar = new PharData($archive);
+        $phar->extractTo($runPath, null, true);
+    }
+    if (!is_file($payload . '/manifest.json')) {
+        throw new RuntimeException('В снимке нет manifest.json — это не снимок Elv Kit.');
+    }
+    return $payload;
+}
+
+// ---------------------------------------------------------------------------
+// Окружение: корень сайта, инструменты, папка результатов
+// ---------------------------------------------------------------------------
+
+if (PHP_VERSION_ID < 80000) {
+    http_response_code(500);
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><meta charset="utf-8"><p>Нужен PHP 8.0 или новее. Сейчас: ' . PHP_VERSION . '.</p>';
+    exit;
+}
+
+$siteRoot = '';
+foreach ([(string)($_SERVER['DOCUMENT_ROOT'] ?? ''), __DIR__] as $candidate) {
+    if ($candidate === '') {
+        continue;
+    }
+    $real = realpath($candidate);
+    if ($real !== false && is_dir($real . DIRECTORY_SEPARATOR . 'bitrix')) {
+        $siteRoot = elv_audit_norm($real);
+        break;
+    }
+}
+if ($siteRoot === '') {
+    http_response_code(500);
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><meta charset="utf-8"><p>Рядом нет папки bitrix/. Положите elv-audit.php в корень сайта, рядом с index.php.</p>';
+    exit;
+}
+
+$toolsDir = '';
+$toolCandidates = [];
+if (ELV_AUDIT_TOOLS_DIR !== '') {
+    $toolCandidates[] = ELV_AUDIT_TOOLS_DIR;
+}
+$toolCandidates[] = $siteRoot . '/elv-audit/tools';
+$toolCandidates[] = $siteRoot . '/tools/bitrix';
+$toolCandidates[] = elv_audit_norm(dirname($siteRoot)) . '/elv-audit/tools';
+$toolCandidates[] = elv_audit_norm(dirname($siteRoot)) . '/tools/bitrix';
+$toolCandidates[] = __DIR__ . '/elv-audit/tools';
+foreach ($toolCandidates as $candidate) {
+    $candidate = elv_audit_norm($candidate);
+    if (is_file($candidate . '/make-snapshot.php') && is_file($candidate . '/make-report.php')) {
+        $toolsDir = $candidate;
+        break;
+    }
+}
+
+$dataDir = '';
+$dataCandidates = [];
+if (ELV_AUDIT_DATA_DIR !== '') {
+    $dataCandidates[] = ELV_AUDIT_DATA_DIR;
+}
+$dataCandidates[] = elv_audit_norm(dirname($siteRoot)) . '/elv-audit-data';
+$dataCandidates[] = rtrim(sys_get_temp_dir(), '/\\') . '/elv-audit-data';
+foreach ($dataCandidates as $candidate) {
+    $candidate = elv_audit_norm($candidate);
+    if (!is_dir($candidate)) {
+        // 0700: на shared-хостинге сосед не должен читать архив с кодом сайта.
+        @mkdir($candidate, 0700, true);
+    }
+    if (is_dir($candidate) && is_writable($candidate)) {
+        $dataDir = $candidate;
+        break;
+    }
+}
+if ($dataDir !== '') {
+    @chmod($dataDir, 0700);
+    // Для Apache: прямой доступ к архивам и отчётам закрыт, даже если папка
+    // окажется внутри DOCUMENT_ROOT. На nginx файл безвреден.
+    $deny = $dataDir . '/.htaccess';
+    if (!is_file($deny)) {
+        @file_put_contents($deny, "Require all denied\nDeny from all\n");
+    }
+}
+$runsDir = $dataDir !== '' ? $dataDir . '/runs' : '';
+if ($runsDir !== '') {
+    @mkdir($runsDir, 0700, true);
+}
+
+// ---------------------------------------------------------------------------
+// Сессия и доступ
+// ---------------------------------------------------------------------------
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @ini_set('session.use_strict_mode', '1');
+    @session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    ]);
+    @session_name('elv_audit');
+    @session_start();
+}
+
+$authConfigured = ELV_AUDIT_KEY !== 'CHANGE_ME' && strlen(ELV_AUDIT_KEY) >= 12;
+$error = '';
+$self = (string)($_SERVER['SCRIPT_NAME'] ?? '/elv-audit.php');
+$method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
+
+// Простой сессии: два часа без запросов — снова вход. Раньше
+// $_SESSION['elv_audit_seen'] писался, но не проверялся.
+$logged = !empty($_SESSION['elv_audit_ok']);
+if ($logged) {
+    $seen = (int)($_SESSION['elv_audit_seen'] ?? 0);
+    if ($seen > 0 && $seen < time() - 7200) {
+        $_SESSION = [];
+        @session_destroy();
+        $logged = false;
+        $error = 'Сессия закрыта после двух часов простоя.';
+    } else {
+        $_SESSION['elv_audit_seen'] = time();
+    }
+}
+
+// Токен формы: нужен и для входа, и для действий после него.
+if (empty($_SESSION['elv_audit_csrf'])) {
+    $_SESSION['elv_audit_csrf'] = bin2hex(random_bytes(16));
+}
+$csrf = (string)$_SESSION['elv_audit_csrf'];
+
+$authFile = $dataDir !== '' ? $dataDir . '/auth.json' : '';
+$authState = $authFile !== '' ? elv_audit_auth_read($authFile) : [];
+$ipKey = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+
+if ($authConfigured && $method === 'POST' && ($_POST['action'] ?? '') === 'login') {
+    $entry = is_array($authState[$ipKey] ?? null) ? $authState[$ipKey] : ['fails' => 0, 'until' => 0];
+    $lockUntil = (int)($entry['until'] ?? 0);
+    $postToken = (string)($_POST['token'] ?? '');
+    if ($lockUntil > time()) {
+        $error = 'Слишком много попыток. Попробуйте через ' . (int)ceil(($lockUntil - time()) / 60) . ' мин.';
+    } elseif (!hash_equals($csrf, $postToken)) {
+        $error = 'Страница устарела. Обновите её и повторите.';
+    } elseif (hash_equals(ELV_AUDIT_KEY, (string)($_POST['key'] ?? ''))) {
+        unset($authState[$ipKey]);
+        if ($authFile !== '') {
+            elv_audit_auth_write($authFile, $authState);
+        }
+        @session_regenerate_id(true);
+        $_SESSION['elv_audit_ok'] = true;
+        $_SESSION['elv_audit_csrf'] = bin2hex(random_bytes(16));
+        $_SESSION['elv_audit_seen'] = time();
+        header('Location: ' . $self);
+        exit;
+    } else {
+        $entry['fails'] = (int)($entry['fails'] ?? 0) + 1;
+        if ($entry['fails'] >= 5) {
+            $entry['until'] = time() + 300;
+            $entry['fails'] = 0;
+            $error = 'Пять неудачных попыток. Вход закрыт на 5 минут.';
+        } else {
+            $error = 'Неверный ключ.';
+        }
+        $authState[$ipKey] = $entry;
+        if ($authFile !== '') {
+            elv_audit_auth_write($authFile, $authState);
+        }
+    }
+}
+
+$getDo = (string)($_GET['do'] ?? '');
+
+if ($logged && $getDo === 'logout') {
+    $_SESSION = [];
+    @session_destroy();
+    header('Location: ' . $self);
+    exit;
+}
+
+// ---------------------------------------------------------------------------
+// Скачивание файлов прогона (только после входа)
+// ---------------------------------------------------------------------------
+
+if ($logged && $getDo === 'download') {
+    $run = (string)($_GET['run'] ?? '');
+    $file = (string)($_GET['file'] ?? '');
+    $allowed = ['bitrix-snapshot.tar.gz', 'report.html', 'findings.json'];
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d+)?$/', $run)) {
+        http_response_code(404);
+        exit('Неизвестный прогон.');
+    }
+    $filePath = $runsDir . '/' . $run . '/' . $file;
+    if (!in_array($file, $allowed, true) || !is_file($filePath)) {
+        http_response_code(404);
+        exit('Файла нет.');
+    }
+    $real = realpath($filePath);
+    if ($real === false
+        || !elv_audit_inside(elv_audit_norm($real), elv_audit_norm($runsDir))
+        || !elv_audit_direct_child($filePath, $runsDir . '/' . $run)) {
+        http_response_code(404);
+        exit('Файла нет.');
+    }
+    $types = [
+        'bitrix-snapshot.tar.gz' => 'application/gzip',
+        'report.html' => 'text/html; charset=utf-8',
+        'findings.json' => 'application/json; charset=utf-8',
+    ];
+    header('Content-Type: ' . $types[$file]);
+    header('Content-Length: ' . filesize($real));
+    header('Content-Disposition: ' . ($file === 'report.html' ? 'inline' : 'attachment') . '; filename="' . $file . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+    header('X-Robots-Tag: noindex, nofollow');
+    if ($file === 'report.html') {
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'");
+    }
+    $handle = fopen($real, 'rb');
+    if ($handle !== false) {
+        // Сессия больше не нужна: не держим её на время передачи большого архива.
+        @session_write_close();
+        @set_time_limit(0);
+        while (!feof($handle)) {
+            echo fread($handle, 262144);
+            @flush();
+        }
+        fclose($handle);
+    }
+    exit;
+}
+
+// ---------------------------------------------------------------------------
+// Удаление прогона
+// ---------------------------------------------------------------------------
+
+if ($logged && $method === 'POST' && ($_POST['do'] ?? '') === 'delete') {
+    $runName = (string)($_POST['run'] ?? '');
+    if (!hash_equals($csrf, (string)($_POST['token'] ?? ''))) {
+        $error = 'Страница устарела. Обновите её и повторите.';
+    } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d+)?$/', $runName)) {
+        $error = 'Неизвестный прогон.';
+    } else {
+        $runPath = $runsDir . '/' . $runName;
+        if (elv_audit_direct_child($runPath, $runsDir) && is_dir($runPath)) {
+            elv_audit_rmtree($runPath);
+        }
+        header('Location: ' . $self);
+        exit;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Проверка запроса на снимок или отчёт (до вывода страницы)
+// ---------------------------------------------------------------------------
+
+$action = null;
+$postDo = (string)($_POST['do'] ?? '');
+if ($logged && $method === 'POST' && in_array($postDo, ['snapshot', 'report'], true)) {
+    if (!hash_equals($csrf, (string)($_POST['token'] ?? ''))) {
+        $error = 'Страница устарела. Обновите её и повторите.';
+    } elseif ($toolsDir === '') {
+        $error = 'Не найдены инструменты. Положите make-snapshot.php и make-report.php в elv-audit/tools/.';
+    } elseif ($runsDir === '' || !is_dir($runsDir) || !is_writable($runsDir)) {
+        $error = 'Папка результатов недоступна для записи.';
+    } else {
+        $action = ['kind' => $postDo, 'run' => (string)($_POST['run'] ?? '')];
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Разметка: общая оболочка
+// ---------------------------------------------------------------------------
+
+function elv_audit_css(): string
+{
+    return <<<'CSS'
+:root{--ink:#16181d;--muted:#5b6472;--line:#dde2ea;--bg:#f4f6f9;--card:#fff;--acc:#1f6feb;--ok:#1a7f37;--warn:#9a6700;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:26px 0 10px}
+p{margin:8px 0}
+a{color:var(--acc)}
+.muted{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+button,.btn{display:inline-block;border:1px solid transparent;border-radius:8px;background:var(--acc);color:#fff;font:inherit;font-weight:600;padding:10px 18px;cursor:pointer;text-decoration:none}
+button.ghost,.btn.ghost{background:#fff;color:var(--acc);border-color:#b9cdf0}
+button.small{padding:5px 10px;font-size:13px;font-weight:500}
+label{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px}
+label input{margin-top:3px}
+input[type=password],select{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+pre{background:#0f1420;color:#dbe4f3;border-radius:10px;padding:14px;overflow:auto;font:13px/1.45 ui-monospace,Consolas,"Courier New",monospace;white-space:pre-wrap;word-break:break-word}
+pre .err{color:#ffb4ab}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700}
+.badge.ok{background:#e7f6ec;color:var(--ok)}
+.badge.warn{background:#fff4d6;color:var(--warn)}
+.badge.bad{background:#fde8e6;color:var(--bad)}
+.badge.skip{background:#eef1f6;color:var(--muted)}
+.alert{border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px}
+.alert.bad{background:#fde8e6;color:#7a1a13;border:1px solid #f3c2bd}
+.alert.ok{background:#e7f6ec;color:#14532d;border:1px solid #bfe3c9}
+code{background:#eef1f6;border-radius:4px;padding:1px 5px;font:13px ui-monospace,Consolas,monospace}
+details{margin:10px 0}
+summary{cursor:pointer;color:var(--acc);font-size:14px}
+CSS;
+}
+
+function elv_audit_head(string $title, bool $stream = false): void
+{
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Robots-Tag: noindex, nofollow');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header('X-Frame-Options: DENY');
+    if ($stream) {
+        header('X-Accel-Buffering: no');
+        @ini_set('zlib.output_compression', '0');
+    }
+    echo '<!doctype html>', "\n", '<html lang="ru">', "\n", '<head>', "\n",
+        '<meta charset="utf-8">', "\n",
+        '<meta name="viewport" content="width=device-width, initial-scale=1">', "\n",
+        '<meta name="robots" content="noindex, nofollow">', "\n",
+        '<title>', elv_audit_h($title), '</title>', "\n",
+        '<style>', elv_audit_css(), '</style>', "\n",
+        '</head>', "\n", '<body>', "\n", '<main>', "\n";
+}
+
+function elv_audit_foot(): void
+{
+    echo '</main>', "\n", '</body>', "\n", '</html>', "\n";
+}
+
+// ---------------------------------------------------------------------------
+// Выполнение снимка или отчёта — с живым журналом
+// ---------------------------------------------------------------------------
+
+// Один прогон за раз: два параллельных снимка забьют диск и нагружают БД.
+// flock снимается сам, даже если FPM убьёт запрос.
+if ($action !== null) {
+    $lockHandle = $dataDir !== '' ? @fopen($dataDir . '/run.lock', 'c') : false;
+    if ($lockHandle !== false && !@flock($lockHandle, LOCK_EX | LOCK_NB)) {
+        $action = null;
+        $error = 'Уже выполняется другой прогон. Дождитесь его окончания и обновите страницу.';
+    }
+}
+
+if ($action !== null) {
+    $kind = $action['kind'];
+    @set_time_limit(0);
+    @ini_set('memory_limit', '512M');
+    ignore_user_abort(true);
+    @session_write_close();
+
+    if ($kind === 'snapshot') {
+        $stamp = date('Y-m-d_H-i-s');
+        $runPath = $runsDir . '/' . $stamp;
+        $suffix = 2;
+        while (is_dir($runPath)) {
+            $runPath = $runsDir . '/' . $stamp . '-' . $suffix++;
+        }
+        @mkdir($runPath, 0700, true);
+        $meta = [
+            'kind' => 'snapshot',
+            'state' => 'running',
+            'started' => date('c'),
+            'docroot' => $siteRoot,
+            'php' => PHP_VERSION,
+            'php_cli' => elv_audit_php_cli(),
+            'flags' => [],
+        ];
+        // Флаги пишем в meta.json до запуска: после прогона файл перечитывается.
+        foreach ([
+            'skip_db' => '--skip-db',
+            'skip_meta' => '--skip-meta',
+            'skip_runtime' => '--skip-runtime',
+            'no_report' => '--no-report',
+        ] as $field => $flag) {
+            if (!empty($_POST[$field])) {
+                $meta['flags'][] = $flag;
+            }
+        }
+    } else {
+        $runName = $action['run'];
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d+)?$/', $runName)
+            || !elv_audit_direct_child($runsDir . '/' . $runName, $runsDir)) {
+            $action = null;
+            $error = 'Выбранный прогон не найден.';
+            $kind = '';
+        } else {
+            $runPath = $runsDir . '/' . $runName;
+            $meta = elv_audit_json($runPath . '/meta.json') ?? [];
+            $meta['kind'] = $meta['kind'] ?? 'snapshot';
+            $meta['state'] = 'running';
+            $meta['report_started'] = date('c');
+        }
+    }
+
+    if ($action !== null) {
+        elv_audit_write_json($runPath . '/meta.json', $meta);
+        $runName = basename($runPath);
+
+        while (ob_get_level() > 0) {
+            @ob_end_flush();
+        }
+        elv_audit_head(($kind === 'snapshot' ? 'Снимок' : 'Отчёт') . ' — Elv Kit', true);
+        echo '<h1>', $kind === 'snapshot' ? 'Снимок сайта' : 'Отчёт по снимку', '</h1>',
+            '<p class="muted">Сайт <code>', elv_audit_h($siteRoot), '</code> · прогон <code>', elv_audit_h($runName), '</code></p>',
+            '<pre id="log">';
+        @flush();
+
+        $exitCode = 1;
+        try {
+            if ($kind === 'snapshot') {
+                $args = [
+                    '--docroot=' . $siteRoot,
+                    '--out=' . $runPath . '/bitrix-snapshot.tar.gz',
+                    '--keep',
+                    // Сама страница с ключом и её инструменты в снимок не попадают.
+                    '--exclude=' . __FILE__,
+                    '--exclude=' . $toolsDir,
+                ];
+                // Если инструменты лежат в elv-audit/tools, убираем и пустую папку.
+                $toolsParent = dirname($toolsDir);
+                if (basename($toolsParent) === 'elv-audit') {
+                    $args[] = '--exclude=' . $toolsParent;
+                }
+                // Папка результатов может оказаться внутри DOCUMENT_ROOT — тогда
+                // прошлые прогоны в снимок не попадают.
+                if ($dataDir !== '' && elv_audit_inside(elv_audit_real($dataDir), $siteRoot)) {
+                    $args[] = '--exclude=' . $dataDir;
+                }
+                foreach ([
+                    'skip_db' => '--skip-db',
+                    'skip_meta' => '--skip-meta',
+                    'skip_runtime' => '--skip-runtime',
+                    'no_report' => '--no-report',
+                ] as $field => $flag) {
+                    if (!empty($_POST[$field])) {
+                        // В meta.json флаги уже записаны до запуска — второй раз не добавляем.
+                        $args[] = $flag;
+                    }
+                }
+                $exitCode = elv_audit_run_tool($toolsDir . '/make-snapshot.php', $args, $toolsDir);
+                if ($exitCode === 0) {
+                    elv_audit_finalize_snapshot($runPath);
+                }
+            } else {
+                $payload = elv_audit_prepare_report($runPath);
+                $exitCode = elv_audit_run_tool(
+                    $toolsDir . '/make-report.php',
+                    ['--snapshot=' . $payload],
+                    $toolsDir
+                );
+                foreach (['report.html' => 'report.html', 'findings.json' => 'data/findings.json'] as $to => $from) {
+                    if (is_file($payload . '/' . $from)) {
+                        @copy($payload . '/' . $from, $runPath . '/' . $to);
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            echo '<span class="err">', elv_audit_h($e->getMessage()), "</span>\n";
+            $exitCode = 1;
+        }
+
+        echo '</pre>';
+
+        $meta = elv_audit_json($runPath . '/meta.json') ?? $meta;
+        $findings = elv_audit_json($runPath . '/findings.json');
+        $meta['state'] = $exitCode === 0 ? 'done' : 'failed';
+        $meta['code'] = $exitCode;
+        $meta['finished'] = date('c');
+        if (isset($findings['summary'])) {
+            $meta['summary'] = $findings['summary'];
+        }
+        $meta['size_bytes'] = elv_audit_dirsize($runPath);
+        elv_audit_write_json($runPath . '/meta.json', $meta);
+
+        $download = $self . '?do=download&run=' . rawurlencode($runName) . '&file=';
+        $sum = $meta['summary'] ?? null;
+        echo '<div class="card">';
+        if ($exitCode === 0) {
+            echo '<div class="alert ok">Готово.';
+            if (is_array($sum)) {
+                echo ' Оценка <strong>', (int)$sum['score'], '/100</strong> (критично ',
+                    (int)$sum['critical'], ', внимание ', (int)$sum['warning'], ', к сведению ', (int)$sum['info'],
+                    '; проверок ', (int)$sum['checks'], ', в норме ', (int)$sum['checks_ok'], ').';
+            }
+            echo '</div>';
+        } else {
+            echo '<div class="alert bad">Инструмент завершился с кодом ', (int)$exitCode,
+                '. Журнал выше, частичные файлы остались в папке прогона.</div>';
+        }
+        echo '<div class="row">';
+        if (is_file($runPath . '/report.html')) {
+            echo '<a class="btn" target="_blank" rel="noopener" href="', elv_audit_h($download . 'report.html'), '">Открыть report.html</a>';
+        }
+        if (is_file($runPath . '/findings.json')) {
+            echo '<a class="btn ghost" href="', elv_audit_h($download . 'findings.json'), '">findings.json</a>';
+        }
+        if (is_file($runPath . '/bitrix-snapshot.tar.gz')) {
+            echo '<a class="btn ghost" href="', elv_audit_h($download . 'bitrix-snapshot.tar.gz'), '">Архив снимка</a>';
+        }
+        echo '</div><p class="muted">Папка прогона: <code>', elv_audit_h($runPath), '</code></p></div>';
+
+        echo '<p><a class="btn ghost" href="', elv_audit_h($self), '">Вернуться к списку</a></p>';
+        elv_audit_foot();
+        exit;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Основная страница
+// ---------------------------------------------------------------------------
+
+$runs = $logged ? elv_audit_runs($runsDir) : [];
+$totalSize = 0;
+foreach ($runs as $run) {
+    $totalSize += $run['size'];
+}
+$phpCli = $logged ? elv_audit_php_cli() : null;
+
+elv_audit_head('Снимок и отчёт — Elv Kit');
+?>
+<h1>Снимок и отчёт по сайту</h1>
+<p class="muted">1С-Битрикс · корень сайта <code><?= $logged ? elv_audit_h($siteRoot) : 'скрыт до входа' ?></code></p>
+
+<?php if (!$authConfigured): ?>
+    <div class="card">
+        <h2 style="margin-top:0">Страница закрыта до настройки ключа</h2>
+        <p>Откройте <code>elv-audit.php</code> на сервере и замените в начале файла строку:</p>
+        <pre>const ELV_AUDIT_KEY = 'CHANGE_ME';</pre>
+        <p>на свой ключ — не короче 12 символов, например:</p>
+        <pre>const ELV_AUDIT_KEY = '<?= elv_audit_h(bin2hex(random_bytes(16))) ?>';</pre>
+        <p class="muted">Пока ключ не задан, страница ничего не показывает и ничего не запускает. Ключ хранится только в файле и на сервер не уходит.</p>
+    </div>
+<?php elseif (!$logged): ?>
+    <div class="card" style="max-width:520px">
+        <h2 style="margin-top:0">Вход</h2>
+        <?php if ($error !== ''): ?><div class="alert bad"><?= elv_audit_h($error) ?></div><?php endif; ?>
+        <form method="post">
+            <input type="hidden" name="action" value="login">
+            <input type="hidden" name="token" value="<?= elv_audit_h($csrf) ?>">
+            <p><input type="password" name="key" placeholder="Ключ доступа" autofocus autocomplete="current-password"></p>
+            <button type="submit">Войти</button>
+        </form>
+    </div>
+<?php else: ?>
+    <?php if ($error !== ''): ?><div class="alert bad"><?= elv_audit_h($error) ?></div><?php endif; ?>
+
+    <div class="row" style="justify-content:space-between">
+        <span class="muted">PHP <?= elv_audit_h(PHP_VERSION) ?> · <?= elv_audit_h(PHP_SAPI) ?> ·
+            <?= $phpCli !== null ? 'CLI найден' : 'CLI не найден — запуск внутри страницы' ?></span>
+        <a class="btn ghost small" href="<?= elv_audit_h($self) ?>">Обновить</a>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2 style="margin-top:0">1. Снимок</h2>
+            <p class="muted">Код сайта, дерево файлов, проверка секретов, метаданные, схема БД и настроечный слой. В конце сразу собирается отчёт.</p>
+            <form method="post">
+                <input type="hidden" name="do" value="snapshot">
+                <input type="hidden" name="token" value="<?= elv_audit_h($csrf) ?>">
+                <details>
+                    <summary>Если база или командная строка недоступны</summary>
+                    <label><input type="checkbox" name="skip_db"> без схемы БД <span class="muted">— mysqldump не запускается</span></label>
+                    <label><input type="checkbox" name="skip_meta"> без метаданных <span class="muted">— если ядро Битрикса не грузится</span></label>
+                    <label><input type="checkbox" name="skip_runtime"> без настроечного слоя</label>
+                    <label><input type="checkbox" name="no_report"> без отчёта <span class="muted">— собрать отдельно кнопкой 2</span></label>
+                </details>
+                <p class="muted">Если в коде найдутся секреты, снимок не упакуется: сборка секретов из веба не отключается. На стенде — запустите <code>make-snapshot.php --no-secret-check</code> в CLI.</p>
+                <p><button type="submit">Сделать снимок</button></p>
+                <p class="muted">Большой сайт собирается минутами. Не закрывайте вкладку до конца журнала.</p>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-top:0">2. Отчёт</h2>
+            <p class="muted">Читает готовый снимок и делает <code>report.html</code> и <code>findings.json</code>. К базе и серверу не обращается.</p>
+            <?php if (!$runs): ?>
+                <p class="muted">Пока нет ни одного прогона. Сначала сделайте снимок.</p>
+            <?php else: ?>
+                <form method="post">
+                    <input type="hidden" name="do" value="report">
+                    <input type="hidden" name="token" value="<?= elv_audit_h($csrf) ?>">
+                    <p><select name="run">
+                        <?php foreach ($runs as $i => $run): ?>
+                            <option value="<?= elv_audit_h($run['name']) ?>"<?= $i === 0 ? ' selected' : '' ?>>
+                                <?= elv_audit_h($run['name']) ?><?= $run['has_report'] ? ' — отчёт есть' : ' — без отчёта' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select></p>
+                    <p><button type="submit">Собрать отчёт</button></p>
+                </form>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <h2>Прогоны <span class="muted">— <?= count($runs) ?>, всего <?= elv_audit_h(elv_audit_size($totalSize)) ?></span></h2>
+    <div class="card" style="padding:6px 10px">
+        <?php if (!$runs): ?>
+            <p class="muted" style="padding:10px">Пока пусто.</p>
+        <?php else: ?>
+            <table>
+                <thead><tr><th>Когда</th><th>Оценка</th><th>Файлы</th><th>Размер</th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($runs as $run):
+                    $score = $run['score'];
+                    $badge = $score === null ? 'skip' : ($score >= 85 ? 'ok' : ($score >= 60 ? 'warn' : 'bad'));
+                    $state = (string)($run['state'] ?? '');
+                    $dl = $self . '?do=download&run=' . rawurlencode($run['name']) . '&file=';
+                    ?>
+                    <tr>
+                        <td>
+                            <strong><?= elv_audit_h($run['name']) ?></strong>
+                            <?php if ($state === 'failed'): ?><br><span class="badge bad">ошибка</span><?php endif; ?>
+                            <?php if ($state === 'running'): ?><br><span class="badge warn">выполняется</span><?php endif; ?>
+                            <?php if ($state === 'stale'): ?><br><span class="badge warn">прерван</span><?php endif; ?>
+                        </td>
+                        <td><?= $score !== null ? '<span class="badge ' . $badge . '">' . $score . '/100</span>' : '<span class="muted">—</span>' ?></td>
+                        <td>
+                            <?php if ($run['has_report']): ?><a href="<?= elv_audit_h($dl . 'report.html') ?>" target="_blank" rel="noopener">отчёт</a><?php endif; ?>
+                            <?php if ($run['has_json']): ?> · <a href="<?= elv_audit_h($dl . 'findings.json') ?>">json</a><?php endif; ?>
+                            <?php if ($run['has_archive']): ?> · <a href="<?= elv_audit_h($dl . 'bitrix-snapshot.tar.gz') ?>">архив</a><?php endif; ?>
+                            <?php if (!$run['has_report'] && $run['has_payload']): ?>
+                                <form method="post" style="display:inline">
+                                    <input type="hidden" name="do" value="report">
+                                    <input type="hidden" name="token" value="<?= elv_audit_h($csrf) ?>">
+                                    <input type="hidden" name="run" value="<?= elv_audit_h($run['name']) ?>">
+                                    <button class="small ghost" type="submit">собрать отчёт</button>
+                                </form>
+                            <?php endif; ?>
+                        </td>
+                        <td class="muted"><?= elv_audit_h(elv_audit_size($run['size'])) ?></td>
+                        <td>
+                            <form method="post" onsubmit="return confirm('Удалить прогон <?= elv_audit_h($run['name']) ?>?')">
+                                <input type="hidden" name="do" value="delete">
+                                <input type="hidden" name="token" value="<?= elv_audit_h($csrf) ?>">
+                                <input type="hidden" name="run" value="<?= elv_audit_h($run['name']) ?>">
+                                <button class="small ghost" type="submit">удалить</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </div>
+
+    <div class="card">
+        <p style="margin:0"><strong>Где что лежит.</strong> Инструменты: <code><?= elv_audit_h($toolsDir !== '' ? $toolsDir : 'не найдены') ?></code>.
+            Результаты: <code><?= elv_audit_h($dataDir !== '' ? $dataDir : 'нет папки для записи') ?></code>.
+            <?= $dataDir !== '' && elv_audit_inside(elv_audit_real($dataDir), $siteRoot) ? 'Папка результатов внутри DOCUMENT_ROOT — файлы доступны по прямой ссылке, лучше вынести её наружу.' : 'Папка результатов вне DOCUMENT_ROOT, по прямой ссылке файлы не открываются.' ?></p>
+        <p class="muted" style="margin:10px 0 0">Ключ задан в файле страницы. После работы удалите <code>elv-audit.php</code> и папку <code>elv-audit/</code> с сервера — снимок содержит код сайта. <a href="<?= elv_audit_h($self) ?>?do=logout">Выйти</a></p>
+    </div>
+<?php endif; ?>
+<?php
+elv_audit_foot();
+
+===== FILE: tools/bitrix/snapshot-report.bat =====
+
+@echo off
+setlocal EnableExtensions
+chcp 65001 >nul
+
+rem ============================================================================
+rem  Снимок 1С-Битрикс + HTML-отчёт одной кнопкой.
+rem
+rem  Запуск:
+rem    1) перетащить папку сайта (где лежит bitrix\) на этот файл;
+rem    2) или запустить двойным щелчком — путь спросят один раз и запомнят;
+rem    3) или указать путь: snapshot-report.bat "D:\site".
+rem
+rem  Результат: tools\bitrix\snapshots\<дата_время>\
+rem    report.html                  отчёт для человека
+rem    findings.json                те же проверки для машины
+rem    bitrix-snapshot.tar.gz       полный снимок
+rem    bitrix-snapshot\            распакованная копия снимка
+rem
+rem  Дополнительные аргументы make-snapshot.php — через переменную:
+rem    set SNAPSHOT_ARGS=--skip-db
+rem  Не открывать отчёт: set NO_OPEN=1
+rem  Не ждать нажатия клавиши: set NO_PAUSE=1
+rem ============================================================================
+
+set "HERE=%~dp0"
+if defined BITRIX_SNAPSHOT_DIR (
+    set "SNAP_DIR=%BITRIX_SNAPSHOT_DIR%"
+) else (
+    set "SNAP_DIR=%HERE%snapshots"
+)
+set "CFG=%LOCALAPPDATA%\ElvBitrix\snapshot-docroot.txt"
+
+rem --- 1. Корень сайта: аргумент, переменная, сохранённый путь, текущий каталог.
+set "DOCROOT=%~1"
+if not defined DOCROOT if defined BITRIX_DOCROOT set "DOCROOT=%BITRIX_DOCROOT%"
+if not defined DOCROOT if exist "%CFG%" set /p "DOCROOT="<"%CFG%"
+if not defined DOCROOT if exist "%CD%\bitrix\" set "DOCROOT=%CD%"
+if not defined DOCROOT (
+    echo.
+    echo Папка сайта не указана.
+    echo Перетащите папку сайта на этот файл или введите путь вручную.
+    echo.
+    set /p "DOCROOT=Корень сайта, где лежит bitrix: "
+)
+if not defined DOCROOT goto :no_docroot
+set "DOCROOT=%DOCROOT:"=%"
+if "%DOCROOT:~-1%"=="\" if not "%DOCROOT:~1,2%"==":\" set "DOCROOT=%DOCROOT:~0,-1%"
+if not exist "%DOCROOT%\bitrix\" goto :bad_docroot
+
+if not defined BITRIX_SNAPSHOT_NO_SAVE (
+    if not exist "%LOCALAPPDATA%\ElvBitrix" mkdir "%LOCALAPPDATA%\ElvBitrix" >nul 2>&1
+    >"%CFG%" echo %DOCROOT% 2>nul
+)
+
+rem --- 2. PHP: PATH, рядом с инструментами, Laragon, XAMPP, стандартные каталоги.
+set "PHP_EXE="
+for /f "delims=" %%P in ('where php.exe 2^>nul') do if not defined PHP_EXE set "PHP_EXE=%%P"
+if not defined PHP_EXE if exist "%HERE%php\php.exe" set "PHP_EXE=%HERE%php\php.exe"
+if not defined PHP_EXE for /d %%D in ("C:\laragon\bin\php\php-8.*") do if not defined PHP_EXE if exist "%%~fD\php.exe" set "PHP_EXE=%%~fD\php.exe"
+if not defined PHP_EXE if exist "C:\xampp\php\php.exe" set "PHP_EXE=C:\xampp\php\php.exe"
+if not defined PHP_EXE if exist "C:\php\php.exe" set "PHP_EXE=C:\php\php.exe"
+if not defined PHP_EXE if exist "%ProgramFiles%\PHP\php.exe" set "PHP_EXE=%ProgramFiles%\PHP\php.exe"
+if not defined PHP_EXE if exist "%ProgramFiles(x86)%\PHP\php.exe" set "PHP_EXE=%ProgramFiles(x86)%\PHP\php.exe"
+if not defined PHP_EXE goto :no_php
+
+"%PHP_EXE%" -r "exit(PHP_VERSION_ID >= 80000 ? 0 : 1);" >nul 2>&1
+if errorlevel 1 goto :bad_php
+
+"%PHP_EXE%" -r "exit((extension_loaded('mysqli') && extension_loaded('mbstring') && extension_loaded('json')) ? 0 : 1);" >nul 2>&1
+if errorlevel 1 echo Внимание: в PHP CLI нет mysqli/mbstring/json — снимок БД может не собраться.
+
+rem --- 3. Папка запуска: <tools>\snapshots\<дата_время>.
+set "STAMP="
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-mm-ss"`) do set "STAMP=%%I"
+if not defined STAMP set "STAMP=%RANDOM%"
+set "RUN=%SNAP_DIR%\%STAMP%"
+mkdir "%RUN%" >nul 2>&1
+if not exist "%RUN%" goto :no_out
+
+echo.
+echo Сайт:   %DOCROOT%
+echo PHP:    %PHP_EXE%
+echo Папка:  %RUN%
+echo.
+
+rem --- 4. Снимок. make-snapshot.php сам вызывает make-report.php.
+"%PHP_EXE%" "%HERE%make-snapshot.php" --docroot="%DOCROOT%" --out="%RUN%\bitrix-snapshot.tar.gz" %SNAPSHOT_ARGS%
+if errorlevel 1 goto :snapshot_failed
+
+rem --- 5. Распаковка: отчёт и снимок рядом, без ручного tar.
+where tar >nul 2>&1
+if errorlevel 1 (
+    "%PHP_EXE%" -r "$p=new PharData($argv[1]); $p->extractTo($argv[2]);" "%RUN%\bitrix-snapshot.tar.gz" "%RUN%"
+) else (
+    tar -xzf "%RUN%\bitrix-snapshot.tar.gz" -C "%RUN%"
+)
+if errorlevel 1 goto :extract_failed
+
+rem --- 6. Если отчёт отключён (--no-report в SNAPSHOT_ARGS), собрать отдельно.
+if not exist "%RUN%\bitrix-snapshot\report.html" (
+    echo Отчёт не найден в снимке — собираю отдельно...
+    "%PHP_EXE%" "%HERE%make-report.php" --snapshot="%RUN%\bitrix-snapshot"
+    if errorlevel 1 goto :report_failed
+)
+
+if not exist "%RUN%\bitrix-snapshot\report.html" goto :no_report
+copy /Y "%RUN%\bitrix-snapshot\report.html" "%RUN%\report.html" >nul
+if exist "%RUN%\bitrix-snapshot\data\findings.json" copy /Y "%RUN%\bitrix-snapshot\data\findings.json" "%RUN%\findings.json" >nul
+
+echo.
+echo Готово.
+echo Отчёт:  %RUN%\report.html
+if exist "%RUN%\findings.json" echo JSON:   %RUN%\findings.json
+echo Снимок: %RUN%\bitrix-snapshot.tar.gz
+echo Папка:  %RUN%
+if /I not "%NO_OPEN%"=="1" start "" "%RUN%\report.html"
+if /I not "%NO_PAUSE%"=="1" pause
+exit /b 0
+
+:no_docroot
+echo.
+echo Ошибка: не указан корень сайта.
+goto :fail
+
+:bad_docroot
+echo.
+echo Ошибка: в "%DOCROOT%" нет папки bitrix\.
+echo Укажите каталог, в котором лежит bitrix\ (обычно это корень сайта).
+goto :fail
+
+:no_php
+echo.
+echo Ошибка: не найден php.exe.
+echo Установите PHP 8.0+ или добавьте его каталог в PATH.
+goto :fail
+
+:bad_php
+echo.
+echo Ошибка: нужен PHP 8.0 или новее.
+"%PHP_EXE%" -v
+goto :fail
+
+:no_out
+echo.
+echo Ошибка: не удалось создать папку для снимка: %RUN%
+echo Проверьте права на запись или задайте BITRIX_SNAPSHOT_DIR.
+goto :fail
+
+:snapshot_failed
+echo.
+echo Ошибка: снимок не собран. Код выхода: %ERRORLEVEL%
+echo Частые причины: нет доступа к БД, неверный --docroot, секреты в коде (--no-secret-check).
+goto :fail
+
+:extract_failed
+echo.
+echo Ошибка: не удалось распаковать архив снимка.
+echo Архив остался здесь: %RUN%\bitrix-snapshot.tar.gz
+goto :fail
+
+:report_failed
+echo.
+echo Ошибка: отчёт не собран.
+goto :fail
+
+:no_report
+echo.
+echo Ошибка: в снимке нет report.html.
+goto :fail
+
+:fail
+if /I not "%NO_PAUSE%"=="1" pause
+exit /b 1
+
+===== FILE: tools/bitrix/make-pdf.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * PDF из готового report.html: печать через headless Chrome, Edge или Chromium.
+ *
+ *   php tools/bitrix/make-pdf.php --html=snapshot-2026-12-15/bitrix-snapshot/report.html
+ *   php tools/bitrix/make-pdf.php --html=… --pdf=… --browser="C:\…\chrome.exe"
+ *
+ * По умолчанию PDF кладётся рядом с HTML и заменяет прежний файл. Скрипт ничего
+ * не правит в отчёте: только печатает страницу в PDF и проверяет, что файл
+ * получился (сигнатура %PDF, размер).
+ *
+ * Код выхода: 0 — PDF собран, 1 — браузер не найден или печать не удалась,
+ * 2 — неверные аргументы.
+ */
+
+$root = dirname(__DIR__);
+$options = ['html' => '', 'pdf' => '', 'browser' => '', 'quiet' => false];
+foreach (array_slice($argv, 1) as $arg) {
+    if (str_starts_with($arg, '--html=')) {
+        $options['html'] = substr($arg, strlen('--html='));
+    } elseif (str_starts_with($arg, '--pdf=')) {
+        $options['pdf'] = substr($arg, strlen('--pdf='));
+    } elseif (str_starts_with($arg, '--browser=')) {
+        $options['browser'] = substr($arg, strlen('--browser='));
+    } elseif ($arg === '--quiet') {
+        $options['quiet'] = true;
+    } elseif ($arg === '--help' || $arg === '-h') {
+        echo 'php tools/bitrix/make-pdf.php --html=ФАЙЛ [--pdf=ФАЙЛ] [--browser=ПУТЬ] [--quiet]' . PHP_EOL;
+        exit(0);
+    } else {
+        fwrite(STDERR, 'Неизвестный аргумент: ' . $arg . PHP_EOL);
+        exit(2);
+    }
+}
+
+if ($options['html'] === '') {
+    fwrite(STDERR, 'Не указан --html=ФАЙЛ' . PHP_EOL);
+    exit(2);
+}
+
+$html = $options['html'];
+if (!is_file($html)) {
+    fwrite(STDERR, 'Нет файла отчёта: ' . $html . PHP_EOL);
+    exit(1);
+}
+$html = (string)realpath($html);
+$pdf = $options['pdf'] !== ''
+    ? $options['pdf']
+    : (string)preg_replace('/\.html?$/i', '', $html) . '.pdf';
+
+/** Кандидаты на браузер: сначала --browser, потом переменная окружения, потом типовые пути. */
+function pdf_browsers(string $explicit): array
+{
+    $list = [];
+    if ($explicit !== '') {
+        $list[] = $explicit;
+    }
+    $env = getenv('ELV_BROWSER');
+    if (is_string($env) && trim($env) !== '') {
+        $list[] = $env;
+    }
+    $programFiles = getenv('ProgramFiles');
+    $programFilesX86 = getenv('ProgramFiles(x86)');
+    $localAppData = getenv('LOCALAPPDATA');
+    foreach ([$programFiles, $programFilesX86] as $base) {
+        if (!is_string($base) || $base === '') {
+            continue;
+        }
+        $list[] = $base . '\\Google\\Chrome\\Application\\chrome.exe';
+        $list[] = $base . '\\Microsoft\\Edge\\Application\\msedge.exe';
+    }
+    if (is_string($localAppData) && $localAppData !== '') {
+        $list[] = $localAppData . '\\Google\\Chrome\\Application\\chrome.exe';
+    }
+    $list = array_merge($list, [
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/microsoft-edge',
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    ]);
+    return $list;
+}
+
+$browser = '';
+foreach (pdf_browsers($options['browser']) as $candidate) {
+    if ($candidate !== '' && is_file($candidate)) {
+        $browser = $candidate;
+        break;
+    }
+}
+if ($browser === '') {
+    fwrite(STDERR, 'Браузер не найден. Укажите --browser=ПУТЬ или ELV_BROWSER.' . PHP_EOL);
+    exit(1);
+}
+
+$pdfDir = dirname($pdf);
+if (!is_dir($pdfDir) && !@mkdir($pdfDir, 0777, true) && !is_dir($pdfDir)) {
+    fwrite(STDERR, 'Не удалось создать каталог: ' . $pdfDir . PHP_EOL);
+    exit(1);
+}
+
+$url = 'file:///' . ltrim(str_replace('\\', '/', $html), '/');
+$profile = rtrim(sys_get_temp_dir(), '/\\') . '/elv-pdf-' . bin2hex(random_bytes(4));
+@mkdir($profile, 0777, true);
+$command = [
+    $browser,
+    '--headless=new',
+    '--disable-gpu',
+    '--hide-scrollbars',
+    '--no-pdf-header-footer',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--virtual-time-budget=5000',
+    '--user-data-dir=' . $profile,
+    '--print-to-pdf=' . $pdf,
+    $url,
+];
+
+/** Удаляет временный профиль браузера. */
+function pdf_rm(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $file) {
+        $file->isDir() && !$file->isLink() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
+    }
+    @rmdir($dir);
+}
+
+$descriptors = [
+    1 => ['pipe', 'w'],
+    2 => ['pipe', 'w'],
+];
+$process = @proc_open($command, $descriptors, $pipes);
+if (!is_resource($process)) {
+    pdf_rm($profile);
+    fwrite(STDERR, 'Не удалось запустить браузер: ' . $browser . PHP_EOL);
+    exit(1);
+}
+$stdout = (string)stream_get_contents($pipes[1]);
+$stderr = (string)stream_get_contents($pipes[2]);
+fclose($pipes[1]);
+fclose($pipes[2]);
+$code = proc_close($process);
+pdf_rm($profile);
+
+$ok = is_file($pdf);
+if ($ok) {
+    $handle = @fopen($pdf, 'rb');
+    $head = $handle !== false ? (string)fread($handle, 5) : '';
+    if ($handle !== false) {
+        fclose($handle);
+    }
+    $ok = $head === '%PDF-' && filesize($pdf) > 1024;
+}
+
+if (!$ok || $code !== 0) {
+    $reason = trim($stdout . PHP_EOL . $stderr);
+    if ($reason === '') {
+        $reason = 'код ' . $code;
+    }
+    fwrite(STDERR, 'PDF не собран: ' . mb_substr($reason, 0, 500) . PHP_EOL);
+    exit(1);
+}
+
+if (!$options['quiet']) {
+    echo 'PDF: ' . $pdf . ' (' . number_format((int)filesize($pdf) / 1024, 1, ',', ' ') . ' КБ)' . PHP_EOL;
+    echo 'Отчёт: ' . $html . PHP_EOL;
+}
+exit(0);

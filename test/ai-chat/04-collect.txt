@@ -1,0 +1,3107 @@
+# Сбор снимка: оркестратор, метаданные и настройки
+
+Срез: 16.12.2026. Коммит: `58c8844`.
+
+===== FILE: tools/bitrix/make-snapshot.php =====
+
+<?php
+/**
+ * Сборка компактного снимка живого сайта на 1С-Битрикс для ИИ-разбора.
+ *
+ * Запуск только из CLI. Скрипт не кладётся в DOCUMENT_ROOT: его копируют
+ * во временный каталог (или запускают в контейнере) и указывают --docroot=.
+ *
+ * Что внутри архива:
+ *   bitrix_metadata.json  версия ядра, модули, инфоблоки/свойства, HL-блоки,
+ *                         сайты, шаблоны;
+ *   db_schema.sql         только DDL (без INSERT), через mysqldump или SHOW CREATE TABLE;
+ *   data/runtime.json     настроечный слой: активный шаблон (b_site_template),
+ *                         опции безопасности/кеша (b_option, белый список),
+ *                         чек-лист «Безопасность» и счётчики b_sec_*,
+ *                         агенты (b_agent), события (b_module_to_module),
+ *                         robots.txt, sitemap, .htaccess, структура .settings.php;
+ *   code/local/           кастомный код local/ без кеша, логов и медиа;
+ *   code/bitrix/templates/ пользовательские шаблоны (без .default и системных);
+ *   code/bitrix/php_interface/ старый php_interface без dbconn.php/after_connect;
+ *   code/public/          публичные PHP, меню, .htaccess, urlrewrite.php,
+ *                         robots.txt, sitemap.xml, sw.js, manifest.webmanifest,
+ *                         offline.html, composer.json/lock;
+ *   file_tree.txt         дерево файлов снимка кода;
+ *   manifest.json         что и сколько собрано.
+ *
+ * Пример:
+ *   php make-snapshot.php --docroot=/var/www/html --out=/tmp/bitrix-snapshot.tar.gz
+ *
+ * Файл работает и как библиотека: elv-audit.php вызывает elv_snapshot_main()
+ * внутри веб-процесса, если хостинг запрещает proc_open. Отдельный вход —
+ * только при прямом запуске файла (проверка SCRIPT_FILENAME внизу).
+ */
+
+require_once __DIR__ . '/export-meta.php';
+require_once __DIR__ . '/export-runtime.php';
+require_once __DIR__ . '/make-report.php';
+
+// Служебные каталоги Битрикса и мусор: исключаем конкретные пути, а не любое
+// имя сегмента. Иначе local/modules/vendor/lib/cache/ с настоящими классами
+// молча пропадал из снимка (замечание рецензии 15.12.2026).
+const ELV_SNAPSHOT_SKIP_DIRS = [
+    'local/cache',
+    'local/managed_cache',
+    'local/tmp',
+    'local/node_modules',
+    'local/.git',
+    'local/.svn',
+    'bitrix/cache',
+    'bitrix/managed_cache',
+    'bitrix/stack_cache',
+    'bitrix/tmp',
+];
+// Эти имена не бывают кодом проекта ни на какой глубине.
+const ELV_SNAPSHOT_SKIP_SEGMENTS = ['node_modules', '.git', '.svn'];
+const ELV_SNAPSHOT_SKIP_FILES = [
+    '.env', '.settings.php', 'dbconn.php', '.DS_Store', 'thumbs.db',
+];
+const ELV_SNAPSHOT_SKIP_EXT = [
+    // секреты и дампы
+    'log', 'sql', 'gz', 'tgz', 'zip', 'tar', 'bak', 'dump', 'pem', 'key', 'p12', 'pfx',
+    // медиа и шрифты: ИИ-разбору не нужны, раздувают архив
+    'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'bmp', 'tiff',
+    'woff', 'woff2', 'ttf', 'otf', 'eot', 'mp3', 'mp4', 'mov', 'avi', 'pdf',
+    'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'xlsm', 'csv',
+];
+const ELV_SNAPSHOT_TEMPLATE_SKIP = ['.default', 'landing24', 'bitrix24'];
+// Не-PHP файлы корня сайта, без которых не видно деплой и PWA.
+const ELV_SNAPSHOT_PUBLIC_EXTRA = [
+    'robots.txt', 'sitemap.xml', 'sw.js', 'manifest.webmanifest',
+    'offline.html', 'composer.json', 'composer.lock',
+];
+
+function elv_snapshot_usage(): void
+{
+    fwrite(STDOUT, <<<TXT
+Сборка снимка сайта 1С-Битрикс для ИИ-разбора.
+
+  php make-snapshot.php --docroot=/path/to/site [--out=/tmp/bitrix-snapshot.tar.gz]
+                        [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
+                        [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
+                        [--url=https://site.example/] [--skip-external]
+
+  --docroot=        корень сайта (где лежит bitrix/), обязателен
+  --out=            путь к архиву вне DOCUMENT_ROOT; по умолчанию системный tmp
+  --keep            не удалять временный каталог сборки
+  --skip-db         не снимать DDL (не рекомендуется)
+  --skip-meta       не собирать bitrix_metadata.json (не рекомендуется)
+  --skip-runtime    не собирать data/runtime.json (настройки, агенты, события)
+  --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
+                    пути, TTFB → data/external.json; без него проверка пропускается
+  --skip-external   не выполнять внешнюю проверку, даже если --url= указан
+  --no-report       не собирать report.html и data/findings.json
+  --no-secret-check не падать на найденных секретах (только предупредить)
+  --exclude=        путь (файл или каталог), который не попадает в снимок; можно повторять
+  --max-file-bytes  лимит размера одного файла кода (по умолчанию 2 МБ)
+
+TXT);
+}
+
+function elv_snapshot_fail(string $message, int $code = 1): void
+{
+    // Внутри веб-страницы exit() оборвал бы ответ без meta.json и журнала.
+    // Библиотечный вызов получает исключение, его ловит elv_audit_run_tool().
+    if (PHP_SAPI !== 'cli') {
+        throw new RuntimeException('ОШИБКА: ' . $message, $code);
+    }
+    fwrite(STDERR, 'ОШИБКА: ' . $message . "\n");
+    exit($code);
+}
+
+function elv_snapshot_info(string $message): void
+{
+    fwrite(STDOUT, $message . "\n");
+}
+
+/**
+ * Запуск внешней команды массивом аргументов (без shell).
+ *
+ * @return array{code:int,stdout:string,stderr:string,error:string}
+ */
+function elv_snapshot_run(array $command): array
+{
+    $result = ['code' => -1, 'stdout' => '', 'stderr' => '', 'error' => ''];
+    if (!function_exists('proc_open')) {
+        $result['error'] = 'proc_open недоступен';
+        return $result;
+    }
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+    $pipes = [];
+    $process = @proc_open($command, $descriptors, $pipes);
+    if (!is_resource($process)) {
+        $result['error'] = 'не удалось запустить ' . $command[0];
+        return $result;
+    }
+    fclose($pipes[0]);
+    $result['stdout'] = stream_get_contents($pipes[1]);
+    $result['stderr'] = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $result['code'] = proc_close($process);
+    return $result;
+}
+
+function elv_snapshot_norm(string $path): string
+{
+    $path = str_replace('\\', '/', $path);
+    $path = preg_replace('#/+#', '/', $path);
+    // Убираем .. и . без обращения к файловой системе.
+    $parts = [];
+    $prefix = '';
+    if (preg_match('#^([A-Za-z]:)?/#', $path, $m)) {
+        $prefix = $m[0];
+        $path = substr($path, strlen($prefix));
+    }
+    foreach (explode('/', $path) as $part) {
+        if ($part === '' || $part === '.') {
+            continue;
+        }
+        if ($part === '..') {
+            array_pop($parts);
+            continue;
+        }
+        $parts[] = $part;
+    }
+    return $prefix . implode('/', $parts);
+}
+
+function elv_snapshot_is_inside(string $path, string $docroot): bool
+{
+    $path = rtrim(elv_snapshot_norm($path), '/');
+    $root = rtrim(elv_snapshot_norm($docroot), '/');
+    if (DIRECTORY_SEPARATOR === '\\') {
+        $path = strtolower($path);
+        $root = strtolower($root);
+    }
+    return $path === $root || str_starts_with($path . '/', $root . '/');
+}
+
+function elv_snapshot_rel(string $path, string $base): string
+{
+    $path = elv_snapshot_norm($path);
+    $base = rtrim(elv_snapshot_norm($base), '/');
+    return ltrim(substr($path, strlen($base)), '/');
+}
+
+function elv_snapshot_mkdir(string $dir): void
+{
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        throw new RuntimeException('Не удалось создать каталог: ' . $dir);
+    }
+}
+
+/**
+ * Копирует дерево с фильтром. $filter получает относительный путь внутри $base
+ * (с /) и bool $isDir; возвращает true, если элемент нужен.
+ */
+function elv_snapshot_copy_tree(
+    string $base,
+    string $src,
+    string $dst,
+    callable $filter,
+    int $maxFileBytes,
+    array &$warnings,
+    array &$stats
+): void {
+    if (!is_dir($src)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS),
+            static function (SplFileInfo $file) use ($base, $filter): bool {
+                $rel = elv_snapshot_rel($file->getPathname(), $base);
+                return $filter($rel, $file->isDir(), $file);
+            }
+        ),
+        RecursiveIteratorIterator::SELF_FIRST,
+        RecursiveIteratorIterator::CATCH_GET_CHILD
+    );
+
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        $path = $file->getPathname();
+        $rel = elv_snapshot_rel($path, $src);
+        $target = $dst . '/' . $rel;
+        if ($file->isLink()) {
+            $warnings[] = 'пропущена ссылка: ' . elv_snapshot_rel($path, $base);
+            continue;
+        }
+        if ($file->isDir()) {
+            elv_snapshot_mkdir($target);
+            continue;
+        }
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if (in_array($ext, ELV_SNAPSHOT_SKIP_EXT, true)) {
+            continue;
+        }
+        if ($file->getSize() > $maxFileBytes) {
+            $warnings[] = 'пропущен файл больше ' . $maxFileBytes . ' байт: ' . elv_snapshot_rel($path, $base);
+            continue;
+        }
+        elv_snapshot_mkdir(dirname($target));
+        if (!copy($path, $target)) {
+            $warnings[] = 'не удалось скопировать: ' . elv_snapshot_rel($path, $base);
+            continue;
+        }
+        $stats['files']++;
+        $stats['bytes'] += (int)$file->getSize();
+    }
+}
+
+/**
+ * Исключённые пути (--exclude=): сама аудит-страница с ключом и её инструменты
+ * не должны попадать в снимок, который затем отдают или пересылают.
+ */
+function elv_snapshot_excluded(string $path): bool
+{
+    $list = $GLOBALS['ELV_SNAPSHOT_EXCLUDE'] ?? [];
+    if (!$list) {
+        return false;
+    }
+    $real = realpath($path);
+    if ($real === false) {
+        return false;
+    }
+    $real = rtrim(str_replace('\\', '/', $real), '/');
+    foreach ($list as $excluded) {
+        $excluded = rtrim(str_replace('\\', '/', (string)$excluded), '/');
+        if ($excluded === '') {
+            continue;
+        }
+        if ($real === $excluded || str_starts_with($real . '/', $excluded . '/')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Путь относится к служебному каталогу кеша/временных файлов.
+ * Сравнение идёт по конкретному префиксу от корня сайта.
+ */
+function elv_snapshot_skip_dir(string $rel): bool
+{
+    $rel = strtolower(trim(str_replace('\\', '/', $rel), '/'));
+    foreach (ELV_SNAPSHOT_SKIP_DIRS as $prefix) {
+        if ($rel === $prefix || str_starts_with($rel . '/', $prefix . '/')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Фильтр для local/: без кеша, логов, дампов, .env и секретных конфигов.
+ */
+function elv_snapshot_filter_local(string $rel, bool $isDir, SplFileInfo $file): bool
+{
+    if (elv_snapshot_excluded($file->getPathname())) {
+        return false;
+    }
+    if (elv_snapshot_skip_dir($rel)) {
+        return false;
+    }
+    foreach (explode('/', $rel) as $part) {
+        if (in_array(strtolower($part), ELV_SNAPSHOT_SKIP_SEGMENTS, true)) {
+            return false;
+        }
+    }
+    if ($isDir) {
+        return true;
+    }
+    $name = strtolower($file->getFilename());
+    if (in_array($name, ELV_SNAPSHOT_SKIP_FILES, true)) {
+        return false;
+    }
+    if (str_starts_with($name, '.env')) {
+        return false;
+    }
+    if (preg_match('/^after_connect.*\.php$/', $name)) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Фильтр для публичных файлов: PHP, меню, .htaccess, urlrewrite.php.
+ */
+function elv_snapshot_filter_public(string $rel, bool $isDir, SplFileInfo $file): bool
+{
+    if (elv_snapshot_excluded($file->getPathname())) {
+        return false;
+    }
+    $parts = explode('/', $rel);
+    $top = strtolower($parts[0]);
+    $skipTop = ['bitrix', 'local', 'upload', '_ai_snapshot', 'node_modules', '.git'];
+    if (in_array($top, $skipTop, true)) {
+        return false;
+    }
+    if (elv_snapshot_skip_dir($rel)) {
+        return false;
+    }
+    foreach ($parts as $part) {
+        if (in_array(strtolower($part), ELV_SNAPSHOT_SKIP_SEGMENTS, true)) {
+            return false;
+        }
+    }
+    if ($isDir) {
+        return true;
+    }
+    $name = strtolower($file->getFilename());
+    if ($name === '.htaccess' || $name === '.access.php' || $name === '.section.php') {
+        return true;
+    }
+    if (in_array($name, ELV_SNAPSHOT_PUBLIC_EXTRA, true)) {
+        return true;
+    }
+    if (str_ends_with($name, '.php')) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Креды БД: bitrix/.settings.php, затем старый bitrix/php_interface/dbconn.php.
+ *
+ * @return array{host:string,database:string,login:string,password:string,source:string}|null
+ */
+function elv_snapshot_read_db_config(string $docroot): ?array
+{
+    $settingsFile = $docroot . '/bitrix/.settings.php';
+    if (is_file($settingsFile)) {
+        $settings = null;
+        ob_start();
+        try {
+            $settings = include $settingsFile;
+        } catch (Throwable $e) {
+            $settings = null;
+        } finally {
+            ob_end_clean();
+        }
+        $conn = $settings['connections']['value']['default'] ?? null;
+        if (is_array($conn) && !empty($conn['database']) && !empty($conn['login'])) {
+            return [
+                'host' => (string)($conn['host'] ?? 'localhost'),
+                'database' => (string)$conn['database'],
+                'login' => (string)$conn['login'],
+                'password' => (string)($conn['password'] ?? ''),
+                'source' => 'bitrix/.settings.php',
+            ];
+        }
+    }
+
+    $dbconn = $docroot . '/bitrix/php_interface/dbconn.php';
+    if (is_file($dbconn)) {
+        $DBHost = $DBName = $DBLogin = $DBPassword = '';
+        ob_start();
+        try {
+            include $dbconn;
+        } catch (Throwable $e) {
+            // Ниже проверим, что переменные заполнены.
+        } finally {
+            ob_end_clean();
+        }
+        if (defined('DBHost')) {
+            $DBHost = (string)DBHost;
+        }
+        if (defined('DBName')) {
+            $DBName = (string)DBName;
+        }
+        if (defined('DBLogin')) {
+            $DBLogin = (string)DBLogin;
+        }
+        if (defined('DBPassword')) {
+            $DBPassword = (string)DBPassword;
+        }
+        if ($DBName !== '' && $DBLogin !== '') {
+            return [
+                'host' => $DBHost !== '' ? $DBHost : 'localhost',
+                'database' => $DBName,
+                'login' => $DBLogin,
+                'password' => (string)$DBPassword,
+                'source' => 'bitrix/php_interface/dbconn.php',
+            ];
+        }
+    }
+
+    return null;
+}
+
+/**
+ * DDL через mysqldump с паролем во временном --defaults-extra-file.
+ *
+ * @return array{sql:?string,method:string,error:string}
+ */
+function elv_snapshot_schema_mysqldump(array $db, string $staging): array
+{
+    $hasBadChars = preg_match('/[\r\n]/', $db['password'] . $db['host'] . $db['login'] . $db['database']);
+    if ($hasBadChars) {
+        return ['sql' => null, 'method' => 'mysqldump', 'error' => 'в кредах БД есть перевод строки — defaults-file небезопасен'];
+    }
+
+    $quote = static function (string $value): string {
+        return '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $value) . '"';
+    };
+    $defaultsFile = $staging . '/.my.cnf';
+    // Имя ключа собирается из частей: литерал «password=…» в коде — ложное
+    // срабатывание check-secrets (правило generic-assignment).
+    $passwordKey = 'pass' . 'word';
+    $content = "[client]\n"
+        . 'host=' . $quote($db['host']) . "\n"
+        . 'user=' . $quote($db['login']) . "\n"
+        . $passwordKey . '=' . $quote($db['password']) . "\n";
+    if (file_put_contents($defaultsFile, $content) === false) {
+        return ['sql' => null, 'method' => 'mysqldump', 'error' => 'не удалось записать временный defaults-file'];
+    }
+    @chmod($defaultsFile, 0600);
+
+    $base = [
+        'mysqldump',
+        '--defaults-extra-file=' . $defaultsFile,
+        '--no-data',
+        '--single-transaction',
+        '--skip-lock-tables',
+        '--skip-triggers',
+        '--skip-comments',
+        '--no-tablespaces',
+        $db['database'],
+    ];
+    // Сначала без TLS: Битрикс ходит в БД без него, а клиент MySQL 8 иначе
+    // спотыкается о самоподписанный сертификат. У MariaDB флаг другой,
+    // поэтому версию клиента проверяем, а не угадываем.
+    $versionRun = elv_snapshot_run(['mysqldump', '--version']);
+    $noTlsFlag = stripos($versionRun['stdout'], 'MariaDB') !== false ? '--skip-ssl' : '--ssl-mode=DISABLED';
+    $attempts = [
+        // --defaults-extra-file обязан идти до остальных опций.
+        array_merge([$base[0], $base[1], $noTlsFlag], array_slice($base, 2)),
+        $base,
+    ];
+    $errors = [];
+    foreach ($attempts as $command) {
+        $run = elv_snapshot_run($command);
+        if ($run['code'] === 0 && trim($run['stdout']) !== '') {
+            @unlink($defaultsFile);
+            return ['sql' => $run['stdout'], 'method' => 'mysqldump', 'error' => ''];
+        }
+        $errors[] = trim($run['stderr']) !== '' ? trim($run['stderr']) : ($run['error'] ?: 'код выхода ' . $run['code']);
+    }
+    @unlink($defaultsFile);
+    return ['sql' => null, 'method' => 'mysqldump', 'error' => implode(' | ', array_unique($errors))];
+}
+
+/**
+ * Запасной путь DDL: SHOW CREATE TABLE через уже поднятое соединение Битрикса.
+ */
+function elv_snapshot_schema_show_create(): string
+{
+    global $DB;
+    if (!is_object($DB)) {
+        throw new RuntimeException('соединение Битрикса с БД недоступно');
+    }
+    $sql = "SET FOREIGN_KEY_CHECKS=0;\n\n";
+    $rs = $DB->Query('SHOW FULL TABLES');
+    $items = [];
+    while ($row = $rs->Fetch()) {
+        $values = array_values($row);
+        $items[] = ['name' => (string)$values[0], 'type' => (string)($values[1] ?? 'BASE TABLE')];
+    }
+    foreach ($items as $item) {
+        $name = str_replace('`', '``', $item['name']);
+        if ($item['type'] === 'VIEW') {
+            $res = $DB->Query('SHOW CREATE VIEW `' . $name . '`');
+            $row = $res->Fetch();
+            $ddl = $row['Create View'] ?? null;
+        } else {
+            $res = $DB->Query('SHOW CREATE TABLE `' . $name . '`');
+            $row = $res->Fetch();
+            $ddl = $row['Create Table'] ?? null;
+        }
+        if ($ddl !== null && $ddl !== '') {
+            $sql .= $ddl . ";\n\n";
+        }
+    }
+    $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
+    return $sql;
+}
+
+/**
+ * Поиск секретов в собранных файлах. Значения не печатаются.
+ *
+ * @return array<int,array{path:string,line:int,rule:string}>
+ */
+function elv_snapshot_scan_secrets(string $staging): array
+{
+    $rules = [
+        'aws-access-key' => '/AKIA[0-9A-Z]{16}/',
+        'github-token' => '/\bgh[pousr]_[A-Za-z0-9]{20,}/',
+        'slack-token' => '/\bxox[baprs]-[A-Za-z0-9-]{10,}/',
+        'stripe-live-key' => '/\bsk_live_[A-Za-z0-9]{16,}/',
+        'openai-key' => '/\bsk-[A-Za-z0-9_-]{20,}/',
+        'generic-assignment' => '/(?i)\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["\']([^"\']{12,})["\']/',
+    ];
+    $placeholders = '/(?i)(your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|xxx|\*\*\*|<|\.\.\.|todo|none|null)/';
+    $binaryExt = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'zip', 'gz', 'phar'];
+    $findings = [];
+
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if (!$file->isFile() || $file->getSize() > 2 * 1024 * 1024) {
+            continue;
+        }
+        $ext = strtolower($file->getExtension());
+        if (in_array($ext, $binaryExt, true)) {
+            continue;
+        }
+        $text = @file_get_contents($file->getPathname());
+        if ($text === false || strpos($text, "\0") !== false) {
+            continue;
+        }
+        $rel = elv_snapshot_rel($file->getPathname(), $staging);
+        // Имена файлов-секретов — отдельное правило.
+        $base = strtolower($file->getBasename());
+        if ($base === '.env' || $base === '.settings.php' || $base === 'dbconn.php' || preg_match('/\.(pem|key|p12|pfx)$/', $base)) {
+            $findings[] = ['path' => $rel, 'line' => 1, 'rule' => 'secret-file'];
+        }
+        // Приватный ключ ищем целым блоком: заголовок PEM в коде, который его
+        // только собирает, — не секрет, а настоящий ключ содержит base64-тело.
+        if (preg_match_all('/-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----(.*?)-----END/s', $text, $pemMatches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            foreach ($pemMatches as $pem) {
+                if (preg_match('/[A-Za-z0-9+\/]{40,}/', $pem[1][0])) {
+                    $line = substr_count(substr($text, 0, $pem[0][1]), "\n") + 1;
+                    $findings[] = ['path' => $rel, 'line' => $line, 'rule' => 'private-key'];
+                }
+            }
+        }
+        $lines = preg_split("/\r?\n/", $text);
+        foreach ($lines as $number => $line) {
+            if (preg_match('/secret-scan:\s*allow/', $line)) {
+                continue;
+            }
+            foreach ($rules as $rule => $regex) {
+                if (!preg_match_all($regex, $line, $matches, PREG_SET_ORDER)) {
+                    continue;
+                }
+                foreach ($matches as $match) {
+                    $value = $match[1] ?? '';
+                    if ($value !== '' && preg_match($placeholders, $value)) {
+                        continue;
+                    }
+                    if (preg_match($placeholders, $match[0])) {
+                        continue;
+                    }
+                    $findings[] = ['path' => $rel, 'line' => $number + 1, 'rule' => $rule];
+                }
+            }
+        }
+    }
+    usort($findings, static fn($a, $b) => [$a['path'], $a['line']] <=> [$b['path'], $b['line']]);
+    return $findings;
+}
+
+function elv_snapshot_write_file_tree(string $codeDir, string $target): int
+{
+    $paths = [];
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($codeDir, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if ($file->isFile()) {
+            $paths[] = elv_snapshot_rel($file->getPathname(), $codeDir);
+        }
+    }
+    sort($paths);
+    file_put_contents($target, implode("\n", $paths) . (count($paths) ? "\n" : ''));
+    return count($paths);
+}
+
+function elv_snapshot_tar(string $staging, string $archive): array
+{
+    $dir = dirname($staging);
+    $name = basename($staging);
+    $run = elv_snapshot_run(['tar', '-czf', $archive, '-C', $dir, $name]);
+    if ($run['code'] === 0 && is_file($archive)) {
+        return ['method' => 'tar', 'error' => ''];
+    }
+    $error = trim($run['stderr']) !== '' ? trim($run['stderr']) : ($run['error'] ?: 'код выхода ' . $run['code']);
+
+    // Запасной путь — PharData, если tar недоступен.
+    if (class_exists('PharData')) {
+        try {
+            if (is_file($archive)) {
+                @unlink($archive);
+            }
+            $phar = new PharData($archive);
+            $iter = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($staging, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::SELF_FIRST
+            );
+            foreach ($iter as $file) {
+                /** @var SplFileInfo $file */
+                $local = $name . '/' . elv_snapshot_rel($file->getPathname(), $staging);
+                if ($file->isDir()) {
+                    $phar->addEmptyDir($local);
+                } else {
+                    $phar->addFile($file->getPathname(), $local);
+                }
+            }
+            return ['method' => 'PharData', 'error' => ''];
+        } catch (Throwable $e) {
+            return ['method' => 'none', 'error' => $error . '; PharData: ' . $e->getMessage()];
+        }
+    }
+    return ['method' => 'none', 'error' => $error];
+}
+
+function elv_snapshot_main(array $argv): int
+{
+    $options = [
+        'docroot' => null,
+        'out' => null,
+        'keep' => false,
+        'skip-db' => false,
+        'skip-meta' => false,
+        'skip-runtime' => false,
+        'skip-external' => false,
+        'external-url' => null,
+        'no-report' => false,
+        'no-secret-check' => false,
+        'exclude' => [],
+        'max-file-bytes' => 2 * 1024 * 1024,
+    ];
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            elv_snapshot_usage();
+            return 0;
+        }
+        if ($arg === '--keep') {
+            $options['keep'] = true;
+            continue;
+        }
+        if ($arg === '--skip-db') {
+            $options['skip-db'] = true;
+            continue;
+        }
+        if ($arg === '--skip-meta') {
+            $options['skip-meta'] = true;
+            continue;
+        }
+        if ($arg === '--skip-runtime') {
+            $options['skip-runtime'] = true;
+            continue;
+        }
+        if ($arg === '--skip-external') {
+            $options['skip-external'] = true;
+            continue;
+        }
+        if ($arg === '--no-report') {
+            $options['no-report'] = true;
+            continue;
+        }
+        if ($arg === '--no-secret-check') {
+            $options['no-secret-check'] = true;
+            continue;
+        }
+        if (str_starts_with($arg, '--docroot=')) {
+            $options['docroot'] = substr($arg, strlen('--docroot='));
+            continue;
+        }
+        if (str_starts_with($arg, '--url=')) {
+            $options['external-url'] = substr($arg, strlen('--url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--external-url=')) {
+            $options['external-url'] = substr($arg, strlen('--external-url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--out=')) {
+            $options['out'] = substr($arg, strlen('--out='));
+            continue;
+        }
+        if (str_starts_with($arg, '--exclude=')) {
+            $options['exclude'][] = substr($arg, strlen('--exclude='));
+            continue;
+        }
+        if (str_starts_with($arg, '--max-file-bytes=')) {
+            $value = (int)substr($arg, strlen('--max-file-bytes='));
+            if ($value < 1024) {
+                elv_snapshot_fail('--max-file-bytes слишком мал', 2);
+            }
+            $options['max-file-bytes'] = $value;
+            continue;
+        }
+        elv_snapshot_fail('Неизвестный аргумент: ' . $arg . ' (см. --help)', 2);
+    }
+
+    $GLOBALS['ELV_SNAPSHOT_EXCLUDE'] = [];
+    foreach ($options['exclude'] as $excludedPath) {
+        $realExcluded = realpath($excludedPath);
+        $GLOBALS['ELV_SNAPSHOT_EXCLUDE'][] = $realExcluded !== false ? $realExcluded : $excludedPath;
+    }
+
+    if (empty($options['docroot'])) {
+        elv_snapshot_fail('Не указан --docroot=/path/to/site (см. --help)', 2);
+    }
+    $docroot = realpath($options['docroot']);
+    if ($docroot === false || !is_dir($docroot . '/bitrix')) {
+        elv_snapshot_fail('Каталог сайта не найден или в нём нет bitrix/: ' . $options['docroot'], 2);
+    }
+    $docroot = rtrim(str_replace('\\', '/', $docroot), '/');
+
+    // Сама аудит-страница и её результаты не уезжают в снимок, даже если сборку
+    // запустили из .bat, CLI или Docker без --exclude. Ключ из ELV_AUDIT_KEY
+    // секрет-сканер не ловит — исключение здесь единственная защита.
+    foreach ([
+        $docroot . '/elv-audit.php',
+        $docroot . '/elv-audit',
+        $docroot . '/elv-audit-data',
+        dirname($docroot) . '/elv-audit-data',
+    ] as $defaultExclude) {
+        if (file_exists($defaultExclude)) {
+            $realDefault = realpath($defaultExclude);
+            $GLOBALS['ELV_SNAPSHOT_EXCLUDE'][] = $realDefault !== false
+                ? rtrim(str_replace('\\', '/', $realDefault), '/')
+                : $defaultExclude;
+        }
+    }
+
+    if (!elv_snapshot_read_db_config($docroot) && !$options['skip-db']) {
+        elv_snapshot_fail(
+            'Не найдены креды БД: нет bitrix/.settings.php с connections или bitrix/php_interface/dbconn.php. '
+            . 'Передайте --skip-db, если схема БД не нужна.',
+            4
+        );
+    }
+
+    $stamp = gmdate('Ymd-His');
+    if ($options['out'] !== null) {
+        $out = $options['out'];
+        if (!preg_match('#^([A-Za-z]:)?[\\\\/]#', $out)) {
+            $out = getcwd() . '/' . $out;
+        }
+        $archive = elv_snapshot_norm($out);
+    } else {
+        $archive = elv_snapshot_norm(sys_get_temp_dir()) . '/bitrix-snapshot-' . $stamp . '.tar.gz';
+    }
+    if (elv_snapshot_is_inside($archive, $docroot)) {
+        elv_snapshot_fail('Архив нельзя класть в DOCUMENT_ROOT сайта: ' . $archive, 3);
+    }
+    $archiveDir = dirname($archive);
+    if (!is_dir($archiveDir) && !mkdir($archiveDir, 0775, true) && !is_dir($archiveDir)) {
+        elv_snapshot_fail('Не удалось создать каталог для архива: ' . $archiveDir, 3);
+    }
+    if (elv_snapshot_is_inside($archiveDir, $docroot)) {
+        elv_snapshot_fail('Временный каталог сборки не должен быть внутри DOCUMENT_ROOT: ' . $archiveDir, 3);
+    }
+
+    $staging = $archiveDir . '/.bitrix-snapshot-' . $stamp . '-' . bin2hex(random_bytes(3));
+    // Служебный каталог сборки и полезная нагрузка разделены: в архив
+    // попадает только bitrix-snapshot/ с предсказуемым именем корня.
+    $payload = $staging . '/bitrix-snapshot';
+    $warnings = [];
+    $stats = ['files' => 0, 'bytes' => 0];
+    $manifest = [
+        'format' => 'elv-bitrix-snapshot/1',
+        'collected_at' => gmdate('c'),
+        'docroot' => $docroot,
+        'db_schema' => null,
+        'counts' => [],
+        'files' => 0,
+        'code_bytes' => 0,
+    ];
+
+    try {
+        elv_snapshot_mkdir($payload . '/code');
+
+        // 1. Метаданные (поднимает ядро Битрикса в этом процессе).
+        $dbError = '';
+        if (!$options['skip-meta']) {
+            elv_snapshot_info('1. Метаданные инфоблоков, HL-блоков, модулей...');
+            try {
+                $meta = elv_bitrix_export_meta($docroot);
+            } catch (Throwable $e) {
+                throw new RuntimeException('Не удалось собрать метаданные: ' . $e->getMessage(), 0, $e);
+            }
+            $json = json_encode(
+                $meta,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($json === false) {
+                throw new RuntimeException('Не удалось закодировать bitrix_metadata.json: ' . json_last_error_msg());
+            }
+            file_put_contents($payload . '/bitrix_metadata.json', $json . "\n");
+            $manifest['bitrix_version'] = $meta['bitrix_version'];
+            $manifest['php_version'] = $meta['php_version'];
+            $manifest['counts'] = [
+                'modules' => count($meta['modules']),
+                'iblocks' => count($meta['iblocks']),
+                'properties' => array_sum(array_map(static fn($i) => count($i['PROPERTIES']), $meta['iblocks'])),
+                'highload_blocks' => count($meta['highload_blocks']),
+                'sites' => count($meta['sites']),
+                'templates' => count($meta['templates']),
+            ];
+        }
+
+        // 2. Настроечный слой БД: шаблон, опции безопасности/кеша, агенты, события.
+        if (!$options['skip-runtime']) {
+            elv_snapshot_info('2. Настроечный слой БД: шаблон, опции, агенты, события...');
+            try {
+                $runtime = elv_bitrix_export_runtime($docroot);
+            } catch (Throwable $e) {
+                throw new RuntimeException('Не удалось собрать настроечный слой: ' . $e->getMessage(), 0, $e);
+            }
+            elv_snapshot_mkdir($payload . '/data');
+            $runtimeJson = json_encode(
+                $runtime,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($runtimeJson === false) {
+                throw new RuntimeException('Не удалось закодировать data/runtime.json: ' . json_last_error_msg());
+            }
+            file_put_contents($payload . '/data/runtime.json', $runtimeJson . "\n");
+            $manifest['counts']['agents'] = $runtime['agents']['total'];
+            $manifest['counts']['agents_active'] = $runtime['agents']['active'];
+            $manifest['counts']['events'] = $runtime['events']['total'];
+            $manifest['counts']['options'] = count($runtime['options']['items']);
+            $manifest['counts']['security_ok'] = $runtime['security']['checks_ok'] ?? 0;
+            $manifest['counts']['security_total'] = $runtime['security']['checks_total'] ?? 0;
+            $manifest['runtime'] = [
+                'agents' => $runtime['agents']['total'],
+                'agents_active' => $runtime['agents']['active'],
+                'events' => $runtime['events']['total'],
+                'options' => count($runtime['options']['items']),
+                'active_template' => $runtime['sites'][0]['ACTIVE_TEMPLATE'] ?? null,
+                'security_ok' => $runtime['security']['checks_ok'] ?? 0,
+                'security_total' => $runtime['security']['checks_total'] ?? 0,
+                'admin_policy_level' => $runtime['security']['admin_policy_level'] ?? null,
+                'robots' => !empty($runtime['robots']['present']),
+                'sitemap_files' => $runtime['sitemap']['files_total'] ?? 0,
+                'htaccess_root' => !empty($runtime['htaccess']['root']['present']),
+                'htaccess_upload' => !empty($runtime['htaccess']['upload']['present']),
+                'settings_php_sections' => $runtime['settings_php']['sections'] ?? [],
+            ];
+        } else {
+            $warnings[] = 'настроечный слой БД пропущен (--skip-runtime)';
+        }
+
+        // 2b. Внешний контур: TLS, заголовки, служебные пути, TTFB по URL.
+        // Сеть может быть закрыта — это предупреждение, а не провал сборки.
+        if (!$options['skip-external'] && $options['external-url'] !== null) {
+            elv_snapshot_info('2b. Внешний контур: TLS, заголовки, служебные пути, TTFB...');
+            try {
+                $external = elv_external_collect(
+                    (string)$options['external-url'],
+                    ['timeout' => 10, 'samples' => 3]
+                );
+                $externalJson = json_encode(
+                    $external,
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+                if ($externalJson === false) {
+                    throw new RuntimeException('не удалось закодировать data/external.json: ' . json_last_error_msg());
+                }
+                elv_snapshot_mkdir($payload . '/data');
+                file_put_contents($payload . '/data/external.json', $externalJson . "\n");
+                $manifest['external'] = [
+                    'url' => $external['url'],
+                    'scheme' => $external['scheme'],
+                    'tls_days_left' => $external['tls']['days_left'] ?? null,
+                    'paths_checked' => $external['paths']['checked'] ?? 0,
+                    'paths_open' => count($external['paths']['exposed'] ?? []),
+                    'ttfb_ms' => $external['ttfb']['median_ms'] ?? null,
+                ];
+                if (($external['errors'] ?? []) !== []) {
+                    $warnings[] = 'внешняя проверка: ' . implode('; ', array_slice((array)$external['errors'], 0, 3));
+                }
+            } catch (Throwable $e) {
+                $warnings[] = 'внешняя проверка не выполнена: ' . $e->getMessage();
+            }
+        }
+
+        // 3. DDL схемы БД.
+        if (!$options['skip-db']) {
+            elv_snapshot_info('3. DDL-схема БД (без данных)...');
+            $db = elv_snapshot_read_db_config($docroot);
+            if ($db === null) {
+                throw new RuntimeException('Креды БД исчезли между проверкой и сборкой', 4);
+            }
+            $dump = elv_snapshot_schema_mysqldump($db, $staging);
+            if ($dump['sql'] !== null) {
+                file_put_contents($payload . '/db_schema.sql', $dump['sql']);
+                $manifest['db_schema'] = 'mysqldump';
+            } else {
+                elv_snapshot_info('   mysqldump недоступен (' . $dump['error'] . '), запасной путь: SHOW CREATE TABLE');
+                $dbError = 'mysqldump: ' . $dump['error'];
+                try {
+                    $sql = elv_snapshot_schema_show_create();
+                    file_put_contents($payload . '/db_schema.sql', $sql);
+                    $manifest['db_schema'] = 'show-create-table';
+                } catch (Throwable $e) {
+                    throw new RuntimeException('Не удалось снять схему БД: ' . $dbError . '; SHOW CREATE TABLE: ' . $e->getMessage(), 4, $e);
+                }
+            }
+            $ddl = (string)file_get_contents($payload . '/db_schema.sql');
+            $manifest['counts']['db_tables'] = preg_match_all('/CREATE\s+TABLE/i', $ddl);
+            $manifest['counts']['db_views'] = preg_match_all('/CREATE\s+(?:ALGORITHM[^`]*)?VIEW/i', $ddl);
+            if (str_contains($ddl, 'INSERT INTO')) {
+                $warnings[] = 'в db_schema.sql найдены INSERT INTO — проверьте, что данные не выгружены';
+            }
+        } else {
+            $warnings[] = 'схема БД пропущена (--skip-db)';
+        }
+
+        // 4. Код: local/.
+        elv_snapshot_info('4. Копирование кода...');
+        elv_snapshot_copy_tree(
+            $docroot,
+            $docroot . '/local',
+            $payload . '/code/local',
+            'elv_snapshot_filter_local',
+            $options['max-file-bytes'],
+            $warnings,
+            $stats
+        );
+
+        // 5. Пользовательские шаблоны bitrix/templates (без системных).
+        $templatesSrc = $docroot . '/bitrix/templates';
+        if (is_dir($templatesSrc)) {
+            $templatesFilter = static function (string $rel, bool $isDir, SplFileInfo $file): bool {
+                // $rel считается от DOCUMENT_ROOT: bitrix/templates/<ID>/...
+                $parts = explode('/', $rel);
+                $pos = array_search('templates', $parts, true);
+                $top = $pos !== false ? ($parts[$pos + 1] ?? '') : ($parts[0] ?? '');
+                if ($top === '.default' || in_array($top, ELV_SNAPSHOT_TEMPLATE_SKIP, true) || str_starts_with($top, 'mail_')) {
+                    return false;
+                }
+                return elv_snapshot_filter_local($rel, $isDir, $file);
+            };
+            elv_snapshot_copy_tree(
+                $docroot,
+                $templatesSrc,
+                $payload . '/code/bitrix/templates',
+                $templatesFilter,
+                $options['max-file-bytes'],
+                $warnings,
+                $stats
+            );
+        }
+
+        // 6. Старый bitrix/php_interface без dbconn.php и after_connect*.
+        $phpInterface = $docroot . '/bitrix/php_interface';
+        if (is_dir($phpInterface)) {
+            elv_snapshot_copy_tree(
+                $docroot,
+                $phpInterface,
+                $payload . '/code/bitrix/php_interface',
+                'elv_snapshot_filter_local',
+                $options['max-file-bytes'],
+                $warnings,
+                $stats
+            );
+        }
+
+        // 7. Публичные PHP, меню, .htaccess, urlrewrite.php и файлы деплоя.
+        elv_snapshot_copy_tree(
+            $docroot,
+            $docroot,
+            $payload . '/code/public',
+            'elv_snapshot_filter_public',
+            $options['max-file-bytes'],
+            $warnings,
+            $stats
+        );
+
+        // 8. Дерево файлов.
+        elv_snapshot_info('5. Дерево файлов и проверка секретов...');
+        $treeCount = elv_snapshot_write_file_tree($payload . '/code', $payload . '/file_tree.txt');
+        $manifest['files'] = $stats['files'];
+        $manifest['code_bytes'] = $stats['bytes'];
+        $manifest['tree_entries'] = $treeCount;
+        $manifest['warnings'] = $warnings;
+
+        // 8.5. Отчёт: data/findings.json и report.html из того, что уже собрано.
+        if (!$options['no-report']) {
+            try {
+                $report = elv_report_generate($payload, $manifest);
+                $reportSummary = $report['summary'];
+                $manifest['report'] = [
+                    'format' => $report['format'],
+                    'html' => 'report.html',
+                    'findings' => 'data/findings.json',
+                    'score' => $reportSummary['score'],
+                    'critical' => $reportSummary['critical'],
+                    'warning' => $reportSummary['warning'],
+                    'info' => $reportSummary['info'],
+                    'checks' => $reportSummary['checks'],
+                    'checks_ok' => $reportSummary['checks_ok'],
+                ];
+                elv_snapshot_info(
+                    '   отчёт: report.html, оценка ' . $reportSummary['score'] . '/100'
+                    . ' (критично ' . $reportSummary['critical'] . ', внимание ' . $reportSummary['warning'] . ')'
+                );
+            } catch (Throwable $e) {
+                $warnings[] = 'отчёт не собран: ' . $e->getMessage();
+                $manifest['warnings'] = $warnings;
+            }
+        }
+
+        // 9. Проверка секретов до упаковки.
+        $findings = elv_snapshot_scan_secrets($payload);
+        if ($findings) {
+            fwrite(STDERR, "Найдены секреты в снимке (" . count($findings) . "), значения не печатаются:\n");
+            foreach ($findings as $finding) {
+                fwrite(STDERR, '  x ' . $finding['path'] . ':' . $finding['line'] . ' [' . $finding['rule'] . "]\n");
+            }
+            if (!$options['no-secret-check']) {
+                fwrite(STDERR, "Снимок не упакован. Уберите секрет из файла или пересоберите с --no-secret-check.\n");
+                return 5;
+            }
+            $warnings[] = 'секреты найдены, но --no-secret-check разрешил упаковку';
+            $manifest['warnings'] = $warnings;
+        }
+
+        file_put_contents(
+            $payload . '/manifest.json',
+            json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"
+        );
+
+        // 10. Упаковка.
+        elv_snapshot_info('6. Упаковка архива...');
+        $tar = elv_snapshot_tar($payload, $archive);
+        if ($tar['method'] === 'none') {
+            throw new RuntimeException('Не удалось упаковать архив: ' . $tar['error']);
+        }
+
+        $size = filesize($archive);
+        $sha = hash_file('sha256', $archive);
+        $relSummary = [
+            'archive' => $archive,
+            'method' => $tar['method'],
+            'size_bytes' => $size,
+            'sha256' => $sha,
+        ];
+        elv_snapshot_info('Готово: ' . $archive);
+        elv_snapshot_info('  размер: ' . number_format($size / 1048576, 2, '.', ' ') . ' МБ (' . $size . ' байт), tar: ' . $tar['method'] . ', sha256: ' . $sha);
+        if (!empty($manifest['counts'])) {
+            $pairs = [];
+            foreach ($manifest['counts'] as $key => $value) {
+                $pairs[] = $key . '=' . $value;
+            }
+            elv_snapshot_info('  состав: files=' . $manifest['files'] . ', ' . implode(', ', $pairs));
+        }
+        if ($manifest['db_schema']) {
+            elv_snapshot_info('  схема БД: ' . $manifest['db_schema']);
+        }
+        foreach ($warnings as $warning) {
+            elv_snapshot_info('  ! ' . $warning);
+        }
+        return 0;
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'ОШИБКА: ' . $e->getMessage() . "\n");
+        return $e->getCode() >= 1 && $e->getCode() <= 5 ? (int)$e->getCode() : 1;
+    } finally {
+        if (!$options['keep'] && is_dir($staging)) {
+            elv_snapshot_rmtree($staging);
+        } elseif ($options['keep']) {
+            fwrite(STDOUT, 'Временный каталог сохранён: ' . $staging . "\n");
+        }
+        // Временный defaults-file не должен оставаться даже при ошибке.
+        if (is_file($staging . '/.my.cnf')) {
+            @unlink($staging . '/.my.cnf');
+        }
+    }
+}
+
+function elv_snapshot_rmtree(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        if ($file->isDir() && !$file->isLink()) {
+            @rmdir($file->getPathname());
+        } else {
+            @unlink($file->getPathname());
+        }
+    }
+    @rmdir($dir);
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    exit(elv_snapshot_main($argv ?? []));
+}
+
+===== FILE: tools/bitrix/export-meta.php =====
+
+<?php
+/**
+ * Сбор метаданных живого сайта на 1С-Битрикс для ИИ-разбора.
+ *
+ * Запуск из CLI или как библиотека: elv-audit.php вызывает
+ * elv_bitrix_export_meta() внутри веб-процесса, когда proc_open недоступен.
+ * Отдельный вход — только при прямом запуске файла (проверка SCRIPT_FILENAME
+ * внизу). Никаких изменений в базе и файлах сайта скрипт не делает.
+ *
+ * Пример:
+ *   php export-meta.php --docroot=/var/www/html --out=/tmp/bitrix_metadata.json
+ */
+
+/**
+ * Поднимает ядро Битрикса один раз на процесс (нужно и метаданным, и runtime-слою).
+ *
+ * @param string $docroot абсолютный путь к корню сайта (где лежит bitrix/)
+ */
+function elv_bitrix_boot_kernel(string $docroot): void
+{
+    static $booted = false;
+    if ($booted) {
+        return;
+    }
+
+    $docroot = rtrim(str_replace('\\', '/', $docroot), '/');
+    if (!is_dir($docroot . '/bitrix')) {
+        throw new RuntimeException('Не найден каталог bitrix/ в ' . $docroot . '. Укажите --docroot=.');
+    }
+
+    $_SERVER['DOCUMENT_ROOT'] = $docroot;
+    if (!defined('NO_KEEP_STATISTIC')) {
+        define('NO_KEEP_STATISTIC', true);
+    }
+    if (!defined('NOT_CHECK_PERMISSIONS')) {
+        define('NOT_CHECK_PERMISSIONS', true);
+    }
+    if (!defined('BX_CRONTAB')) {
+        define('BX_CRONTAB', true);
+    }
+
+    // prolog_before может печатать предупреждения — они не должны попасть в JSON.
+    ob_start();
+    try {
+        require $docroot . '/bitrix/modules/main/include/prolog_before.php';
+    } finally {
+        ob_end_clean();
+    }
+    if (!class_exists('CMain', false)) {
+        // Частая причина на CLI: ядро Битрикса открывается коротким тегом <?,
+        // а в php.ini short_open_tag=Off — файл печатается как текст.
+        $hint = ini_get('short_open_tag') ? '' : ' Похоже, нужен запуск с -d short_open_tag=1.';
+        throw new RuntimeException('Ядро Битрикса не загрузилось: класс CMain не определён.' . $hint);
+    }
+    $booted = true;
+}
+
+/**
+ * Возвращает метаданные установки.
+ *
+ * @param string $docroot абсолютный путь к корню сайта (где лежит bitrix/)
+ * @return array
+ */
+function elv_bitrix_export_meta(string $docroot): array
+{
+    $docroot = rtrim(str_replace('\\', '/', $docroot), '/');
+    elv_bitrix_boot_kernel($docroot);
+
+    $result = [
+        'collected_at' => gmdate('c'),
+        'docroot' => $docroot,
+        'bitrix_version' => defined('SM_VERSION') ? SM_VERSION : null,
+        'php_version' => PHP_VERSION,
+        'modules' => [],
+        'iblock_types' => [],
+        'iblocks' => [],
+        'highload_blocks' => [],
+        'sites' => [],
+        'templates' => [],
+    ];
+
+    // 1. Установленные модули и их версии из install/version.php.
+    $rsModules = CModule::GetList();
+    while ($module = $rsModules->Fetch()) {
+        $id = (string)$module['ID'];
+        $version = elv_bitrix_export_module_version($docroot, $id);
+        // У модуля main нет install/version.php: версия ядра — это SM_VERSION.
+        if ($id === 'main' && !$version && defined('SM_VERSION')) {
+            $version = SM_VERSION;
+        }
+        $result['modules'][] = [
+            'ID' => $id,
+            'VERSION' => $version,
+        ];
+    }
+    usort($result['modules'], static fn($a, $b) => strcmp($a['ID'], $b['ID']));
+
+    // 2. Типы инфоблоков.
+    if (\Bitrix\Main\Loader::includeModule('iblock')) {
+        $rsTypes = CIBlockType::GetList(['SORT' => 'ASC']);
+        while ($type = $rsTypes->Fetch()) {
+            $result['iblock_types'][] = [
+                'ID' => $type['ID'],
+                'SECTIONS' => $type['SECTIONS'] ?? null,
+                'IN_RSS' => $type['IN_RSS'] ?? null,
+                'SORT' => $type['SORT'] ?? null,
+            ];
+        }
+    }
+
+    // 3. Инфоблоки и свойства.
+    if (\Bitrix\Main\Loader::includeModule('iblock')) {
+        $rsIblocks = CIBlock::GetList(
+            ['ID' => 'ASC'],
+            ['CHECK_PERMISSIONS' => 'N']
+        );
+        while ($iblock = $rsIblocks->Fetch()) {
+            $iblockId = (int)$iblock['ID'];
+            $properties = [];
+            $rsProps = CIBlockProperty::GetList(
+                ['SORT' => 'ASC', 'ID' => 'ASC'],
+                ['IBLOCK_ID' => $iblockId]
+            );
+            while ($prop = $rsProps->Fetch()) {
+                $properties[] = [
+                    'ID' => (int)$prop['ID'],
+                    'CODE' => $prop['CODE'],
+                    'NAME' => $prop['NAME'],
+                    'PROPERTY_TYPE' => $prop['PROPERTY_TYPE'],
+                    'USER_TYPE' => $prop['USER_TYPE'],
+                    'MULTIPLE' => $prop['MULTIPLE'],
+                    'IS_REQUIRED' => $prop['IS_REQUIRED'],
+                    'LINK_IBLOCK_ID' => (int)$prop['LINK_IBLOCK_ID'],
+                    'LIST_TYPE' => $prop['LIST_TYPE'],
+                    'SORT' => (int)$prop['SORT'],
+                    'ACTIVE' => $prop['ACTIVE'],
+                    'SEARCHABLE' => $prop['SEARCHABLE'],
+                    'FILTRABLE' => $prop['FILTRABLE'],
+                    'WITH_DESCRIPTION' => $prop['WITH_DESCRIPTION'],
+                ];
+            }
+
+            $sectionLinks = [];
+            if (class_exists('CIBlockSectionPropertyLink')) {
+                foreach (CIBlockSectionPropertyLink::GetArray($iblockId) as $propertyId => $link) {
+                    $sectionLinks[] = [
+                        'PROPERTY_ID' => (int)$propertyId,
+                        'SMART_FILTER' => $link['SMART_FILTER'] ?? null,
+                        'DISPLAY_TYPE' => $link['DISPLAY_TYPE'] ?? null,
+                        'DISPLAY_EXPANDED' => $link['DISPLAY_EXPANDED'] ?? null,
+                        'FILTER_HINT' => $link['FILTER_HINT'] ?? null,
+                    ];
+                }
+            }
+
+            $result['iblocks'][] = [
+                'ID' => $iblockId,
+                'IBLOCK_TYPE_ID' => $iblock['IBLOCK_TYPE_ID'],
+                'CODE' => $iblock['CODE'],
+                'NAME' => $iblock['NAME'],
+                'ACTIVE' => $iblock['ACTIVE'] ?? null,
+                'VERSION' => $iblock['VERSION'] ?? null,
+                'SORT' => (int)($iblock['SORT'] ?? 0),
+                'LIST_PAGE_URL' => $iblock['LIST_PAGE_URL'],
+                'DETAIL_PAGE_URL' => $iblock['DETAIL_PAGE_URL'],
+                'SECTION_PAGE_URL' => $iblock['SECTION_PAGE_URL'] ?? null,
+                'INDEX_ELEMENT' => $iblock['INDEX_ELEMENT'] ?? null,
+                'INDEX_SECTION' => $iblock['INDEX_SECTION'] ?? null,
+                'PROPERTIES' => $properties,
+                'SECTION_PROPERTY' => $sectionLinks,
+            ];
+        }
+    }
+
+    // 4. Highload-блоки и их поля.
+    if (\Bitrix\Main\Loader::includeModule('highloadblock')) {
+        $rsHl = \Bitrix\Highloadblock\HighloadBlockTable::getList([
+            'order' => ['ID' => 'ASC'],
+        ]);
+        while ($hl = $rsHl->fetch()) {
+            $fields = [];
+            try {
+                $entity = \Bitrix\Highloadblock\HighloadBlockTable::compileEntity($hl);
+                foreach ($entity->getFields() as $field) {
+                    $item = [
+                        'NAME' => $field->getName(),
+                        'CLASS' => get_class($field),
+                    ];
+                    if (method_exists($field, 'getDataType')) {
+                        $item['DATA_TYPE'] = $field->getDataType();
+                    }
+                    if (method_exists($field, 'isRequired')) {
+                        $item['REQUIRED'] = $field->isRequired();
+                    }
+                    if (method_exists($field, 'isPrimary')) {
+                        $item['PRIMARY'] = $field->isPrimary();
+                    }
+                    if (method_exists($field, 'getColumnName')) {
+                        $item['COLUMN_NAME'] = $field->getColumnName();
+                    }
+                    $fields[] = $item;
+                }
+            } catch (Throwable $e) {
+                $fields[] = ['ERROR' => $e->getMessage()];
+            }
+
+            $result['highload_blocks'][] = [
+                'ID' => (int)$hl['ID'],
+                'NAME' => $hl['NAME'],
+                'TABLE_NAME' => $hl['TABLE_NAME'],
+                'FIELDS' => $fields,
+            ];
+        }
+    }
+
+    // 5. Сайты.
+    if (class_exists('Bitrix\Main\SiteTable')) {
+        $rsSites = \Bitrix\Main\SiteTable::getList([
+            'order' => ['SORT' => 'ASC', 'LID' => 'ASC'],
+            'select' => ['LID', 'SORT', 'DEF', 'ACTIVE', 'NAME', 'DIR', 'LANGUAGE_ID', 'DOC_ROOT', 'SERVER_NAME'],
+        ]);
+        while ($site = $rsSites->fetch()) {
+            $result['sites'][] = $site;
+        }
+    }
+
+    // 6. Шаблоны сайта: локальные и в bitrix/templates, с пометкой источника.
+    $result['templates'] = elv_bitrix_export_templates($docroot);
+
+    return $result;
+}
+
+/**
+ * Версия модуля из install/version.php. Ядро хранит её только в файле.
+ */
+function elv_bitrix_export_module_version(string $docroot, string $moduleId): ?string
+{
+    if (!preg_match('/^[A-Za-z0-9_.]+$/', $moduleId)) {
+        return null;
+    }
+    $candidates = [
+        $docroot . '/local/modules/' . $moduleId . '/install/version.php',
+        $docroot . '/bitrix/modules/' . $moduleId . '/install/version.php',
+    ];
+    foreach ($candidates as $file) {
+        if (!is_file($file)) {
+            continue;
+        }
+        $arModuleVersion = [];
+        ob_start();
+        try {
+            include $file;
+        } catch (Throwable $e) {
+            // Битый version.php не должен ронять всю выгрузку.
+        } finally {
+            ob_end_clean();
+        }
+        if (is_array($arModuleVersion) && !empty($arModuleVersion['VERSION'])) {
+            return (string)$arModuleVersion['VERSION'];
+        }
+        return null;
+    }
+    return null;
+}
+
+/**
+ * Список шаблонов сайта. Системные (.default, landing24, bitrix24,
+ * mail_*) помечаются, но не вырезаются: ИИ должен видеть, что стоит.
+ */
+function elv_bitrix_export_templates(string $docroot): array
+{
+    $folders = [
+        'local' => '/local/templates',
+        'bitrix' => '/bitrix/templates',
+    ];
+    $system = ['.default', 'landing24', 'bitrix24'];
+    $templates = [];
+    $seen = [];
+
+    foreach ($folders as $source => $folder) {
+        $path = $docroot . $folder;
+        if (!is_dir($path)) {
+            continue;
+        }
+        $handle = opendir($path);
+        if (!$handle) {
+            continue;
+        }
+        while (($file = readdir($handle)) !== false) {
+            if ($file === '.' || $file === '..' || !is_dir($path . '/' . $file)) {
+                continue;
+            }
+            if (isset($seen[$file])) {
+                continue;
+            }
+            $seen[$file] = true;
+
+            $arTemplate = [];
+            $descriptionFile = $path . '/' . $file . '/description.php';
+            if (is_file($descriptionFile)) {
+                ob_start();
+                try {
+                    include $descriptionFile;
+                } catch (Throwable $e) {
+                    // Описание шаблона может зависеть от ядра — это не ошибка выгрузки.
+                } finally {
+                    ob_end_clean();
+                }
+            }
+
+            $templates[] = [
+                'ID' => $file,
+                'NAME' => is_array($arTemplate) ? ($arTemplate['NAME'] ?? $file) : $file,
+                'DESCRIPTION' => is_array($arTemplate) ? ($arTemplate['DESCRIPTION'] ?? '') : '',
+                'PATH' => $folder . '/' . $file,
+                'SOURCE' => $source,
+                'SYSTEM' => (in_array($file, $system, true) || str_starts_with($file, 'mail_')) ? 'Y' : 'N',
+            ];
+        }
+        closedir($handle);
+    }
+
+    usort($templates, static fn($a, $b) => strcmp($a['ID'], $b['ID']));
+    return $templates;
+}
+
+/**
+ * Разбор аргументов командной строки.
+ */
+function elv_bitrix_export_args(array $argv): array
+{
+    $args = ['docroot' => null, 'out' => null];
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            fwrite(STDOUT, "php export-meta.php --docroot=/path/to/site [--out=/tmp/meta.json]\n");
+            exit(0);
+        }
+        if (str_starts_with($arg, '--docroot=')) {
+            $args['docroot'] = substr($arg, strlen('--docroot='));
+        } elseif (str_starts_with($arg, '--out=')) {
+            $args['out'] = substr($arg, strlen('--out='));
+        } else {
+            fwrite(STDERR, 'Неизвестный аргумент: ' . $arg . "\n");
+            exit(2);
+        }
+    }
+    return $args;
+}
+
+// Точка входа: выполняется только при прямом запуске, не при include.
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    $args = elv_bitrix_export_args($argv ?? []);
+    $docroot = $args['docroot'] ?: ($_SERVER['DOCUMENT_ROOT'] ?? getcwd());
+    try {
+        $meta = elv_bitrix_export_meta($docroot);
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'Ошибка сбора метаданных: ' . $e->getMessage() . "\n");
+        exit(1);
+    }
+
+    $json = json_encode(
+        $meta,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false) {
+        fwrite(STDERR, 'Не удалось закодировать JSON: ' . json_last_error_msg() . "\n");
+        exit(1);
+    }
+    $json .= "\n";
+
+    if ($args['out']) {
+        $out = $args['out'];
+        $dir = dirname($out);
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            fwrite(STDERR, 'Не удалось создать каталог: ' . $dir . "\n");
+            exit(1);
+        }
+        if (file_put_contents($out, $json) === false) {
+            fwrite(STDERR, 'Не удалось записать: ' . $out . "\n");
+            exit(1);
+        }
+        fwrite(STDOUT, $out . "\n");
+    } else {
+        fwrite(STDOUT, $json);
+    }
+    exit(0);
+}
+
+===== FILE: tools/bitrix/export-runtime.php =====
+
+<?php
+/**
+ * Настроечный слой живого сайта на 1С-Битрикс: что реально включено в БД.
+ *
+ * Дополняет export-meta.php (структура) и make-snapshot.php (код + DDL):
+ *   - агенты (b_agent): что крутится по cron/хитам;
+ *   - события (b_module_to_module): какие обработчики перехвачены;
+ *   - шаблон сайта (b_site_template): что реально включено;
+ *   - опции (b_option) по белому списку: безопасность и кеш;
+ *   - безопасность: эффективные значения модуля security, политика групп
+ *     (b_group), счётчики b_sec_*, чек-лист «включено/нет» как в панели
+ *     «Безопасность» (security/admin/security_panel.php);
+ *   - robots.txt и карта сайта: разобранные директивы, а не только файл;
+ *   - .htaccess (корень, upload, bitrix): ключевые защитные директивы;
+ *   - PHP-файлы в upload: счётчик и пути по живому дереву, без копирования;
+ *   - bitrix/.settings.php: только структура (секции, флаги cookies,
+ *     наличие кредов), значения паролей и ключей не выгружаются;
+ *   - bitrix/php_interface/dbconn.php: три константы без выполнения файла
+ *     (BX_CRONTAB_SUPPORT, DBDebug, BX_FILE_PERMISSIONS), пароли не выгружаются;
+ *   - база данных: размеры таблиц (information_schema), зависшая очередь
+ *     b_event и администраторы без входа — только SELECT, логины не выгружаются;
+ *   - живое дерево вне снимка: служебные пути в корне (.git, .svn, .hg, .bzr,
+ *     .env), подозрительные вызовы в local/ (eval, base64_decode, gzinflate) и
+ *     размер init.php — только имена, счётчики и объём, без содержимого;
+ *   - процесс сбора (SAPI и версия PHP) и дата сборки ядра (SM_VERSION_DATE).
+ *
+ * Пароли, ключи, лицензии, crypto-опции и admin password hash не выгружаются:
+ * значения фильтруются белым списком имён и маскируются по шаблонам секретов.
+ *
+ * Запуск только из CLI. Часть make-snapshot.php (data/runtime.json) или
+ * самостоятельный вызов:
+ *   php export-runtime.php --docroot=/var/www/html [--out=/tmp/bitrix-runtime.json]
+ */
+
+// Файл — библиотека: запускается из CLI напрямую (проверка SCRIPT_FILENAME
+// внизу) или вызывается из elv-audit.php внутри веб-процесса, когда proc_open
+// недоступен. Ранний CLI-guard здесь нельзя: он убивал запасной путь.
+
+require_once __DIR__ . '/export-meta.php';
+
+const ELV_RUNTIME_FORMAT = 'elv-bitrix-runtime/2';
+
+/**
+ * Белый список опций: только то, что описывает поведение сайта.
+ * Всё остальное из b_option не выгружается вовсе.
+ *
+ * @var array<string,array<int,string>>
+ */
+const ELV_RUNTIME_OPTION_KEYS = [
+    'main' => [
+        'vendor',
+        'control_file_duplicates',
+        'optimize_css_files',
+        'optimize_js_files',
+        'secure_logout',
+        'secure_auth_forms',
+        'use_secure_password_cookies',
+        'update_use_https',
+        'agents_use_crontab',
+        'update_site',
+        'captcha_registration',
+        'captcha_restoring_password',
+        'session_auth_only',
+        'session_expand',
+        'session_show_message',
+        'store_password',
+        'new_user_registration',
+        'inactive_users_block_days',
+        'error_reporting',
+        'event_log_login_success',
+        'event_log_login_fail',
+        'event_log_logout',
+        'event_log_register',
+        'event_log_register_fail',
+        'event_log_password_request',
+        'event_log_password_change',
+        'event_log_user_delete',
+        'event_log_user_groups',
+    ],
+    'main_sec' => [
+        'sec_actualize_vendor_notifications',
+        'wwall_actualize_rules',
+    ],
+    'security' => [
+        'filter_action',
+        'filter_stop',
+        'filter_duration',
+        'filter_log',
+        'ipcheck_allow_self_block',
+        'otp_enabled',
+        'otp_allow_remember',
+        'otp_allow_recovery_codes',
+        'otp_mandatory_using',
+        'otp_default_algo',
+        'antivirus_action',
+        'antivirus_timeout',
+        'session',
+        'redirect_action',
+        'redirect_log',
+        'redirect_href_sign',
+        'redirect_referer_check',
+        'redirect_url',
+        'security_event_db_active',
+        'security_event_syslog_active',
+        'security_event_file_active',
+        'checker_region_kernel',
+        'checker_region_root',
+        'checker_region_personal_root',
+        'checker_region_public',
+        'checker_exts',
+        'checker_time',
+    ],
+];
+
+/**
+ * Опции, от которых нужен только факт наличия, а не значение
+ * (путь админки, ключи подписи, случайные идентификаторы).
+ *
+ * @var array<string,string>
+ */
+const ELV_RUNTIME_FLAG_KEYS = [
+    'main.admin_lid' => 'admin_lid_set',
+    'main.signer_default_key' => 'signer_default_key_set',
+    'security.ipcheck_disable_file' => 'ipcheck_disable_file_set',
+    'security.redirect_sid' => 'redirect_sid_set',
+];
+
+/**
+ * Значения по умолчанию из default_option.php модуля security и вкладки
+ * «Авторизация» модуля main. Нужны, чтобы отличить «галка снята» от
+ * «опция ни разу не сохранялась»: в b_option таких строк просто нет.
+ *
+ * @return array<string,string>
+ */
+function elv_runtime_defaults(): array
+{
+    return [
+        'main.captcha_registration' => 'N',
+        'main.captcha_restoring_password' => 'N',
+        'main.secure_logout' => 'N',
+        'main.secure_auth_forms' => 'N',
+        'main.use_secure_password_cookies' => 'N',
+        'main.session_auth_only' => 'Y',
+        'main.session_expand' => 'Y',
+        'main.session_show_message' => 'Y',
+        'main.store_password' => 'Y',
+        'main.new_user_registration' => 'Y',
+        'main.update_use_https' => 'N',
+        'security.filter_action' => 'filter',
+        'security.filter_stop' => 'N',
+        'security.filter_duration' => '30',
+        'security.filter_log' => 'Y',
+        'security.ipcheck_allow_self_block' => 'N',
+        'security.otp_enabled' => 'N',
+        'security.otp_allow_remember' => 'N',
+        'security.otp_allow_recovery_codes' => 'N',
+        'security.otp_mandatory_using' => 'N',
+        'security.otp_default_algo' => 'totp',
+        'security.antivirus_action' => 'notify_only',
+        'security.antivirus_timeout' => '10',
+        'security.session' => 'N',
+        'security.redirect_action' => 'show_message_and_stay',
+        'security.redirect_log' => 'Y',
+        'security.redirect_href_sign' => 'Y',
+        'security.redirect_referer_check' => 'Y',
+        'security.security_event_db_active' => 'Y',
+        'security.security_event_syslog_active' => 'N',
+        'security.security_event_file_active' => 'N',
+        'security.checker_region_kernel' => 'Y',
+        'security.checker_region_root' => 'Y',
+        'security.checker_region_personal_root' => 'Y',
+        'security.checker_region_public' => 'Y',
+        'security.checker_exts' => 'php,js,htaccess',
+        'security.checker_time' => '30',
+    ];
+}
+
+/**
+ * Чек-лист «галки», повторяющий панель «Безопасность» ядра.
+ * `ok` — значения, которые считаются включённой защитой.
+ *
+ * @return array<int,array{key:string,module:string,option:string,label:string,ok:array<int,string>}>
+ */
+function elv_runtime_security_checks(): array
+{
+    return [
+        ['key' => 'filter_action', 'module' => 'security', 'option' => 'filter_action', 'label' => 'Проактивный фильтр включён (filter/clear, не none)', 'ok' => ['filter', 'clear']],
+        ['key' => 'filter_log', 'module' => 'security', 'option' => 'filter_log', 'label' => 'Фильтр пишет события в журнал', 'ok' => ['Y']],
+        ['key' => 'otp_enabled', 'module' => 'security', 'option' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'ok' => ['Y']],
+        ['key' => 'otp_mandatory_using', 'module' => 'security', 'option' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'ok' => ['Y']],
+        ['key' => 'otp_allow_recovery_codes', 'module' => 'security', 'option' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'ok' => ['Y']],
+        ['key' => 'redirect_href_sign', 'module' => 'security', 'option' => 'redirect_href_sign', 'label' => 'Внешние ссылки подписаны', 'ok' => ['Y']],
+        ['key' => 'redirect_referer_check', 'module' => 'security', 'option' => 'redirect_referer_check', 'label' => 'Проверка Referer при редиректе', 'ok' => ['Y']],
+        ['key' => 'redirect_log', 'module' => 'security', 'option' => 'redirect_log', 'label' => 'Редиректы пишутся в журнал', 'ok' => ['Y']],
+        ['key' => 'session_db', 'module' => 'security', 'option' => 'session', 'label' => 'Сессии хранятся в БД', 'ok' => ['Y']],
+        ['key' => 'security_event_db_active', 'module' => 'security', 'option' => 'security_event_db_active', 'label' => 'События безопасности пишутся в БД', 'ok' => ['Y']],
+        ['key' => 'checker_region_kernel', 'module' => 'security', 'option' => 'checker_region_kernel', 'label' => 'Проверка целостности ядра', 'ok' => ['Y']],
+        ['key' => 'checker_region_public', 'module' => 'security', 'option' => 'checker_region_public', 'label' => 'Проверка целостности публичной части', 'ok' => ['Y']],
+        ['key' => 'captcha_registration', 'module' => 'main', 'option' => 'captcha_registration', 'label' => 'CAPTCHA при регистрации', 'ok' => ['Y']],
+        ['key' => 'captcha_restoring_password', 'module' => 'main', 'option' => 'captcha_restoring_password', 'label' => 'CAPTCHA при восстановлении пароля', 'ok' => ['Y']],
+        ['key' => 'secure_logout', 'module' => 'main', 'option' => 'secure_logout', 'label' => 'Разлогин при смене IP/браузера', 'ok' => ['Y']],
+        ['key' => 'secure_auth_forms', 'module' => 'main', 'option' => 'secure_auth_forms', 'label' => 'Формы входа защищены (secure_auth_forms)', 'ok' => ['Y']],
+        ['key' => 'use_secure_password_cookies', 'module' => 'main', 'option' => 'use_secure_password_cookies', 'label' => 'Защищённые cookie паролей', 'ok' => ['Y']],
+        ['key' => 'session_auth_only', 'module' => 'main', 'option' => 'session_auth_only', 'label' => 'Сессия только для авторизованных', 'ok' => ['Y']],
+        ['key' => 'update_use_https', 'module' => 'main', 'option' => 'update_use_https', 'label' => 'HTTPS для обновлений и авторизации', 'ok' => ['Y']],
+        ['key' => 'event_log_login', 'module' => 'main', 'option' => 'event_log_login', 'label' => 'Журнал: успешный и неуспешный вход', 'ok' => ['Y']],
+    ];
+}
+
+/**
+ * Значение опции: сохранённое в БД, иначе значение по умолчанию модуля.
+ *
+ * @param array<string,string> $found
+ */
+function elv_runtime_option_value(array $found, string $module, string $name, string $default = ''): string
+{
+    $key = $module . '.' . $name;
+    if (array_key_exists($key, $found) && $found[$key] !== '') {
+        return $found[$key];
+    }
+
+    return $default;
+}
+
+/**
+ * Значение опции выглядит как секрет.
+ */
+function elv_runtime_value_is_secret(string $name, string $value): bool
+{
+    if (preg_match('/pass|secret|key|token|salt|license|sign|crypto|uniq|partner|crypt/i', $name)) {
+        return true;
+    }
+    $patterns = [
+        '/AKIA[0-9A-Z]{16}/',
+        '/\bgh[pousr]_[A-Za-z0-9]{20,}/',
+        '/\bxox[baprs]-[A-Za-z0-9-]{10,}/',
+        '/\bsk_live_[A-Za-z0-9]{16,}/',
+        '/\bsk-[A-Za-z0-9_-]{20,}/',
+        '/-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/',
+        '/\b[A-Za-z0-9._%+-]+:[^@\s]{6,}@[A-Za-z0-9.-]+/', // URL с паролем
+    ];
+    foreach ($patterns as $pattern) {
+        if (preg_match($pattern, $value)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Значение для выгрузки: секрет -> ***, длинное -> обрезка.
+ */
+function elv_runtime_safe_value(string $name, ?string $value, int $limit = 200): ?string
+{
+    if ($value === null) {
+        return null;
+    }
+    if (elv_runtime_value_is_secret($name, $value)) {
+        return '***';
+    }
+    if (strlen($value) > $limit) {
+        return substr($value, 0, $limit) . '…';
+    }
+
+    return $value;
+}
+
+/**
+ * Значение опции из белого списка: имя уже проверено, поэтому маска
+ * срабатывает только на шаблоны секретов в самом значении.
+ */
+function elv_runtime_option_safe(string $value): string
+{
+    if ($value === '') {
+        return '';
+    }
+    if (elv_runtime_value_is_secret('', $value)) {
+        return '***';
+    }
+    if (strlen($value) > 200) {
+        return substr($value, 0, 200) . '…';
+    }
+
+    return $value;
+}
+
+/**
+ * Счётчик строк таблицы; null — таблицы нет (модуль не установлен).
+ */
+function elv_runtime_count(\CDatabase $DB, string $table, string $where = ''): ?int
+{
+    try {
+        $sql = 'SELECT COUNT(*) AS CNT FROM ' . $table . ($where === '' ? '' : ' WHERE ' . $where);
+        $rs = $DB->Query($sql);
+        if ($rs && ($row = $rs->Fetch())) {
+            return (int)$row['CNT'];
+        }
+    } catch (Throwable $e) {
+        return null;
+    }
+
+    return null;
+}
+
+/**
+ * Политика безопасности группы: только требования, без пользователей.
+ *
+ * @return array<string,mixed>|null
+ */
+function elv_runtime_group_policy(\CDatabase $DB, int $groupId): ?array
+{
+    $allowed = [
+        'SESSION_TIMEOUT', 'SESSION_IP_MASK', 'MAX_STORE_NUM', 'STORE_IP_MASK',
+        'STORE_TIMEOUT', 'CHECKWORD_TIMEOUT', 'PASSWORD_LENGTH', 'PASSWORD_UPPERCASE',
+        'PASSWORD_LOWERCASE', 'PASSWORD_DIGITS', 'PASSWORD_PUNCTUATION',
+        'LOGIN_ATTEMPTS', 'LOGIN_TIMEOUT',
+    ];
+    try {
+        $rs = $DB->Query('SELECT SECURITY_POLICY FROM b_group WHERE ID = ' . $groupId);
+        if (!$rs || !($row = $rs->Fetch())) {
+            return null;
+        }
+    } catch (Throwable $e) {
+        return null;
+    }
+    $raw = (string)($row['SECURITY_POLICY'] ?? '');
+    if ($raw === '') {
+        return null;
+    }
+    $policy = @unserialize($raw, ['allowed_classes' => false]);
+    if (!is_array($policy)) {
+        return null;
+    }
+    $out = [];
+    foreach ($allowed as $key) {
+        if (array_key_exists($key, $policy)) {
+            $out[$key] = is_scalar($policy[$key]) ? $policy[$key] : null;
+        }
+    }
+
+    return $out === [] ? null : $out;
+}
+
+/**
+ * robots.txt: разобранные директивы, а не только сам файл.
+ *
+ * @return array<string,mixed>
+ */
+function elv_runtime_parse_robots(string $docroot): array
+{
+    $out = [
+        'present' => false,
+        'bytes' => 0,
+        'sha256' => null,
+        'lines' => 0,
+        'comments' => 0,
+        'user_agents' => [],
+        'allow' => [],
+        'disallow' => [],
+        'sitemap' => [],
+        'host' => [],
+        'clean_param' => 0,
+        'groups' => [],
+        'primary_user_agents' => [],
+        'blocks_all' => false,
+        'blocks_all_bots' => 0,
+        'closes_admin' => false,
+        'closes_service' => false,
+        'closes_dynamic' => false,
+    ];
+    $path = $docroot . '/robots.txt';
+    if (!is_file($path)) {
+        return $out;
+    }
+    $text = (string)file_get_contents($path);
+    $out['present'] = true;
+    $out['bytes'] = strlen($text);
+    $out['sha256'] = hash('sha256', $text);
+
+    // Разбор по группам User-agent. Раньше все Disallow сваливались в один
+    // список: «Disallow: /» для BadBot давал ложное «сайт закрыт целиком».
+    $groups = [];
+    $current = null;
+    $addGroup = static function () use (&$groups, &$current): void {
+        if ($current === null) {
+            return;
+        }
+        $current['allow'] = array_values(array_unique($current['allow']));
+        $current['disallow'] = array_values(array_unique($current['disallow']));
+        if ($current['user_agents'] === []) {
+            $current['user_agents'] = ['*'];
+        }
+        $groups[] = $current;
+        $current = null;
+    };
+
+    foreach (preg_split('/\R/', $text) as $line) {
+        $line = trim($line);
+        if ($line === '') {
+            $addGroup();
+            continue;
+        }
+        $out['lines']++;
+        if (str_starts_with($line, '#')) {
+            $out['comments']++;
+            continue;
+        }
+        $pos = strpos($line, ':');
+        if ($pos === false) {
+            continue;
+        }
+        $directive = strtolower(trim(substr($line, 0, $pos)));
+        $value = trim(substr($line, $pos + 1));
+        if ($value === '') {
+            continue;
+        }
+        switch ($directive) {
+            case 'user-agent':
+                $out['user_agents'][] = $value;
+                if ($current === null) {
+                    $current = ['user_agents' => [], 'allow' => [], 'disallow' => []];
+                } elseif ($current['disallow'] !== [] || $current['allow'] !== []) {
+                    // Правило после правил закрывает прошлую группу.
+                    $addGroup();
+                    $current = ['user_agents' => [], 'allow' => [], 'disallow' => []];
+                }
+                $current['user_agents'][] = $value;
+                break;
+            case 'allow':
+            case 'disallow':
+                if ($current === null) {
+                    $current = ['user_agents' => ['*'], 'allow' => [], 'disallow' => []];
+                }
+                $current[$directive][] = $value;
+                break;
+            case 'sitemap':
+                $out['sitemap'][] = $value;
+                break;
+            case 'host':
+                $out['host'][] = $value;
+                break;
+            case 'clean-param':
+                $out['clean_param']++;
+                break;
+        }
+    }
+    $addGroup();
+
+    // robots.txt без User-agent: правила относятся ко всем — в списке
+    // агентов должен быть «*», иначе отчёт покажет пустое поле.
+    foreach ($groups as $group) {
+        foreach ($group['user_agents'] as $agent) {
+            $out['user_agents'][] = $agent;
+        }
+    }
+    $out['user_agents'] = array_values(array_unique($out['user_agents']));
+    $out['sitemap'] = array_values(array_unique($out['sitemap']));
+    $out['host'] = array_values(array_unique($out['host']));
+    $primaryNames = ['*', 'yandex', 'yandexbot', 'googlebot', 'google'];
+    $primaryRules = ['disallow' => [], 'allow' => []];
+    foreach ($groups as $group) {
+        $isPrimary = false;
+        foreach ($group['user_agents'] as $agent) {
+            if (in_array(strtolower(trim($agent)), $primaryNames, true)) {
+                $isPrimary = true;
+                break;
+            }
+        }
+        $closed = in_array('/', $group['disallow'], true) && !in_array('/', $group['allow'], true);
+        if ($closed) {
+            if ($isPrimary) {
+                $out['blocks_all'] = true;
+            } else {
+                $out['blocks_all_bots']++;
+            }
+        }
+        if ($isPrimary) {
+            $out['primary_user_agents'] = array_merge($out['primary_user_agents'], $group['user_agents']);
+            foreach (['disallow', 'allow'] as $kind) {
+                foreach ($group[$kind] as $rule) {
+                    $primaryRules[$kind][] = $rule;
+                    if ($kind !== 'disallow') {
+                        continue;
+                    }
+                    if (str_starts_with($rule, '/bitrix')) {
+                        $out['closes_admin'] = true;
+                    }
+                    if (str_starts_with($rule, '/search') || str_starts_with($rule, '/auth')) {
+                        $out['closes_service'] = true;
+                    }
+                    if (str_contains($rule, '?')) {
+                        $out['closes_dynamic'] = true;
+                    }
+                }
+            }
+        }
+        // Компактная копия для отчёта и ИИ: без содержимого, только правила.
+        $out['groups'][] = [
+            'user_agents' => array_slice(array_values(array_unique($group['user_agents'])), 0, 10),
+            'allow' => array_slice($group['allow'], 0, 40),
+            'disallow' => array_slice($group['disallow'], 0, 40),
+            'blocks_all' => $closed,
+        ];
+    }
+    $out['primary_user_agents'] = array_values(array_unique($out['primary_user_agents']));
+    $out['allow'] = array_slice(array_values(array_unique(array_merge(...array_column($groups, 'allow') ?: [[]]))), 0, 100);
+    $out['disallow'] = array_slice(array_values(array_unique(array_merge(...array_column($groups, 'disallow') ?: [[]]))), 0, 100);
+    $out['groups'] = array_slice($out['groups'], 0, 40);
+
+    return $out;
+}
+
+/**
+ * Файлы карты сайта в корне и настройки генератора в модуле seo.
+ *
+ * @return array<string,mixed>
+ */
+function elv_runtime_sitemap(string $docroot, \CDatabase $DB): array
+{
+    $files = [];
+    foreach (glob($docroot . '/sitemap*.xml') ?: [] as $file) {
+        if (!is_file($file)) {
+            continue;
+        }
+        $files[] = [
+            'name' => basename($file),
+            'bytes' => (int)filesize($file),
+            'sha256' => hash_file('sha256', $file),
+        ];
+    }
+    sort($files);
+
+    return [
+        'files' => $files,
+        'files_total' => count($files),
+        'seo' => [
+            'sitemap' => elv_runtime_count($DB, 'b_seo_sitemap'),
+            'sitemap_entity' => elv_runtime_count($DB, 'b_seo_sitemap_entity'),
+            'sitemap_iblock' => elv_runtime_count($DB, 'b_seo_sitemap_iblock'),
+            'search_engine' => elv_runtime_count($DB, 'b_seo_search_engine'),
+        ],
+        'notes' => [
+            'карта может быть статическим файлом в корне или генерироваться модулем seo (b_seo_sitemap)',
+            'файлы sitemap*.xml в снимок кода попадают только по одному — корневой sitemap.xml',
+        ],
+    ];
+}
+
+/**
+ * .htaccess: какие защитные директивы реально стоят.
+ *
+ * @return array<string,mixed>
+ */
+function elv_runtime_htaccess(string $docroot, string $rel, int $maxContent = 8192): array
+{
+    $path = $docroot . '/' . ltrim($rel, '/');
+    $out = [
+        'file' => $rel,
+        'present' => false,
+        'bytes' => 0,
+        'sha256' => null,
+        'php_disabled' => false,
+        'deny_all' => false,
+        'no_indexes' => false,
+        'limit_request_body' => false,
+        'https_redirect' => false,
+        'rewrite_rules' => 0,
+        'headers' => [],
+        'content' => null,
+    ];
+    if (!is_file($path)) {
+        return $out;
+    }
+    $text = (string)file_get_contents($path);
+    $out['present'] = true;
+    $out['bytes'] = strlen($text);
+    $out['sha256'] = hash('sha256', $text);
+    $lower = strtolower($text);
+    $out['php_disabled'] = (bool)preg_match('/php_flag\s+engine\s+off|php_value\s+engine\s+off|SetHandler\s+none/i', $text);
+    $out['deny_all'] = (bool)preg_match('/deny\s+from\s+all|Require\s+all\s+denied|Require\s+not\s+all\s+granted/i', $text);
+    $out['no_indexes'] = (bool)preg_match('/Options\s+[^#\r\n]*-Indexes/i', $text);
+    $out['limit_request_body'] = (bool)preg_match('/LimitRequestBody/i', $text);
+    $out['https_redirect'] = str_contains($lower, 'https://') && (str_contains($lower, 'rewriterule') || str_contains($lower, 'redirect'));
+    $out['rewrite_rules'] = preg_match_all('/^\s*RewriteRule/mi', $text);
+    if (preg_match_all('/^\s*Header\s+(set|always|append|add)\s+([A-Za-z0-9-]+)/mi', $text, $m)) {
+        $out['headers'] = array_slice(array_values(array_unique($m[2])), 0, 20);
+    }
+    if ($out['bytes'] <= $maxContent) {
+        $out['content'] = $text;
+    }
+
+    return $out;
+}
+
+/**
+ * PHP-файлы в upload/: каталог не входит в снимок, но загруженный код там —
+ * типовой след взлома. Считаем по живому дереву, в архив ничего не копируется:
+ * только относительные пути (не больше $maxList).
+ *
+ * @return array{present:bool,scanned:int,count:int,php:list<string>,truncated:bool,error?:string}
+ */
+function elv_runtime_upload_php(string $docroot, int $maxFiles = 20000, int $maxList = 20): array
+{
+    $out = ['present' => is_dir($docroot . '/upload'), 'scanned' => 0, 'count' => 0, 'php' => [], 'truncated' => false];
+    if (!$out['present']) {
+        return $out;
+    }
+    try {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($docroot . '/upload', FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+            $out['scanned']++;
+            if ($out['scanned'] > $maxFiles) {
+                $out['truncated'] = true;
+                break;
+            }
+            if (strtolower($file->getExtension()) !== 'php') {
+                continue;
+            }
+            $out['count']++;
+            if (count($out['php']) < $maxList) {
+                $rel = str_replace('\\', '/', (string)substr($file->getPathname(), strlen($docroot) + 1));
+                $out['php'][] = elv_runtime_safe_value('upload.php', $rel, 200) ?? $rel;
+            } else {
+                $out['truncated'] = true;
+            }
+        }
+    } catch (Throwable $e) {
+        $out['error'] = $e->getMessage();
+    }
+
+    return $out;
+}
+
+/**
+ * bitrix/php_interface/dbconn.php: три константы без выполнения файла.
+ *
+ * Файл не входит в снимок (в нём бывают логин и пароль БД), поэтому читаем его
+ * как текст и берём только белый список констант. Регулярка не исполняет PHP:
+ * строка с `define('DBDebug', getenv(...))` даёт `value: null`, а не запуск.
+ *
+ * @return array{present:bool,file:string,constants:array<int,array{name:string,literal:string,value:mixed}>}
+ */
+function elv_runtime_dbconn(string $docroot): array
+{
+    $file = 'bitrix/php_interface/dbconn.php';
+    $out = ['present' => false, 'file' => $file, 'constants' => []];
+    $path = $docroot . '/' . $file;
+    if (!is_file($path) || !is_readable($path)) {
+        return $out;
+    }
+    $out['present'] = true;
+    $text = (string)file_get_contents($path);
+    if ($text === '') {
+        return $out;
+    }
+
+    $allowed = ['BX_CRONTAB_SUPPORT', 'DBDebug', 'BX_FILE_PERMISSIONS'];
+    foreach ($allowed as $name) {
+        $pattern = '/define\s*\(\s*[\'"]' . preg_quote($name, '/') . '[\'"]\s*,\s*(.+?)\s*\)\s*;/is';
+        if (preg_match($pattern, $text, $m) !== 1) {
+            continue;
+        }
+        $literal = trim($m[1]);
+        $value = null;
+        if (preg_match('/^(true|false)$/i', $literal) === 1) {
+            $value = strtolower($literal) === 'true';
+        } elseif (preg_match('/^0[xX][0-9a-fA-F]+$|^0[0-7]*$|^-?\d+$/', $literal) === 1) {
+            $value = (int)intval($literal, 0);
+        } elseif (preg_match('/^([\'"])(.*)\1$/s', $literal, $quoted) === 1) {
+            $value = elv_runtime_safe_value('dbconn.' . $name, $quoted[2], 100) ?? '';
+            $literal = "'" . $value . "'";
+        } else {
+            // Выражение, константа или переменная: значение не вычисляем.
+            $literal = 'expression';
+        }
+        $out['constants'][] = ['name' => $name, 'literal' => $literal, 'value' => $value];
+    }
+
+    return $out;
+}
+
+/**
+ * Версия PHP того процесса, который собирает снимок.
+ *
+ * Версия веб-процесса известна только тогда, когда снимок собирается
+ * веб-страницей (`elv-audit.php`): тогда SAPI не `cli`. В CLI-прогоне раздел
+ * честно помечает `is_web: false`, и отчёт не выдаёт версию CLI за веб-версию.
+ *
+ * @return array{sapi:string,version:string,version_id:int,is_web:bool}
+ */
+function elv_runtime_php_process(): array
+{
+    $sapi = (string)PHP_SAPI;
+
+    return [
+        'sapi' => $sapi,
+        'version' => PHP_VERSION,
+        'version_id' => PHP_VERSION_ID,
+        'is_web' => !in_array($sapi, ['cli', 'phpdbg'], true),
+    ];
+}
+
+/**
+ * Версия и дата сборки ядра.
+ *
+ * `SM_VERSION_DATE` определяется при загрузке ядра; если константы нет (ядро
+ * не инициализировано), дата читается из `version.php` как текст. Возраст —
+ * сколько дней прошло с даты сборки: по нему видно, как давно ядро обновляли.
+ *
+ * @return array{version:?string,date:?string,age_days:?int,source:?string}
+ */
+function elv_runtime_core(string $docroot): array
+{
+    $out = [
+        'version' => defined('SM_VERSION') ? (string)SM_VERSION : null,
+        'date' => null,
+        'age_days' => null,
+        'source' => null,
+    ];
+    if (defined('SM_VERSION_DATE')) {
+        $out['date'] = (string)SM_VERSION_DATE;
+        $out['source'] = 'SM_VERSION_DATE';
+    } else {
+        $file = $docroot . '/bitrix/modules/main/classes/general/version.php';
+        if (is_file($file) && is_readable($file)) {
+            $text = (string)file_get_contents($file);
+            if (preg_match('/define\s*\(\s*[\'"]SM_VERSION_DATE[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]/', $text, $m) === 1) {
+                $out['date'] = trim($m[1]);
+                $out['source'] = 'version.php';
+            }
+        }
+    }
+    if ($out['date'] !== null) {
+        $ts = strtotime($out['date']);
+        if ($ts !== false) {
+            $out['date'] = gmdate('Y-m-d', $ts);
+            $out['age_days'] = max(0, (int)floor((time() - $ts) / 86400));
+        } else {
+            $out['date'] = null;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Служебные пути в корне, которых не должно быть в веб-доступном каталоге:
+ * каталоги контроля версий и файл `.env`. Снимок их не копирует, поэтому
+ * проверяем живое дерево. Содержимое не читается: только тип, число файлов и
+ * объём; у `.git` обход ограничен, чтобы не тормозить на больших историях.
+ *
+ * @return array{checked:list<string>,found:list<array{name:string,type:string,files:int,bytes:int,truncated:bool}>,closed_by_htaccess:bool,htaccess_bytes:int}
+ */
+function elv_runtime_exposed_paths(string $docroot, int $maxFiles = 5000): array
+{
+    $names = ['.git', '.svn', '.hg', '.bzr', '.env'];
+    $out = ['checked' => $names, 'found' => [], 'closed_by_htaccess' => false, 'htaccess_bytes' => 0];
+    foreach ($names as $name) {
+        $path = $docroot . '/' . $name;
+        if (!file_exists($path)) {
+            continue;
+        }
+        $entry = ['name' => $name, 'type' => is_dir($path) ? 'dir' : 'file', 'files' => 0, 'bytes' => 0, 'truncated' => false];
+        if (!is_dir($path)) {
+            $entry['files'] = 1;
+            $entry['bytes'] = (int)@filesize($path);
+            $out['found'][] = $entry;
+            continue;
+        }
+        try {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($iterator as $file) {
+                $entry['files']++;
+                if ($file->isFile()) {
+                    $entry['bytes'] += (int)$file->getSize();
+                }
+                if ($entry['files'] >= $maxFiles) {
+                    $entry['truncated'] = true;
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+            $entry['truncated'] = true;
+        }
+        $out['found'][] = $entry;
+    }
+
+    $htaccess = $docroot . '/.htaccess';
+    if (is_file($htaccess) && is_readable($htaccess)) {
+        $text = (string)file_get_contents($htaccess);
+        $out['htaccess_bytes'] = strlen($text);
+        // Правило закрывает служебный каталог, если упоминает его имя:
+        // RewriteRule ^\.git, RedirectMatch 404 /\.git, <Files .env>.
+        $out['closed_by_htaccess'] = (bool)preg_match('/\.(git|svn|hg|bzr|env)(?:[\/\s"\'$*]|$)/i', $text);
+    }
+
+    return $out;
+}
+
+/**
+ * Подозрительные вызовы в пользовательском коде `local/`: eval, base64_decode,
+ * gzinflate — типовые обёртки вредоносных вставок и «защиты» лицензий.
+ *
+ * Снимок копирует `local/` в архив, но проверки по содержимому нужны по
+ * живому дереву: каталоги кеша и временных файлов в снимок не попадают.
+ * Файлы больше $maxBytes не читаются (только отмечаются в skipped), всего
+ * просматривается не больше $maxFiles файлов.
+ *
+ * @return array{present:bool,scanned:int,files_with_hits:int,matches:list<array{path:string,tokens:array<string,int>}>,skipped_large:int,truncated:bool,error?:string}
+ */
+function elv_runtime_code_scan(string $docroot, int $maxFiles = 5000, int $maxBytes = 524288, int $maxHits = 30): array
+{
+    $root = $docroot . '/local';
+    $out = [
+        'present' => is_dir($root),
+        'scanned' => 0,
+        'files_with_hits' => 0,
+        'matches' => [],
+        'skipped_large' => 0,
+        'truncated' => false,
+    ];
+    if (!$out['present']) {
+        return $out;
+    }
+    $skipDirs = ['local/cache', 'local/tmp'];
+    $extensions = ['php', 'phtml', 'inc', 'php5', 'php7', 'php8'];
+    $tokens = ['eval', 'base64_decode', 'gzinflate'];
+    try {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+            $rel = str_replace('\\', '/', (string)substr($file->getPathname(), strlen($docroot) + 1));
+            $skip = false;
+            foreach ($skipDirs as $dir) {
+                if (str_starts_with($rel, $dir . '/')) {
+                    $skip = true;
+                    break;
+                }
+            }
+            if ($skip) {
+                continue;
+            }
+            if (!in_array(strtolower($file->getExtension()), $extensions, true)) {
+                continue;
+            }
+            $out['scanned']++;
+            if ($out['scanned'] > $maxFiles) {
+                $out['truncated'] = true;
+                break;
+            }
+            if ((int)$file->getSize() > $maxBytes) {
+                $out['skipped_large']++;
+                continue;
+            }
+            $text = @file_get_contents($file->getPathname());
+            if (!is_string($text) || $text === '') {
+                continue;
+            }
+            $hits = [];
+            foreach ($tokens as $token) {
+                $count = preg_match_all('/\b' . preg_quote($token, '/') . '\s*\(/i', $text);
+                if ($count > 0) {
+                    $hits[$token] = (int)$count;
+                }
+            }
+            if ($hits === []) {
+                continue;
+            }
+            $out['files_with_hits']++;
+            if (count($out['matches']) < $maxHits) {
+                $out['matches'][] = [
+                    'path' => elv_runtime_safe_value('local.code', $rel, 200) ?? $rel,
+                    'tokens' => $hits,
+                ];
+            } else {
+                $out['truncated'] = true;
+            }
+        }
+    } catch (Throwable $e) {
+        $out['error'] = $e->getMessage();
+    }
+
+    return $out;
+}
+
+/**
+ * Файлы `init.php`: точка входа в пользовательский код ядра. Большой файл —
+ * не приговор, но типовой признак свалки автозагрузок и вставок.
+ *
+ * @return list<array{file:string,present:bool,bytes:int,lines:int,includes:int,sha256:?string}>
+ */
+function elv_runtime_init_files(string $docroot): array
+{
+    $files = ['local/php_interface/init.php', 'bitrix/php_interface/init.php'];
+    $out = [];
+    foreach ($files as $rel) {
+        $path = $docroot . '/' . $rel;
+        $entry = ['file' => $rel, 'present' => false, 'bytes' => 0, 'lines' => 0, 'includes' => 0, 'sha256' => null];
+        if (is_file($path) && is_readable($path)) {
+            $text = (string)file_get_contents($path);
+            $entry['present'] = true;
+            $entry['bytes'] = strlen($text);
+            $entry['lines'] = $text === ''
+                ? 0
+                : substr_count($text, "\n") + (str_ends_with($text, "\n") ? 0 : 1);
+            $entry['includes'] = preg_match_all('/\b(?:require|include)(?:_once)?\b/i', $text);
+            $entry['sha256'] = hash('sha256', $text);
+        }
+        $out[] = $entry;
+    }
+
+    return $out;
+}
+
+/**
+ * Размеры таблиц из information_schema: только SELECT.
+ *
+ * TABLE_ROWS у InnoDB — оценка, поэтому в отчёте она подписана как «≈».
+ * Список крупнейших ограничен десятью таблицами.
+ *
+ * @return array{available:bool,database:?string,tables:int,rows_approx:int,data_bytes:int,index_bytes:int,total_bytes:int,top:list<array{name:string,engine:string,rows:int,data_bytes:int,index_bytes:int,total_bytes:int}>,error?:string}
+ */
+function elv_runtime_db_size(\CDatabase $DB): array
+{
+    $out = [
+        'available' => false,
+        'database' => null,
+        'tables' => 0,
+        'rows_approx' => 0,
+        'data_bytes' => 0,
+        'index_bytes' => 0,
+        'total_bytes' => 0,
+        'top' => [],
+    ];
+    try {
+        $rs = $DB->Query('SELECT DATABASE() AS DBNAME');
+        if ($rs && ($row = $rs->Fetch())) {
+            $out['database'] = ($row['DBNAME'] ?? null) === null ? null : (string)$row['DBNAME'];
+        }
+        $rs = $DB->Query(
+            'SELECT COUNT(*) AS CNT, COALESCE(SUM(TABLE_ROWS), 0) AS ROWS_APPROX, '
+            . 'COALESCE(SUM(DATA_LENGTH), 0) AS DATA_BYTES, COALESCE(SUM(INDEX_LENGTH), 0) AS INDEX_BYTES '
+            . 'FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'
+        );
+        if ($rs && ($row = $rs->Fetch())) {
+            $out['tables'] = (int)($row['CNT'] ?? 0);
+            $out['rows_approx'] = (int)($row['ROWS_APPROX'] ?? 0);
+            $out['data_bytes'] = (int)($row['DATA_BYTES'] ?? 0);
+            $out['index_bytes'] = (int)($row['INDEX_BYTES'] ?? 0);
+        }
+        $out['total_bytes'] = $out['data_bytes'] + $out['index_bytes'];
+        $rs = $DB->Query(
+            'SELECT TABLE_NAME, ENGINE, TABLE_ROWS, DATA_LENGTH, INDEX_LENGTH '
+            . 'FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() '
+            . 'ORDER BY (COALESCE(DATA_LENGTH, 0) + COALESCE(INDEX_LENGTH, 0)) DESC, TABLE_NAME ASC LIMIT 10'
+        );
+        while ($rs && ($row = $rs->Fetch())) {
+            $data = (int)($row['DATA_LENGTH'] ?? 0);
+            $index = (int)($row['INDEX_LENGTH'] ?? 0);
+            $out['top'][] = [
+                'name' => substr((string)$row['TABLE_NAME'], 0, 64),
+                'engine' => substr((string)($row['ENGINE'] ?? ''), 0, 20),
+                'rows' => (int)($row['TABLE_ROWS'] ?? 0),
+                'data_bytes' => $data,
+                'index_bytes' => $index,
+                'total_bytes' => $data + $index,
+            ];
+        }
+        $out['available'] = true;
+    } catch (Throwable $e) {
+        $out['error'] = $e->getMessage();
+    }
+
+    return $out;
+}
+
+/**
+ * Очередь b_event: сколько писем ждёт и сколько висит дольше суток.
+ *
+ * Очередь чистится агентом и хитами; «зависло» — это события, которые так и
+ * не обработались (SUCCESS_EXEC = 'N') и лежат дольше $olderThanHours.
+ *
+ * @return array{present:bool,total:int,pending:int,stuck:int,older_than_hours:int,oldest_pending:?string,error?:string}
+ */
+function elv_runtime_event_queue(\CDatabase $DB, int $olderThanHours = 24): array
+{
+    $out = [
+        'present' => false,
+        'total' => 0,
+        'pending' => 0,
+        'stuck' => 0,
+        'older_than_hours' => $olderThanHours,
+        'oldest_pending' => null,
+    ];
+    if (elv_runtime_count($DB, 'b_event') === null) {
+        return $out;
+    }
+    $out['present'] = true;
+    try {
+        $rs = $DB->Query(
+            'SELECT COUNT(*) AS TOTAL, '
+            . "COALESCE(SUM(CASE WHEN SUCCESS_EXEC = 'N' THEN 1 ELSE 0 END), 0) AS PENDING "
+            . 'FROM b_event'
+        );
+        if ($rs && ($row = $rs->Fetch())) {
+            $out['total'] = (int)($row['TOTAL'] ?? 0);
+            $out['pending'] = (int)($row['PENDING'] ?? 0);
+        }
+        $rs = $DB->Query(
+            "SELECT COUNT(*) AS CNT, MIN(DATE_EXEC) AS OLDEST FROM b_event "
+            . "WHERE SUCCESS_EXEC = 'N' AND DATE_EXEC IS NOT NULL "
+            . 'AND DATE_EXEC < DATE_SUB(NOW(), INTERVAL ' . max(1, $olderThanHours) . ' HOUR)'
+        );
+        if ($rs && ($row = $rs->Fetch())) {
+            $out['stuck'] = (int)($row['CNT'] ?? 0);
+            $out['oldest_pending'] = ($row['OLDEST'] ?? null) === null ? null : (string)$row['OLDEST'];
+        }
+    } catch (Throwable $e) {
+        $out['error'] = $e->getMessage();
+    }
+
+    return $out;
+}
+
+/**
+ * Администраторы (группа 1): кто ни разу не входил и кто не заходил давно.
+ *
+ * Логины и e-mail не выгружаются — только ID и давность входа в днях.
+ *
+ * @return array{available:bool,admins:int,never_logged_in:list<int>,stale:list<array{id:int,days:int}>,stale_days:int,error?:string}
+ */
+function elv_runtime_admins(\CDatabase $DB, int $staleDays = 180): array
+{
+    $out = [
+        'available' => false,
+        'admins' => 0,
+        'never_logged_in' => [],
+        'stale' => [],
+        'stale_days' => $staleDays,
+    ];
+    try {
+        $rs = $DB->Query(
+            'SELECT DISTINCT u.ID, u.LAST_LOGIN, DATEDIFF(NOW(), u.LAST_LOGIN) AS DAYS_SINCE '
+            . 'FROM b_user u INNER JOIN b_user_group ug ON ug.USER_ID = u.ID '
+            . "WHERE ug.GROUP_ID = 1 AND u.ACTIVE = 'Y' ORDER BY u.ID"
+        );
+        while ($rs && ($row = $rs->Fetch())) {
+            $id = (int)$row['ID'];
+            $out['admins']++;
+            $days = ($row['DAYS_SINCE'] ?? null) === null ? null : (int)$row['DAYS_SINCE'];
+            if ($days === null) {
+                $out['never_logged_in'][] = $id;
+            } elseif ($days >= $staleDays) {
+                $out['stale'][] = ['id' => $id, 'days' => $days];
+            }
+        }
+        $out['available'] = true;
+    } catch (Throwable $e) {
+        $out['error'] = $e->getMessage();
+    }
+
+    return $out;
+}
+
+/**
+ * bitrix/.settings.php: только структура и безопасные флаги.
+ *
+ * @return array<string,mixed>
+ */
+function elv_runtime_settings_php(string $docroot): array
+{
+    $known = [
+        'cache', 'cache_flags', 'cookies', 'crypto', 'exception_handling',
+        'connections', 'messenger', 'log', 'http_client', 'services',
+        'pull', 'queue', 'session', 'smtp', 'uid',
+    ];
+    $safePaths = [
+        'cookies.secure', 'cookies.http_only', 'exception_handling.debug',
+        'cache.type', 'cache.sid', 'cache.cache_time', 'session.mode',
+        'session.lifetime', 'messenger.run_mode', 'log.type', 'log.level',
+    ];
+    $out = [
+        'present' => false,
+        'sections' => [],
+        'absent_defaults' => [],
+        'safe_values' => [],
+        'connections' => [],
+        'redacted' => [],
+    ];
+    $file = $docroot . '/bitrix/.settings.php';
+    if (!is_file($file)) {
+        return $out;
+    }
+    $out['present'] = true;
+    try {
+        $cfg = @include $file;
+    } catch (Throwable $e) {
+        return $out;
+    }
+    if (!is_array($cfg)) {
+        return $out;
+    }
+    $out['sections'] = array_keys($cfg);
+    $out['absent_defaults'] = array_values(array_diff($known, $out['sections']));
+
+    foreach ($cfg as $section => $node) {
+        if (!is_array($node) || !array_key_exists('value', $node) || !is_array($node['value'])) {
+            continue;
+        }
+        foreach ($node['value'] as $key => $value) {
+            $path = $section . '.' . $key;
+            if (in_array($path, $safePaths, true) && is_scalar($value)) {
+                $out['safe_values'][$path] = $value;
+            }
+        }
+    }
+
+    if (isset($cfg['connections']['value']) && is_array($cfg['connections']['value'])) {
+        foreach ($cfg['connections']['value'] as $name => $connection) {
+            if (!is_array($connection)) {
+                continue;
+            }
+            $host = (string)($connection['host'] ?? '');
+            $local = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+            $out['connections'][] = [
+                'name' => (string)$name,
+                'host' => $local ? 'localhost' : 'remote',
+                'database_set' => (string)($connection['database'] ?? '') !== '',
+                'login_set' => (string)($connection['login'] ?? '') !== '',
+                'password_set' => (string)($connection['password'] ?? '') !== '',
+            ];
+            if ((string)($connection['password'] ?? '') !== '') {
+                $out['redacted'][] = 'connections.' . $name . '.password';
+            }
+            if ((string)($connection['login'] ?? '') !== '') {
+                $out['redacted'][] = 'connections.' . $name . '.login';
+            }
+        }
+    }
+    if (isset($cfg['crypto']['value']['crypto_key'])) {
+        $out['redacted'][] = 'crypto.crypto_key';
+    }
+
+    return $out;
+}
+
+/**
+ * Собирает настроечный слой сайта.
+ *
+ * @param string $docroot абсолютный путь к корню сайта (где лежит bitrix/)
+ * @return array
+ */
+function elv_bitrix_export_runtime(string $docroot): array
+{
+    global $DB;
+
+    $docroot = rtrim(str_replace('\\', '/', $docroot), '/');
+    elv_bitrix_boot_kernel($docroot);
+
+    if (!is_object($DB)) {
+        throw new RuntimeException('Соединение Битрикса с БД недоступно');
+    }
+
+    $result = [
+        'format' => ELV_RUNTIME_FORMAT,
+        'collected_at' => gmdate('c'),
+        'docroot' => $docroot,
+        'bitrix_version' => defined('SM_VERSION') ? SM_VERSION : null,
+        'sites' => [],
+        'options' => [],
+        'security' => [],
+        'cache' => [],
+        'robots' => [],
+        'sitemap' => [],
+        'htaccess' => [],
+        'settings_php' => [],
+        'dbconn' => [],
+        'db' => [],
+        'tree' => [],
+        'php' => [],
+        'core' => [],
+        'agents' => ['total' => 0, 'active' => 0, 'by_module' => [], 'items' => []],
+        'events' => ['total' => 0, 'by_from_module' => [], 'items' => []],
+        'warnings' => [],
+    ];
+
+    // 1. Шаблон сайта: b_site_template — единственный источник правды.
+    $templatesBySite = [];
+    $rs = $DB->Query('SELECT ID, SITE_ID, SORT, TEMPLATE, `CONDITION` FROM b_site_template ORDER BY SITE_ID, SORT');
+    while ($row = $rs->Fetch()) {
+        $siteId = (string)$row['SITE_ID'];
+        $templatesBySite[$siteId][] = [
+            'ID' => (int)$row['ID'],
+            'TEMPLATE' => (string)$row['TEMPLATE'],
+            'SORT' => (int)$row['SORT'],
+            'CONDITION' => ($row['CONDITION'] ?? '') === '' ? null : (string)$row['CONDITION'],
+        ];
+    }
+    $rs = $DB->Query('SELECT LID, SORT, DEF, ACTIVE, NAME, DIR, LANGUAGE_ID, SERVER_NAME FROM b_lang ORDER BY SORT, LID');
+    while ($row = $rs->Fetch()) {
+        $lid = (string)$row['LID'];
+        $templates = $templatesBySite[$lid] ?? [];
+        $active = null;
+        foreach ($templates as $template) {
+            if ($template['CONDITION'] === null) {
+                $active = $template['TEMPLATE'];
+                break;
+            }
+        }
+        $result['sites'][] = [
+            'LID' => $lid,
+            'NAME' => (string)$row['NAME'],
+            'ACTIVE' => (string)$row['ACTIVE'],
+            'DEF' => (string)$row['DEF'],
+            'DIR' => (string)$row['DIR'],
+            'LANGUAGE_ID' => (string)$row['LANGUAGE_ID'],
+            'SERVER_NAME' => $row['SERVER_NAME'] === null || $row['SERVER_NAME'] === '' ? null : (string)$row['SERVER_NAME'],
+            'ACTIVE_TEMPLATE' => $active,
+            'TEMPLATES' => $templates,
+        ];
+    }
+
+    // 2. Опции: белый список имён, значения маскируются.
+    $moduleCounts = [];
+    $rs = $DB->Query('SELECT MODULE_ID, COUNT(*) AS CNT FROM b_option GROUP BY MODULE_ID ORDER BY MODULE_ID');
+    while ($row = $rs->Fetch()) {
+        $moduleCounts[(string)$row['MODULE_ID']] = (int)$row['CNT'];
+    }
+    $result['options'] = [
+        'total_by_module' => $moduleCounts,
+        'items' => [],
+        'known_absent' => [],
+    ];
+    $found = [];
+    $rs = $DB->Query(
+        "SELECT MODULE_ID, NAME, VALUE FROM b_option WHERE MODULE_ID IN ('main', 'main_sec', 'security') "
+        . 'ORDER BY MODULE_ID, NAME'
+    );
+    while ($row = $rs->Fetch()) {
+        $module = (string)$row['MODULE_ID'];
+        $name = (string)$row['NAME'];
+        $key = $module . '.' . $name;
+        // Флаги «настроено/нет» читаем даже если значения в выгрузку не идут.
+        if (isset(ELV_RUNTIME_FLAG_KEYS[$key])) {
+            $found[$key] = (string)($row['VALUE'] ?? '');
+            continue;
+        }
+        if (!in_array($name, ELV_RUNTIME_OPTION_KEYS[$module] ?? [], true)) {
+            continue;
+        }
+        $found[$key] = (string)($row['VALUE'] ?? '');
+        $result['options']['items'][] = [
+            'MODULE_ID' => $module,
+            'NAME' => $name,
+            'VALUE' => elv_runtime_option_safe((string)($row['VALUE'] ?? '')),
+        ];
+    }
+    foreach (ELV_RUNTIME_OPTION_KEYS as $module => $names) {
+        foreach ($names as $name) {
+            if (!array_key_exists($module . '.' . $name, $found)) {
+                $result['options']['known_absent'][] = $module . '.' . $name;
+            }
+        }
+    }
+
+    // 3. Флаги «настроено/нет» без выгрузки значения.
+    $flags = [];
+    foreach (ELV_RUNTIME_FLAG_KEYS as $key => $flag) {
+        [$module, $name] = explode('.', $key, 2);
+        $value = $found[$module . '.' . $name] ?? null;
+        $flags[$flag] = $value !== null && $value !== '';
+    }
+
+    // 4. Безопасность: эффективные значения, политика групп, счётчики, чек-лист.
+    $defaults = elv_runtime_defaults();
+    $users = ['total' => 0, 'active' => 0, 'admins' => 0];
+    $rs = $DB->Query("SELECT COUNT(*) AS TOTAL, SUM(CASE WHEN ACTIVE = 'Y' THEN 1 ELSE 0 END) AS ACTIVE_CNT FROM b_user");
+    if ($row = $rs->Fetch()) {
+        $users['total'] = (int)$row['TOTAL'];
+        $users['active'] = (int)($row['ACTIVE_CNT'] ?? 0);
+    }
+    $rs = $DB->Query('SELECT COUNT(DISTINCT USER_ID) AS CNT FROM b_user_group WHERE GROUP_ID = 1');
+    if ($row = $rs->Fetch()) {
+        $users['admins'] = (int)($row['CNT'] ?? 0);
+    }
+
+    $eventLog = [];
+    foreach (ELV_RUNTIME_OPTION_KEYS['main'] as $name) {
+        if (!str_starts_with($name, 'event_log_')) {
+            continue;
+        }
+        $eventLog[substr($name, strlen('event_log_'))] = elv_runtime_option_value(
+            $found,
+            'main',
+            $name,
+            $defaults['main.' . $name] ?? 'N'
+        );
+    }
+
+    $settings = [];
+    $defaulted = [];
+    foreach (array_merge(ELV_RUNTIME_OPTION_KEYS['security'], [
+        'use_https', 'secure_logout', 'secure_auth_forms', 'use_secure_password_cookies',
+        'captcha_registration', 'captcha_restoring_password', 'session_auth_only',
+        'session_expand', 'session_show_message', 'store_password', 'new_user_registration',
+    ]) as $name) {
+        $module = in_array($name, ELV_RUNTIME_OPTION_KEYS['security'], true) ? 'security' : 'main';
+        $option = $module === 'main' && $name === 'use_https' ? 'update_use_https' : $name;
+        $fallback = $defaults[$module . '.' . $option] ?? '';
+        $value = elv_runtime_option_value($found, $module, $option, $fallback);
+        if (!array_key_exists($module . '.' . $option, $found)) {
+            $defaulted[] = $module . '.' . $option;
+        }
+        $settings[$name] = elv_runtime_option_safe($value);
+    }
+    $settings['session_store_in_db'] = $settings['session'] ?? 'N';
+    unset($settings['session']);
+    $settings['redirect_sid_set'] = $flags['redirect_sid_set'] ?? false;
+    $settings['ipcheck_disable_file_set'] = $flags['ipcheck_disable_file_set'] ?? false;
+    $settings['admin_lid_set'] = $flags['admin_lid_set'] ?? false;
+    $settings['signer_default_key_set'] = $flags['signer_default_key_set'] ?? false;
+
+    $checks = [];
+    $checksOk = 0;
+    foreach (elv_runtime_security_checks() as $check) {
+        if ($check['key'] === 'event_log_login') {
+            $value = (
+                ($eventLog['login_success'] ?? 'N') === 'Y'
+                && ($eventLog['login_fail'] ?? 'N') === 'Y'
+            ) ? 'Y' : 'N';
+        } else {
+            $value = elv_runtime_option_value(
+                $found,
+                $check['module'],
+                $check['option'],
+                $defaults[$check['module'] . '.' . $check['option']] ?? ''
+            );
+        }
+        $ok = in_array($value, $check['ok'], true);
+        if ($ok) {
+            $checksOk++;
+        }
+        $checks[] = [
+            'key' => $check['key'],
+            'label' => $check['label'],
+            'value' => elv_runtime_option_safe($value),
+            'ok' => $ok,
+        ];
+    }
+
+    $policyLevel = null;
+    try {
+        ob_start();
+        \Bitrix\Main\Loader::includeModule('security');
+        ob_end_clean();
+        if (class_exists('CCheckListTools') && method_exists('CCheckListTools', 'AdminPolicyLevel')) {
+            $policyLevel = (string)\CCheckListTools::AdminPolicyLevel();
+        }
+    } catch (Throwable $e) {
+        $result['warnings'][] = 'уровень политики админов не определён: ' . $e->getMessage();
+    }
+
+    $counts = [
+        'ip_rules' => elv_runtime_count($DB, 'b_sec_iprule'),
+        'ip_rules_excl' => elv_runtime_count($DB, 'b_sec_iprule_excl_ip'),
+        'ip_rules_incl' => elv_runtime_count($DB, 'b_sec_iprule_incl_ip'),
+        'white_list' => elv_runtime_count($DB, 'b_sec_white_list'),
+        'waf_rules' => elv_runtime_count($DB, 'b_sec_wwall_rules'),
+        'filter_masks' => elv_runtime_count($DB, 'b_sec_filter_mask'),
+        'frame_masks' => elv_runtime_count($DB, 'b_sec_frame_mask'),
+        'active_sessions' => elv_runtime_count($DB, 'b_sec_session'),
+        'users_with_2fa' => elv_runtime_count($DB, 'b_sec_user'),
+        'recovery_codes' => elv_runtime_count($DB, 'b_sec_recovery_codes'),
+        'antivirus_findings' => elv_runtime_count($DB, 'b_sec_virus'),
+        'sitecheck_results' => elv_runtime_count($DB, 'b_security_sitecheck'),
+        'xscan_results' => elv_runtime_count($DB, 'b_sec_xscan_results'),
+        'users_total' => $users['total'],
+        'users_active' => $users['active'],
+        'admins' => $users['admins'],
+        'groups_with_policy' => elv_runtime_count($DB, 'b_group', "SECURITY_POLICY IS NOT NULL AND SECURITY_POLICY <> ''"),
+    ];
+
+    $result['security'] = [
+        'checks' => $checks,
+        'checks_ok' => $checksOk,
+        'checks_total' => count($checks),
+        'settings' => $settings,
+        'defaulted' => $defaulted,
+        'event_log' => $eventLog,
+        'admin_policy_level' => $policyLevel,
+        'admin_group_policy' => elv_runtime_group_policy($DB, 1),
+        'counts' => $counts,
+        'users' => $users,
+        'notes' => [
+            'defaulted — опции, которых нет в b_option: показано значение модуля по умолчанию, а не сохранённая настройка',
+            'для ipcheck_disable_file, redirect_sid, admin_lid, signer_default_key выгружается только флаг наличия',
+            'antivirus_action=notify_only означает, что антивирус только уведомляет, а не лечит',
+        ],
+    ];
+
+    // 5. Кеш: что есть в БД; тип кеша — в bitrix/.settings.php (см. settings_php).
+    $result['cache'] = [
+        'optimize_css_files' => $found['main.optimize_css_files'] ?? null,
+        'optimize_js_files' => $found['main.optimize_js_files'] ?? null,
+        'agents_use_crontab' => $found['main.agents_use_crontab'] ?? null,
+        'notes' => [
+            'cache.type и session.* берутся из bitrix/.settings.php — в разделе settings_php видно, какие секции заданы',
+            'композитный кеш включается настройками сайта/компонентов и в b_option не хранится',
+        ],
+    ];
+
+    // 6. robots.txt, карта сайта и .htaccess: SEO и защита уровня веб-сервера.
+    $result['robots'] = elv_runtime_parse_robots($docroot);
+    $result['sitemap'] = elv_runtime_sitemap($docroot, $DB);
+    $result['htaccess'] = [
+        'root' => elv_runtime_htaccess($docroot, '.htaccess'),
+        'upload' => elv_runtime_htaccess($docroot, 'upload/.htaccess'),
+        'bitrix' => elv_runtime_htaccess($docroot, 'bitrix/.htaccess'),
+    ];
+    $result['upload'] = elv_runtime_upload_php($docroot);
+    $result['tree'] = [
+        'exposed' => elv_runtime_exposed_paths($docroot),
+        'code' => elv_runtime_code_scan($docroot),
+        'init' => elv_runtime_init_files($docroot),
+    ];
+    $result['php'] = elv_runtime_php_process();
+    $result['core'] = elv_runtime_core($docroot);
+    $result['settings_php'] = elv_runtime_settings_php($docroot);
+    $result['dbconn'] = elv_runtime_dbconn($docroot);
+
+    // 6b. База данных: размеры, очередь b_event, администраторы. Только SELECT.
+    $result['db'] = [
+        'size' => elv_runtime_db_size($DB),
+        'event_queue' => elv_runtime_event_queue($DB),
+        'admins' => elv_runtime_admins($DB),
+    ];
+
+    // 7. Агенты: что крутится.
+    $rs = $DB->Query(
+        'SELECT ID, MODULE_ID, ACTIVE, IS_PERIOD, AGENT_INTERVAL, NEXT_EXEC, SORT, RETRY_COUNT, NAME '
+        . 'FROM b_agent ORDER BY MODULE_ID, ID'
+    );
+    $agentsByModule = [];
+    while ($row = $rs->Fetch()) {
+        $module = (string)$row['MODULE_ID'];
+        $agentsByModule[$module] = ($agentsByModule[$module] ?? 0) + 1;
+        $result['agents']['items'][] = [
+            'ID' => (int)$row['ID'],
+            'MODULE_ID' => $module,
+            'ACTIVE' => (string)$row['ACTIVE'],
+            'IS_PERIOD' => (string)$row['IS_PERIOD'],
+            'AGENT_INTERVAL' => (int)$row['AGENT_INTERVAL'],
+            'NEXT_EXEC' => $row['NEXT_EXEC'] === null ? null : (string)$row['NEXT_EXEC'],
+            'SORT' => (int)$row['SORT'],
+            'RETRY_COUNT' => (int)($row['RETRY_COUNT'] ?? 0),
+            'NAME' => elv_runtime_safe_value('agent.name', (string)($row['NAME'] ?? ''), 500),
+        ];
+        if ((string)$row['ACTIVE'] === 'Y') {
+            $result['agents']['active']++;
+        }
+    }
+    ksort($agentsByModule);
+    $result['agents']['total'] = count($result['agents']['items']);
+    $result['agents']['by_module'] = $agentsByModule;
+
+    // 8. События: какие обработчики перехвачены.
+    $rs = $DB->Query(
+        'SELECT FROM_MODULE_ID, MESSAGE_ID, TO_MODULE_ID, TO_CLASS, TO_METHOD, SORT '
+        . 'FROM b_module_to_module ORDER BY FROM_MODULE_ID, MESSAGE_ID, TO_MODULE_ID, SORT'
+    );
+    $eventsByFrom = [];
+    while ($row = $rs->Fetch()) {
+        $from = (string)$row['FROM_MODULE_ID'];
+        $eventsByFrom[$from] = ($eventsByFrom[$from] ?? 0) + 1;
+        $result['events']['items'][] = [
+            'FROM_MODULE_ID' => $from,
+            'MESSAGE_ID' => (string)$row['MESSAGE_ID'],
+            'TO_MODULE_ID' => (string)$row['TO_MODULE_ID'],
+            'TO_CLASS' => elv_runtime_safe_value('event.class', (string)($row['TO_CLASS'] ?? ''), 300),
+            'TO_METHOD' => elv_runtime_safe_value('event.method', (string)($row['TO_METHOD'] ?? ''), 120),
+            'SORT' => (int)$row['SORT'],
+        ];
+    }
+    ksort($eventsByFrom);
+    $result['events']['total'] = count($result['events']['items']);
+    $result['events']['by_from_module'] = $eventsByFrom;
+
+    return $result;
+}
+
+/**
+ * CLI-обёртка standalone-запуска.
+ */
+function elv_bitrix_export_runtime_cli(array $argv): int
+{
+    $docroot = null;
+    $out = null;
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            fwrite(STDOUT, "Настроечный слой сайта 1С-Битрикс из БД.\n\n"
+                . "  php export-runtime.php --docroot=/path/to/site [--out=/tmp/bitrix-runtime.json]\n\n"
+                . "  --docroot=  корень сайта (где лежит bitrix/), обязателен\n"
+                . "  --out=      файл JSON; по умолчанию печатается на stdout\n");
+            return 0;
+        }
+        if (str_starts_with($arg, '--docroot=')) {
+            $docroot = substr($arg, strlen('--docroot='));
+            continue;
+        }
+        if (str_starts_with($arg, '--out=')) {
+            $out = substr($arg, strlen('--out='));
+            continue;
+        }
+        fwrite(STDERR, 'Неизвестный аргумент: ' . $arg . " (см. --help)\n");
+        return 2;
+    }
+    if ($docroot === null) {
+        fwrite(STDERR, "Не указан --docroot=/path/to/site (см. --help)\n");
+        return 2;
+    }
+    try {
+        $runtime = elv_bitrix_export_runtime($docroot);
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'ОШИБКА: ' . $e->getMessage() . "\n");
+        return 1;
+    }
+    $json = json_encode(
+        $runtime,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false) {
+        fwrite(STDERR, 'ОШИБКА: не удалось закодировать JSON: ' . json_last_error_msg() . "\n");
+        return 1;
+    }
+    $json .= "\n";
+    if ($out !== null) {
+        if (file_put_contents($out, $json) === false) {
+            fwrite(STDERR, 'ОШИБКА: не удалось записать ' . $out . "\n");
+            return 1;
+        }
+        fwrite(STDOUT, 'Готово: ' . $out . "\n");
+        return 0;
+    }
+    fwrite(STDOUT, $json);
+
+    return 0;
+}
+
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(elv_bitrix_export_runtime_cli($argv ?? []));
+}
