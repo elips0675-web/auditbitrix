@@ -1,6 +1,6 @@
 # Сбор снимка, метаданные и внешний контур
 
-Срез: 16.12.2026. Коммит: `ab12aa4`.
+Срез: 16.12.2026. Коммит: `87a13c4`.
 
 Состав (3):
 - `tools/bitrix/make-snapshot.php`
@@ -555,7 +555,20 @@ function elv_snapshot_scan_secrets(string $staging): array
         'openai-key' => '/\bsk-[A-Za-z0-9_-]{20,}/',
         'generic-assignment' => '/(?i)\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["\']([^"\']{12,})["\']/',
     ];
-    $placeholders = '/(?i)(your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|xxx|\*\*\*|<|\.\.\.|todo|none|null)/';
+    // Плейсхолдер проверяется по значению целиком, а не подстрокой: иначе
+    // реальный пароль вида Prod-test-2026! считается заглушкой из-за слова test.
+    $placeholders = '/^(?:your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|todo|none|null|xxx|password|secret)(?:[_\-\s].*)?$/i';
+    $isPlaceholder = static function (string $value) use ($placeholders): bool {
+        $value = trim($value);
+        if ($value === '') {
+            return true;
+        }
+
+        return preg_match($placeholders, $value) === 1
+            || str_contains($value, '***')
+            || str_contains($value, '...')
+            || preg_match('/^<[^>]*>$/', $value) === 1;
+    };
     $binaryExt = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'zip', 'gz', 'phar'];
     $findings = [];
 
@@ -601,11 +614,8 @@ function elv_snapshot_scan_secrets(string $staging): array
                     continue;
                 }
                 foreach ($matches as $match) {
-                    $value = $match[1] ?? '';
-                    if ($value !== '' && preg_match($placeholders, $value)) {
-                        continue;
-                    }
-                    if (preg_match($placeholders, $match[0])) {
+                    $value = $match[1] ?? $match[0];
+                    if ($isPlaceholder((string)$value)) {
                         continue;
                     }
                     $findings[] = ['path' => $rel, 'line' => $number + 1, 'rule' => $rule];
@@ -1054,6 +1064,9 @@ function elv_snapshot_main(array $argv): int
                     'checks' => $reportSummary['checks'],
                     'checks_ok' => $reportSummary['checks_ok'],
                 ];
+                if (trim((string)($report['ai_summary'] ?? '')) !== '') {
+                    $manifest['ai_summary'] = (string)$report['ai_summary'];
+                }
                 elv_snapshot_info(
                     '   отчёт: report.html, оценка ' . $reportSummary['score'] . '/100'
                     . ' (критично ' . $reportSummary['critical'] . ', внимание ' . $reportSummary['warning'] . ')'
@@ -1152,6 +1165,10 @@ function elv_snapshot_rmtree(string $dir): void
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     exit(elv_snapshot_main($argv ?? []));
 }
 
@@ -1508,6 +1525,10 @@ function elv_bitrix_export_args(array $argv): array
 
 // Точка входа: выполняется только при прямом запуске, не при include.
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     $args = elv_bitrix_export_args($argv ?? []);
     $docroot = $args['docroot'] ?: ($_SERVER['DOCUMENT_ROOT'] ?? getcwd());
     try {
@@ -1675,7 +1696,10 @@ function elv_external_http(string $url, array $options = []): array
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => ELV_EXTERNAL_UA,
-            CURLOPT_HTTPHEADER => ['Accept: */*', 'Accept-Encoding: identity'],
+            CURLOPT_HTTPHEADER => [
+                'Accept: */*',
+                'Accept-Encoding: ' . (string)($options['accept_encoding'] ?? 'identity'),
+            ],
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$headers): int {
@@ -1722,7 +1746,8 @@ function elv_external_http(string $url, array $options = []): array
         $rawStatus = 0;
         $execResult = curl_exec($ch);
         $rawStatus = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        $ttfb = curl_getinfo($ch, CURLINFO_STARTTRANSFER_TIME);
+        $ttfbTotal = curl_getinfo($ch, CURLINFO_STARTTRANSFER_TIME);
+        $ttfbPre = curl_getinfo($ch, CURLINFO_PRETRANSFER_TIME);
         $error = curl_errno($ch) !== 0 ? curl_error($ch) : null;
         $errorNo = curl_errno($ch);
         curl_close($ch);
@@ -1739,8 +1764,12 @@ function elv_external_http(string $url, array $options = []): array
         $result['bytes'] = strlen($body);
         $result['truncated'] = $truncated;
         $result['error'] = $error;
-        if ($status > 0 && is_numeric($ttfb)) {
-            $result['ttfb_ms'] = (int)round(((float)$ttfb) * 1000);
+        if ($status > 0 && is_numeric($ttfbTotal)) {
+            $wait = max(0.0, (float)$ttfbTotal - (is_numeric($ttfbPre) ? (float)$ttfbPre : 0.0));
+            $result['ttfb_ms'] = (int)round($wait * 1000);
+            if (is_numeric($ttfbPre)) {
+                $result['connect_ms'] = (int)round(((float)$ttfbPre) * 1000);
+            }
         }
         if ($execResult === false && $error === null && $status === 0) {
             $result['error'] = 'запрос не выполнен';
@@ -1749,7 +1778,8 @@ function elv_external_http(string $url, array $options = []): array
         return $result;
     }
 
-    // Запасной путь без cURL: потоки PHP. TTFB — время до открытия потока.
+    // Запасной путь без cURL: потоки PHP. TTFB — время до открытия потока,
+    // включая подключение (разделить ожидание сервера и DNS/TCP/TLS здесь нельзя).
     $context = stream_context_create([
         'http' => [
             'method' => 'GET',
@@ -1759,7 +1789,9 @@ function elv_external_http(string $url, array $options = []): array
             'max_redirects' => 0,
             'protocol_version' => 1.1,
             'header' => "User-Agent: " . ELV_EXTERNAL_UA . "\r\n"
-                . "Accept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n",
+                . "Accept: */*\r\n"
+                . 'Accept-Encoding: ' . (string)($options['accept_encoding'] ?? 'identity') . "\r\n"
+                . "Connection: close\r\n",
         ],
         'ssl' => [
             'verify_peer' => true,
@@ -1891,11 +1923,25 @@ function elv_external_tls(string $host, int $port = 443, int $timeout = 8): arra
     $cert = $params['options']['ssl']['peer_certificate'] ?? null;
     fclose($fp);
     $result['verified'] = $verified;
-    if (!is_string($cert)) {
+    if (($result['protocol'] ?? null) === null) {
+        $result['protocol'] = 'версия не определена';
+    }
+    // PHP 8: peer_certificate приходит объектом OpenSSLCertificate, в PHP 7 —
+    // ресурсом, строкой (PEM) бывает при ручной передаче.
+    $isCert = (class_exists('OpenSSLCertificate') && $cert instanceof \OpenSSLCertificate)
+        || is_resource($cert)
+        || (is_string($cert) && $cert !== '');
+    if (!$isCert) {
+        $result['error'] = ($result['error'] ?? '') === ''
+            ? 'сертификат не получен из контекста потока'
+            : $result['error'] . '; сертификат не получен из контекста потока';
+
         return $result;
     }
     $parsed = @openssl_x509_parse($cert);
     if (!is_array($parsed)) {
+        $result['error'] = 'openssl_x509_parse не разобрал сертификат';
+
         return $result;
     }
     $result['ok'] = true;
@@ -1955,28 +2001,38 @@ function elv_external_path_verdict(array $probe, array $response, array $baselin
     $text = strtolower(substr($body, 0, 1024));
     $isHtml = str_contains($text, '<!doctype html') || str_contains($text, '<html');
     if ($type === 'vcs') {
-        $markers = ['ref:', '[core]', 'repositoryformatversion', 'dir', 'svn'];
-        foreach ($markers as $marker) {
-            if (str_contains($text, $marker)) {
-                return 'exposed';
-            }
+        // Только точные признаки по имени файла: слово «directory» на обычной
+        // HTML-странице — не утечка репозитория.
+        if ($isHtml) {
+            return 'unknown';
+        }
+        $path = (string)($probe['path'] ?? '');
+        $raw = substr($body, 0, 1024);
+        if (str_ends_with($path, '/.git/HEAD')) {
+            $ok = preg_match('~^(ref:\s*refs/|[0-9a-f]{40}\s*$)~m', $raw) === 1;
+        } elseif (str_ends_with($path, '/.git/config')) {
+            $ok = str_contains($raw, '[core]') || str_contains($raw, 'repositoryformatversion');
+        } elseif (str_ends_with($path, '/.svn/entries')) {
+            $ok = preg_match('~^\d+\s*\n\s*(dir|file)\b~', $raw) === 1 || str_contains($raw, '<wc-entries');
+        } elseif (str_ends_with($path, '/.hg/requires')) {
+            $ok = preg_match('~^(revlogv1|store|fncache|dotencode|generaldelta)\s*$~m', $raw) === 1;
+        } else {
+            $ok = false;
         }
 
-        return $isHtml ? 'unknown' : 'exposed';
+        return $ok ? 'exposed' : 'unknown';
     }
     if ($type === 'secret') {
         if (trim($body) === '' || $isHtml) {
             return 'unknown';
         }
 
-        return 'exposed';
+        // Признак утечки .env — строки вида KEY=VALUE, а не просто непустой ответ.
+        return preg_match('~^[A-Z0-9_]+\s*=~m', $body) === 1 ? 'exposed' : 'unknown';
     }
     if ($type === 'php') {
-        if (str_contains($text, '<?php')
-            || str_contains($text, 'password')
-            || str_contains($text, 'bx_')
-            || str_contains($text, '<? ')
-        ) {
+        // Утечка исходника — только если ответ не HTML и начинается с PHP-тега.
+        if (!$isHtml && preg_match('~^\s*<\?(php|=)?\s~i', $body) === 1) {
             return 'exposed';
         }
         // Пустой ответ — файл выполнился и ничего не вывел: это не утечка и не
@@ -2026,6 +2082,9 @@ function elv_external_collect(string $url, array $options = []): array
         'headers' => ['attempted' => false, 'status' => 0, 'values' => [], 'missing' => []],
         'paths' => ['checked' => 0, 'items' => [], 'exposed' => [], 'baseline' => null, 'inconclusive' => false],
         'ttfb' => ['samples' => [], 'median_ms' => null, 'p90_ms' => null],
+        'static' => ['attempted' => false],
+        'seo' => ['attempted' => false],
+        'sitemap' => ['attempted' => false],
         'errors' => [],
     ];
 
@@ -2057,17 +2116,21 @@ function elv_external_collect(string $url, array $options = []): array
     // 3. Заголовки и TTFB: несколько запросов к корню, чтобы медиана не зависела
     //    от одного холодного старта.
     $samplesMs = [];
+    $connectMs = [];
     $first = null;
     for ($i = 0; $i < $samples; $i++) {
-        $response = elv_external_http($base, ['timeout' => $timeout, 'max_bytes' => 2048]);
+        $response = elv_external_http($base, ['timeout' => $timeout, 'max_bytes' => 262144]);
         if ($first === null) {
             $first = $response;
         }
         if (($response['error'] ?? null) !== null) {
             $facts['errors'][] = 'root: ' . (string)$response['error'];
         }
-        if (is_int($response['ttfb_ms'])) {
+        if (is_int($response['ttfb_ms'] ?? null)) {
             $samplesMs[] = (int)$response['ttfb_ms'];
+        }
+        if (is_int($response['connect_ms'] ?? null)) {
+            $connectMs[] = (int)$response['connect_ms'];
         }
     }
     if ($first !== null) {
@@ -2086,10 +2149,19 @@ function elv_external_collect(string $url, array $options = []): array
             ? $samplesMs[$middle]
             : (int)round(($samplesMs[$middle] + $samplesMs[$middle + 1]) / 2);
         $index90 = (int)ceil(0.9 * (count($samplesMs) - 1));
+        $connectMedian = null;
+        if ($connectMs !== []) {
+            sort($connectMs);
+            $cm = (int)floor((count($connectMs) - 1) / 2);
+            $connectMedian = count($connectMs) % 2 === 1
+                ? $connectMs[$cm]
+                : (int)round(($connectMs[$cm] + $connectMs[$cm + 1]) / 2);
+        }
         $facts['ttfb'] = [
             'samples' => $samplesMs,
             'median_ms' => $median,
             'p90_ms' => $samplesMs[$index90] ?? $median,
+            'connect_median_ms' => $connectMedian,
         ];
     }
 
@@ -2118,7 +2190,7 @@ function elv_external_collect(string $url, array $options = []): array
                 'bytes' => (int)$response['bytes'],
                 'verdict' => $verdict,
             ];
-            $facts['paths']['items'][] = $item;
+                $facts['paths']['items'][] = $item;
             if (in_array($verdict, ['exposed', 'executes', 'listing'], true)) {
                 $facts['paths']['exposed'][] = $item;
             }
@@ -2129,8 +2201,263 @@ function elv_external_collect(string $url, array $options = []): array
         }
     }
     $facts['paths']['checked'] = count($facts['paths']['items']);
+    $facts['paths']['waf_suspected'] = elv_external_paths_waf_suspected(
+        $facts['paths']['items'],
+        $facts['paths']['exposed']
+    );
+
+    // 5. SEO главной, статика и sitemap по HTTP.
+    $homeBody = $first !== null ? (string)($first['body'] ?? '') : '';
+    if ($first !== null && (int)($first['status'] ?? 0) > 0) {
+        $seo = elv_external_parse_html_facts($homeBody, (string)$parsed['host']);
+        $seo['attempted'] = true;
+        $facts['seo'] = $seo;
+        $asset = elv_external_find_asset($homeBody, $origin, (string)$parsed['host']);
+        if ($asset !== null) {
+            $assetResponse = elv_external_http($asset['url'], [
+                'timeout' => $timeout,
+                'max_bytes' => 1024,
+                'accept_encoding' => 'gzip, deflate, br',
+            ]);
+            $assetHeaders = is_array($assetResponse['headers'] ?? null) ? $assetResponse['headers'] : [];
+            $facts['static'] = array_merge([
+                'attempted' => true,
+                'url' => (string)$asset['url'],
+                'type' => (string)$asset['type'],
+                'status' => (int)($assetResponse['status'] ?? 0),
+                'content_type' => (string)($assetHeaders['content-type'] ?? ''),
+                'error' => $assetResponse['error'] ?? null,
+            ], elv_external_cache_info($assetHeaders));
+            if (($assetResponse['error'] ?? null) !== null) {
+                $facts['errors'][] = 'static: ' . (string)$assetResponse['error'];
+            }
+        } else {
+            $facts['static'] = [
+                'attempted' => false,
+                'reason' => 'на главной не найден локальный CSS/JS/изображение',
+            ];
+        }
+    } else {
+        $facts['seo'] = ['attempted' => false];
+    }
+
+    $sitemapUrl = $origin . '/sitemap.xml';
+    $sitemapResponse = elv_external_http($sitemapUrl, ['timeout' => $timeout, 'max_bytes' => 262144]);
+    $sitemapBody = (string)($sitemapResponse['body'] ?? '');
+    $facts['sitemap'] = [
+        'attempted' => true,
+        'url' => $sitemapUrl,
+        'status' => (int)($sitemapResponse['status'] ?? 0),
+        'content_type' => (string)($sitemapResponse['headers']['content-type'] ?? ''),
+        'is_index' => str_contains(strtolower($sitemapBody), '<sitemapindex'),
+        'urls' => (int)preg_match_all('/<loc\b/i', $sitemapBody),
+        'error' => $sitemapResponse['error'] ?? null,
+    ];
+    if (($sitemapResponse['error'] ?? null) !== null) {
+        $facts['errors'][] = 'sitemap: ' . (string)$sitemapResponse['error'];
+    }
 
     return $facts;
+}
+
+/**
+ * Атрибут HTML-тега (двойные/одинарные кавычки или без кавычек).
+ */
+function elv_external_html_attr(string $tag, string $name): ?string
+{
+    $pattern = '/\b' . preg_quote($name, '/') . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i';
+    if (preg_match($pattern, $tag, $m) !== 1) {
+        return null;
+    }
+    foreach ([1, 2, 3] as $index) {
+        if (isset($m[$index]) && $m[$index] !== '') {
+            return html_entity_decode((string)$m[$index], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Факты SEO главной страницы без сохранения HTML: title, description,
+ * canonical, h1, изображения без alt.
+ *
+ * @return array<string,mixed>
+ */
+function elv_external_parse_html_facts(string $html, string $host): array
+{
+    $title = '';
+    if (preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $m) === 1) {
+        $title = trim((string)preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    }
+    $description = '';
+    if (preg_match_all('/<meta\b[^>]*>/i', $html, $metas) > 0) {
+        foreach ($metas[0] as $tag) {
+            $name = strtolower(trim((string)elv_external_html_attr($tag, 'name')));
+            if ($name === 'description') {
+                $description = trim((string)elv_external_html_attr($tag, 'content'));
+                break;
+            }
+        }
+    }
+    $canonical = null;
+    if (preg_match_all('/<link\b[^>]*>/i', $html, $links) > 0) {
+        foreach ($links[0] as $tag) {
+            $rel = strtolower(trim((string)elv_external_html_attr($tag, 'rel')));
+            if (in_array('canonical', preg_split('/\s+/', $rel) ?: [], true)) {
+                $href = trim((string)elv_external_html_attr($tag, 'href'));
+                if ($href !== '') {
+                    $canonical = $href;
+                    break;
+                }
+            }
+        }
+    }
+    $canonicalHost = null;
+    $canonicalHostMatch = null;
+    if ($canonical !== null) {
+        if (str_starts_with($canonical, '/') || str_starts_with($canonical, './')) {
+            $canonicalHost = strtolower($host);
+            $canonicalHostMatch = true;
+        } else {
+            $parsedCanonical = parse_url($canonical);
+            if (is_array($parsedCanonical) && !empty($parsedCanonical['host'])) {
+                $canonicalHost = strtolower((string)$parsedCanonical['host']);
+                $canonicalHostMatch = $canonicalHost === strtolower($host);
+            }
+        }
+    }
+    $h1Count = (int)preg_match_all('/<h1\b[^>]*>/i', $html);
+    $images = (int)preg_match_all('/<img\b[^>]*>/i', $html, $imagesTags);
+    $withoutAlt = 0;
+    foreach ($imagesTags[0] ?? [] as $tag) {
+        if (elv_external_html_attr($tag, 'alt') === null) {
+            $withoutAlt++;
+        }
+    }
+
+    return [
+        'title' => mb_substr($title, 0, 200),
+        'title_length' => mb_strlen($title),
+        'has_description' => $description !== '',
+        'description_length' => mb_strlen($description),
+        'has_canonical' => $canonical !== null,
+        'canonical' => $canonical !== null ? mb_substr($canonical, 0, 300) : null,
+        'canonical_host' => $canonicalHost,
+        'canonical_host_match' => $canonicalHostMatch,
+        'h1_count' => $h1Count,
+        'images' => $images,
+        'images_without_alt' => $withoutAlt,
+    ];
+}
+
+/**
+ * Первый локальный статический ресурс на главной: CSS, затем JS, затем img.
+ *
+ * @return array{url:string,type:string}|null
+ */
+function elv_external_find_asset(string $html, string $origin, string $host): ?array
+{
+    $resolve = static function (string $href) use ($origin, $host): ?string {
+        $href = trim($href);
+        if ($href === '' || str_starts_with($href, 'data:') || str_starts_with($href, '#')
+            || str_starts_with($href, 'javascript:')
+        ) {
+            return null;
+        }
+        if (str_starts_with($href, '//')) {
+            $href = (str_starts_with($origin, 'https://') ? 'https:' : 'http:') . $href;
+        } elseif (!preg_match('#^https?://#i', $href)) {
+            $href = str_starts_with($href, '/') ? $origin . $href : $origin . '/' . $href;
+        }
+        $parts = parse_url($href);
+        if (!is_array($parts) || empty($parts['host'])
+            || strtolower((string)$parts['host']) !== strtolower($host)
+        ) {
+            return null;
+        }
+        $result = strtolower((string)($parts['scheme'] ?? 'http')) . '://' . (string)$parts['host'];
+        if (isset($parts['port'])) {
+            $result .= ':' . (int)$parts['port'];
+        }
+        $result .= (string)($parts['path'] ?? '/');
+        if (isset($parts['query'])) {
+            $result .= '?' . (string)$parts['query'];
+        }
+        return $result;
+    };
+
+    if (preg_match_all('/<link\b[^>]*>/i', $html, $links) > 0) {
+        foreach ($links[0] as $tag) {
+            $rel = strtolower((string)elv_external_html_attr($tag, 'rel'));
+            $href = (string)elv_external_html_attr($tag, 'href');
+            if (str_contains($rel, 'stylesheet') && $href !== '') {
+                $url = $resolve($href);
+                if ($url !== null) {
+                    return ['url' => $url, 'type' => 'css'];
+                }
+            }
+        }
+    }
+    if (preg_match_all('/<script\b[^>]*>/i', $html, $scripts) > 0) {
+        foreach ($scripts[0] as $tag) {
+            $src = (string)elv_external_html_attr($tag, 'src');
+            if ($src !== '') {
+                $url = $resolve($src);
+                if ($url !== null) {
+                    return ['url' => $url, 'type' => 'js'];
+                }
+            }
+        }
+    }
+    if (preg_match_all('/<img\b[^>]*>/i', $html, $images) > 0) {
+        foreach ($images[0] as $tag) {
+            $src = (string)elv_external_html_attr($tag, 'src');
+            if ($src !== '') {
+                $url = $resolve($src);
+                if ($url !== null) {
+                    return ['url' => $url, 'type' => 'img'];
+                }
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Сжатие и кэширование статического ресурса по заголовкам ответа.
+ *
+ * @param array<string,string> $headers
+ * @return array{compressed:bool,content_encoding:string,cache_control:string,expires:string,cache_ttl:?int,cacheable:bool}
+ */
+function elv_external_cache_info(array $headers): array
+{
+    $encoding = strtolower(trim((string)($headers['content-encoding'] ?? '')));
+    $compressed = $encoding !== '' && $encoding !== 'identity';
+    $cacheControl = (string)($headers['cache-control'] ?? '');
+    $lower = strtolower($cacheControl);
+    $ttl = null;
+    if (preg_match('/max-age\s*=\s*(\d+)/', $lower, $m) === 1) {
+        $ttl = (int)$m[1];
+    }
+    $noStore = str_contains($lower, 'no-store') || str_contains($lower, 'no-cache');
+    $expiresOk = false;
+    $expires = (string)($headers['expires'] ?? '');
+    if ($expires !== '') {
+        $time = strtotime($expires);
+        $expiresOk = $time !== false && $time > time() + 3600;
+    }
+    $cacheable = !$noStore && (($ttl !== null && $ttl >= 3600) || $expiresOk);
+
+    return [
+        'compressed' => $compressed,
+        'content_encoding' => $encoding,
+        'cache_control' => mb_substr($cacheControl, 0, 200),
+        'expires' => mb_substr($expires, 0, 100),
+        'cache_ttl' => $ttl,
+        'cacheable' => $cacheable,
+    ];
 }
 
 /**
@@ -2168,6 +2495,29 @@ function elv_external_missing_headers(array $headers, string $scheme): array
     }
 
     return $missing;
+}
+
+/**
+ * Массовые 403/429/406/503 на служебных путях при отсутствии открытых путей:
+ * так обычно отвечает WAF/CDN на автоматические запросы, а не сам сайт.
+ * Иначе такие ответы давали бы ложный critical/warning «путь открыт».
+ *
+ * @param array<int,array<string,mixed>> $items
+ * @param array<int,array<string,mixed>> $exposed
+ */
+function elv_external_paths_waf_suspected(array $items, array $exposed): bool
+{
+    if ($exposed !== [] || count($items) < 3) {
+        return false;
+    }
+    $blocked = 0;
+    foreach ($items as $item) {
+        if (in_array((int)($item['status'] ?? 0), [403, 429, 406, 503], true)) {
+            $blocked++;
+        }
+    }
+
+    return $blocked >= 3 && $blocked * 2 >= count($items);
 }
 
 /**
@@ -2216,6 +2566,9 @@ function elv_external_checks(?array $facts): array
             ['http.headers', 'Защитные заголовки на месте'],
             ['http.paths', 'Служебные пути закрыты'],
             ['http.ttfb', 'Сервер отвечает быстро'],
+            ['http.static', 'Статика отдаётся сжатой и кешируемой'],
+            ['http.seo', 'SEO-теги и разметка главной в порядке'],
+            ['http.sitemap', 'Sitemap доступен по HTTP'],
         ] as [$id, $label]) {
             $add(
                 $checks,
@@ -2384,7 +2737,7 @@ function elv_external_checks(?array $facts): array
         $missing = is_array($headers['missing'] ?? null) ? $headers['missing'] : [];
         $strong = array_values(array_filter(
             $missing,
-            static fn($name): bool => !str_starts_with((string)$name, 'Referrer-Policy')
+            static fn($name): bool => !in_array((string)$name, ['Referrer-Policy', 'Content-Security-Policy'], true)
         ));
         $ok = $strong === [];
         $value = $missing === []
@@ -2443,21 +2796,45 @@ function elv_external_checks(?array $facts): array
                 $warning[] = $label;
             }
         }
-        $ok = $exposed === [];
-        $value = $ok
-            ? 'проверено ' . count($items) . ', открытых нет'
-            : 'проверено ' . count($items) . ', открыто: ' . implode(', ', array_slice(array_merge($critical, $warning), 0, 5));
-        $severity = $critical !== [] ? 'critical' : 'warning';
-        $finding = $ok ? null : [
-            'title' => $critical !== []
-                ? 'Служебные файлы доступны по HTTP'
-                : 'Служебные пути отвечают без запрета',
-            'object' => (string)($facts['url'] ?? ''),
-            'evidence' => implode('; ', array_slice(array_merge($critical, $warning), 0, 8)),
-            'recommendation' => 'Закрыть путь в конфигурации веб-сервера (deny/return 404), удалить служебные каталоги из веб-корня и проверить, что .env и дампы не лежат рядом с сайтом.',
-            'recheck' => 'curl -sI ' . (string)($facts['url'] ?? '') . '.git/HEAD',
-        ];
-        $add($checks, 'http.paths', 'Служебные пути закрыты', $value, $ok, $severity, $finding);
+        $wafSuspected = elv_external_paths_waf_suspected($items, $exposed);
+        if ($wafSuspected) {
+            $statusCounts = [];
+            foreach ($items as $item) {
+                $code = (string)(int)($item['status'] ?? 0);
+                $statusCounts[$code] = ($statusCounts[$code] ?? 0) + 1;
+            }
+            $evidenceParts = [];
+            foreach ($statusCounts as $code => $count) {
+                $evidenceParts[] = 'код ' . $code . ': ' . $count;
+            }
+            $ok = false;
+            $severity = 'warning';
+            $value = 'проверено ' . count($items) . ', большинство ответов с запретом — возможна блокировка WAF/CDN';
+            $finding = [
+                'title' => 'Возможна блокировка WAF/CDN',
+                'object' => (string)($facts['url'] ?? ''),
+                'evidence' => 'ответы на служебные пути: ' . implode(', ', $evidenceParts),
+                'recommendation' => 'Проверить ответ вручную из браузера или с другого IP: WAF/CDN может отдавать 403 на автоматические запросы. Оценивать доступность служебных путей по ответу 200 с содержимым, а не по массовому запрету.',
+                'recheck' => 'curl -sI ' . (string)($facts['url'] ?? '') . '.git/HEAD',
+            ];
+            $add($checks, 'http.paths', 'Служебные пути закрыты', $value, $ok, $severity, $finding);
+        } else {
+            $ok = $exposed === [];
+            $value = $ok
+                ? 'проверено ' . count($items) . ', открытых нет'
+                : 'проверено ' . count($items) . ', открыто: ' . implode(', ', array_slice(array_merge($critical, $warning), 0, 5));
+            $severity = $critical !== [] ? 'critical' : 'warning';
+            $finding = $ok ? null : [
+                'title' => $critical !== []
+                    ? 'Служебные файлы доступны по HTTP'
+                    : 'Служебные пути отвечают без запрета',
+                'object' => (string)($facts['url'] ?? ''),
+                'evidence' => implode('; ', array_slice(array_merge($critical, $warning), 0, 8)),
+                'recommendation' => 'Закрыть путь в конфигурации веб-сервера (deny/return 404), удалить служебные каталоги из веб-корня и проверить, что .env и дампы не лежат рядом с сайтом.',
+                'recheck' => 'curl -sI ' . (string)($facts['url'] ?? '') . '.git/HEAD',
+            ];
+            $add($checks, 'http.paths', 'Служебные пути закрыты', $value, $ok, $severity, $finding);
+        }
     }
 
     // --- TTFB ---
@@ -2481,15 +2858,175 @@ function elv_external_checks(?array $facts): array
         $criticalLimit = 5000;
         $ok = $medianMs <= $limit;
         $severity = $medianMs > $criticalLimit ? 'critical' : 'warning';
-        $value = 'медиана ' . $medianMs . ' мс из ' . count((array)$ttfb['samples']) . ' запросов';
+        $value = 'медиана ожидания ' . $medianMs . ' мс из ' . count((array)$ttfb['samples']) . ' запросов'
+            . (($ttfb['connect_median_ms'] ?? null) !== null
+                ? ' (подключение ' . (int)$ttfb['connect_median_ms'] . ' мс отдельно)'
+                : '');
         $finding = $ok ? null : [
             'title' => 'Сервер отвечает медленно',
             'object' => (string)($facts['url'] ?? ''),
-            'evidence' => 'TTFB ' . $medianMs . ' мс, p90 ' . (int)($ttfb['p90_ms'] ?? $medianMs) . ' мс',
-            'recommendation' => 'Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции.',
+            'evidence' => 'TTFB (без времени подключения) ' . $medianMs . ' мс, p90 '
+                . (int)($ttfb['p90_ms'] ?? $medianMs) . ' мс'
+                . (($ttfb['connect_median_ms'] ?? null) !== null
+                    ? ', подключение (DNS+TCP+TLS) ' . (int)$ttfb['connect_median_ms'] . ' мс'
+                    : ''),
+            'recommendation' => 'Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции. Замер зависит от расстояния до точки проверки; время подключения смотрите отдельно.',
             'recheck' => 'curl -o /dev/null -s -w "%{time_starttransfer}\\n" ' . (string)($facts['url'] ?? ''),
         ];
         $add($checks, 'http.ttfb', 'Сервер отвечает быстро', $value, $ok, $severity, $finding);
+    }
+
+    // --- Сжатие и кэш статики ---
+    $static = is_array($facts['static'] ?? null) ? $facts['static'] : [];
+    if (empty($static['attempted'])) {
+        $reason = (string)($static['reason'] ?? 'проверка статики не выполнялась');
+        $add(
+            $checks,
+            'http.static',
+            'Статика отдаётся сжатой и кешируемой',
+            'нет данных: ' . $reason,
+            false,
+            'info',
+            null,
+            'no_data',
+            $reason
+        );
+    } elseif ((int)($static['status'] ?? 0) !== 200) {
+        $reason = 'статический ресурс не ответил кодом 200: код ' . (int)($static['status'] ?? 0)
+            . (($static['error'] ?? null) !== null ? ', ' . (string)$static['error'] : '');
+        $add(
+            $checks,
+            'http.static',
+            'Статика отдаётся сжатой и кешируемой',
+            'нет данных: ' . $reason,
+            false,
+            'info',
+            null,
+            'no_data',
+            $reason
+        );
+    } else {
+        $compressed = !empty($static['compressed']);
+        $cacheable = !empty($static['cacheable']);
+        $type = (string)($static['type'] ?? 'ресурс');
+        $url = (string)($static['url'] ?? '');
+        $path = (string)(parse_url($url, PHP_URL_PATH) ?? $url);
+        $encoding = (string)($static['content_encoding'] ?? '');
+        $ttl = $static['cache_ttl'] ?? null;
+        $ok = $compressed && $cacheable;
+        $value = $type . ' ' . $path
+            . ': ' . ($compressed ? 'сжатие ' . ($encoding !== '' ? $encoding : 'да') : 'без сжатия')
+            . ', ' . ($cacheable
+                ? 'кэш' . ($ttl !== null ? ' max-age=' . (int)$ttl : ' по Expires')
+                : 'без длительного кэша');
+        $finding = $ok ? null : [
+            'title' => 'Статика отдаётся без сжатия или кеширования',
+            'object' => $url,
+            'evidence' => 'статика ' . $path . ': Content-Encoding '
+                . ($encoding !== '' ? $encoding : 'нет')
+                . ', Cache-Control ' . ((string)($static['cache_control'] ?? '') !== '' ? (string)$static['cache_control'] : 'нет')
+                . ', Expires ' . ((string)($static['expires'] ?? '') !== '' ? (string)$static['expires'] : 'нет'),
+            'recommendation' => 'Включить gzip/brotli для CSS, JS и изображений и длительный Cache-Control (например, max-age=31536000) для версионированной статики: это ускоряет загрузку и снижает нагрузку.',
+            'recheck' => "curl -sI -H 'Accept-Encoding: gzip, br' " . $url,
+        ];
+        $add($checks, 'http.static', 'Статика отдаётся сжатой и кешируемой', $value, $ok, 'warning', $finding);
+    }
+
+    // --- SEO-теги главной ---
+    $seo = is_array($facts['seo'] ?? null) ? $facts['seo'] : [];
+    if (empty($seo['attempted'])) {
+        $reason = 'главная страница не получена: SEO-теги не проверены';
+        $add(
+            $checks,
+            'http.seo',
+            'SEO-теги и разметка главной в порядке',
+            'нет данных: ' . $reason,
+            false,
+            'info',
+            null,
+            'no_data',
+            $reason
+        );
+    } else {
+        $issues = [];
+        if (trim((string)($seo['title'] ?? '')) === '') {
+            $issues[] = 'нет <title>';
+        }
+        if (empty($seo['has_description'])) {
+            $issues[] = 'нет meta description';
+        }
+        if ((int)($seo['h1_count'] ?? 0) !== 1) {
+            $issues[] = 'h1: ' . (int)($seo['h1_count'] ?? 0);
+        }
+        if (empty($seo['has_canonical'])) {
+            $issues[] = 'нет canonical';
+        } elseif (($seo['canonical_host_match'] ?? null) === false) {
+            $issues[] = 'canonical ведёт на ' . (string)($seo['canonical'] ?? 'другой хост');
+        }
+        if ((int)($seo['images_without_alt'] ?? 0) > 0) {
+            $issues[] = 'изображений без alt: ' . (int)$seo['images_without_alt'];
+        }
+        $ok = $issues === [];
+        $value = $ok
+            ? 'title, description, canonical, один h1, alt у изображений'
+            : implode(', ', $issues);
+        $finding = $ok ? null : [
+            'title' => 'SEO-разметка главной неполная',
+            'object' => (string)($facts['url'] ?? ''),
+            'evidence' => 'issues: ' . implode('; ', $issues)
+                . '; title="' . mb_substr((string)($seo['title'] ?? ''), 0, 120) . '"',
+            'recommendation' => 'Заполнить title и description, указать canonical на основной хост, оставить один h1 и alt у значимых изображений: это база индексации и сниппета в поиске.',
+            'recheck' => 'Просмотр исходного кода главной или Lighthouse SEO',
+        ];
+        $add($checks, 'http.seo', 'SEO-теги и разметка главной в порядке', $value, $ok, 'warning', $finding);
+    }
+
+    // --- Sitemap по HTTP ---
+    $sitemap = is_array($facts['sitemap'] ?? null) ? $facts['sitemap'] : [];
+    if (empty($sitemap['attempted'])) {
+        $reason = 'запрос /sitemap.xml не выполнялся';
+        $add(
+            $checks,
+            'http.sitemap',
+            'Sitemap доступен по HTTP',
+            'нет данных: ' . $reason,
+            false,
+            'info',
+            null,
+            'no_data',
+            $reason
+        );
+    } elseif ((int)($sitemap['status'] ?? 0) === 0) {
+        $reason = 'sitemap не ответил: ' . (string)($sitemap['error'] ?? 'нет соединения');
+        $add(
+            $checks,
+            'http.sitemap',
+            'Sitemap доступен по HTTP',
+            'нет данных: ' . $reason,
+            false,
+            'info',
+            null,
+            'no_data',
+            $reason
+        );
+    } else {
+        $sitemapStatus = (int)($sitemap['status'] ?? 0);
+        $sitemapUrls = (int)($sitemap['urls'] ?? 0);
+        $isIndex = !empty($sitemap['is_index']);
+        $ok = $sitemapStatus === 200 && ($sitemapUrls > 0 || $isIndex);
+        $value = 'код ' . $sitemapStatus
+            . ($sitemapStatus === 200
+                ? ($isIndex ? ', индекс sitemap' : ', URL: ' . $sitemapUrls)
+                : '');
+        $finding = $ok ? null : [
+            'title' => 'Sitemap недоступен по HTTP',
+            'object' => (string)($sitemap['url'] ?? '/sitemap.xml'),
+            'evidence' => 'код ' . $sitemapStatus . ', URL в карте: ' . $sitemapUrls
+                . ', Content-Type: ' . ((string)($sitemap['content_type'] ?? '') !== '' ? (string)$sitemap['content_type'] : 'нет'),
+            'recommendation' => 'Отдавать /sitemap.xml по HTTP с кодом 200 и XML-содержимым (или индексом sitemap), указать его в robots.txt и отправить в вебмастера.',
+            'recheck' => 'curl -sI ' . (string)($sitemap['url'] ?? 'https://example.com/sitemap.xml'),
+        ];
+        $add($checks, 'http.sitemap', 'Sitemap доступен по HTTP', $value, $ok, 'warning', $finding);
     }
 
     return $checks;
@@ -2652,6 +3189,10 @@ function elv_external_cli(array $argv): int
     return 0;
 }
 
-if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     exit(elv_external_cli($argv ?? []));
 }

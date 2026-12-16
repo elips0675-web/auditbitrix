@@ -1,6 +1,6 @@
 # Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 16.12.2026. Коммит: `ab12aa4`.
+Срез: 16.12.2026. Коммит: `87a13c4`.
 
 Состав (17):
 - `tools/bitrix/make-report.php`
@@ -152,6 +152,14 @@ final class ElvReportBuilder
         string $reason = ''
     ): void {
         $display = is_bool($value) ? ($value ? 'да' : 'нет') : (is_scalar($value) ? (string)$value : '');
+        // Инвариант: warning/critical без карточки находки не штрафует оценку и
+        // теряется в отчёте. Такие проверки должны передавать finding; факты
+        // без находки допустимы только как info/status.
+        if (!$ok && $finding === null && in_array($severity, ['warning', 'critical'], true)) {
+            throw new InvalidArgumentException(
+                'Проверка ' . $id . ': severity ' . $severity . ' без finding недопустима'
+            );
+        }
         if ($status === '') {
             $status = $ok ? 'pass' : ($finding === null ? 'info' : $severity);
         }
@@ -681,6 +689,11 @@ function elv_report_registry_csv(array $rows): string
 {
     $escape = static function (string $value): string {
         $value = str_replace(["\r\n", "\r"], "\n", $value);
+        // CSV-инъекция: значения из снимка (пути, строки robots) с такими
+        // начальными символами Excel выполнит как формулу.
+        if ($value !== '' && strpbrk($value[0], "=+-@\t") !== false) {
+            $value = "'" . $value;
+        }
         if (strpbrk($value, ";\n\"") !== false) {
             return '"' . str_replace('"', '""', $value) . '"';
         }
@@ -962,13 +975,59 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     }
     $score = max(0, 100 - $penalty);
     $checksOk = 0;
+    $coverage = ['checked' => 0, 'total' => count($b->checks), 'no_data' => 0, 'not_checked' => 0, 'not_applicable' => 0];
+    $domains = [];
     foreach ($b->checks as $check) {
-        if (($check['status'] ?? '') === 'pass') {
+        $status = (string)($check['status'] ?? '');
+        $groupLabel = (string)($check['group'] ?? '');
+        [$domainKey, $domainLabel] = elv_report_domain($groupLabel);
+        if (!isset($domains[$domainKey])) {
+            $domains[$domainKey] = [
+                'domain' => $domainKey,
+                'label' => $domainLabel,
+                'checks' => 0,
+                'checked' => 0,
+                'no_data' => 0,
+                'not_checked' => 0,
+                'not_applicable' => 0,
+                'critical' => 0,
+                'warning' => 0,
+                'info' => 0,
+                'score' => 100,
+            ];
+        }
+        $domains[$domainKey]['checks']++;
+        if ($status === 'pass') {
             $checksOk++;
         }
+        if (in_array($status, ['no_data', 'not_checked', 'not_applicable'], true)) {
+            $coverage[$status]++;
+            $domains[$domainKey][$status]++;
+        } else {
+            $coverage['checked']++;
+            $domains[$domainKey]['checked']++;
+        }
     }
+    foreach ($b->findings as $finding) {
+        $domainKey = (string)($finding['domain'] ?? '');
+        if (!isset($domains[$domainKey])) {
+            continue;
+        }
+        $severity = (string)$finding['severity'];
+        if (isset($domains[$domainKey][$severity]) && in_array($severity, ['critical', 'warning', 'info'], true)) {
+            $domains[$domainKey][$severity]++;
+        }
+    }
+    foreach ($domains as &$domainRow) {
+        $domainPenalty = 0;
+        foreach (ELV_REPORT_PENALTY as $severity => $weight) {
+            $domainPenalty += ($domainRow[$severity] ?? 0) * $weight;
+        }
+        $domainRow['score'] = max(0, 100 - $domainPenalty);
+    }
+    unset($domainRow);
 
-    return [
+    $report = [
         'format' => ELV_REPORT_FORMAT,
         'generated_at' => gmdate('c'),
         'snapshot' => [
@@ -992,7 +1051,9 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'info' => $summary['info'] ?? 0,
             'checks' => count($b->checks),
             'checks_ok' => $checksOk,
+            'coverage' => $coverage,
         ],
+        'domains' => array_values($domains),
         'checks' => $b->checks,
         'findings' => $b->findings,
         'manual' => [
@@ -1001,7 +1062,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         ],
         'dependencies' => $dependencies,
         'notes' => [
-            'Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного.',
+            'Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного. no_data и not_checked штраф не дают, поэтому оценку смотрите вместе с покрытием: сколько проверок реально выполнено.',
             'Индекс зависимостей: число связей модуля в снимке — агенты + события (входящие и исходящие) + опции. Чем больше, тем дороже ошибка в модуле.',
             'Время NEXT_EXEC агентов хранится в часовом поясе сервера, поэтому просрочка по нему не считается: проверяются только RETRY_COUNT и режим cron.',
             'Отчёт ничего не исправляет и не пишет в БД: автофикс не входит в снимок.',
@@ -1009,6 +1070,60 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.',
         ],
     ];
+    $report['ai_summary'] = elv_report_ai_summary($report);
+
+    return $report;
+}
+
+/**
+ * Короткая выжимка отчёта для ИИ-аналитика: 1–2 абзаца фактов (версия,
+ * шаблон, счётчики, покрытие, главные находки). Собирается из готового
+ * отчёта, а не пишется руками; попадает в findings.json и manifest.json.
+ *
+ * @param array<string,mixed> $report
+ */
+function elv_report_ai_summary(array $report): string
+{
+    $snap = is_array($report['snapshot'] ?? null) ? $report['snapshot'] : [];
+    $sum = is_array($report['summary'] ?? null) ? $report['summary'] : [];
+    $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+    $findings = is_array($report['findings'] ?? null) ? $report['findings'] : [];
+    $version = trim((string)($snap['bitrix_version'] ?? ''));
+    $php = trim((string)($snap['php_version'] ?? ''));
+    $template = trim((string)($snap['active_template'] ?? ''));
+    $first = 'Сайт на 1С-Битрикс' . ($version !== '' ? ' ' . $version : ' (версия не определена)')
+        . ($php !== '' ? ', PHP ' . $php : '')
+        . ($template !== '' ? ', активный шаблон ' . $template : '')
+        . '. В снимке: файлов ' . (int)($snap['files'] ?? 0)
+        . ', таблиц БД ' . (int)($snap['db_tables'] ?? 0)
+        . '. Оценка ' . (int)($sum['score'] ?? 0) . '/100: критично '
+        . (int)($sum['critical'] ?? 0) . ', внимание ' . (int)($sum['warning'] ?? 0)
+        . ', к сведению ' . (int)($sum['info'] ?? 0) . '. Покрытие: проверено '
+        . (int)($cov['checked'] ?? 0) . ' из ' . (int)($cov['total'] ?? ($sum['checks'] ?? 0)) . ' проверок'
+        . ((int)($cov['no_data'] ?? 0) > 0 || (int)($cov['not_checked'] ?? 0) > 0
+            ? ', нет данных ' . (int)($cov['no_data'] ?? 0)
+                . ', не проверялось ' . (int)($cov['not_checked'] ?? 0)
+            : '')
+        . '.';
+
+    $top = [];
+    foreach ($findings as $finding) {
+        $severity = (string)($finding['severity'] ?? '');
+        if (!in_array($severity, ['critical', 'warning'], true)) {
+            continue;
+        }
+        $top[] = ($severity === 'critical' ? 'критично' : 'внимание') . ': '
+            . (string)($finding['title'] ?? '');
+        if (count($top) >= 5) {
+            break;
+        }
+    }
+    $second = $top !== []
+        ? 'Главные находки (' . count($top) . ' из ' . (int)(($sum['critical'] ?? 0) + ($sum['warning'] ?? 0)) . '): '
+            . implode('; ', $top) . '.'
+        : 'Критичных находок и предупреждений нет.';
+
+    return $first . "\n\n" . $second;
 }
 
 /**
@@ -1127,6 +1242,18 @@ CSS;
 
     $out[] = '<nav class="toc"><a href="#summary">Сводка</a><a href="#findings">Находки</a><a href="#manual">Ручной чек-лист</a><a href="#checks">Что проверялось</a><a href="#deps">Зависимости</a><a href="#passport">Паспорт снимка</a></nav>';
 
+    // Выжимка для ИИ: 1–2 абзаца фактов из отчёта.
+    $aiSummary = trim((string)($report['ai_summary'] ?? ''));
+    if ($aiSummary !== '') {
+        $out[] = '<section id="ai-summary"><h2>Кратко для ИИ</h2>';
+        foreach (preg_split('/\n\s*\n/', $aiSummary) ?: [] as $paragraph) {
+            if (trim($paragraph) !== '') {
+                $out[] = '<p class="formula">' . $h($paragraph) . '</p>';
+            }
+        }
+        $out[] = '</section>';
+    }
+
     // Сводка.
     $out[] = '<section id="summary"><h2>Сводка</h2><div class="summary">';
     $out[] = '<div class="score"><b>' . $score . '</b><small>из 100</small></div>';
@@ -1137,8 +1264,28 @@ CSS;
     $out[] = '<li class="w">внимание: <b>' . (int)$sum['warning'] . '</b></li>';
     $out[] = '<li class="i">к сведению: <b>' . (int)$sum['info'] . '</b></li>';
     $out[] = '<li class="o">проверок в норме: <b>' . (int)$sum['checks_ok'] . '</b> из ' . (int)$sum['checks'] . '</li>';
+    $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+    if ($cov !== []) {
+        $out[] = '<li class="o">покрытие: проверено <b>' . (int)($cov['checked'] ?? 0) . '</b> из '
+            . (int)($cov['total'] ?? 0) . ', нет данных: ' . (int)($cov['no_data'] ?? 0)
+            . ', не проверялось: ' . (int)($cov['not_checked'] ?? 0)
+            . ', не применимо: ' . (int)($cov['not_applicable'] ?? 0) . '</li>';
+    }
     $out[] = '</ul>';
-    $out[] = '<p class="formula">' . $h($report['notes'][0]) . '</p></section>';
+    $out[] = '<p class="formula">' . $h($report['notes'][0]) . '</p>';
+    $domainRows = is_array($report['domains'] ?? null) ? $report['domains'] : [];
+    if ($domainRows !== []) {
+        $out[] = '<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th>'
+            . '<th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Балл</th></tr></thead><tbody>';
+        foreach ($domainRows as $row) {
+            $out[] = '<tr><td>' . $h((string)$row['label']) . '</td><td>' . (int)$row['checks'] . '</td><td>'
+                . (int)$row['checked'] . '</td><td>' . (int)$row['no_data'] . '</td><td>'
+                . (int)$row['not_checked'] . '</td><td>' . (int)$row['not_applicable'] . '</td><td>'
+                . (int)$row['score'] . '</td></tr>';
+        }
+        $out[] = '</tbody></table>';
+    }
+    $out[] = '</section>';
 
     // Находки.
     $out[] = '<section id="findings"><h2>Находки</h2>';
@@ -1453,6 +1600,10 @@ function elv_report_main(array $argv): int
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     exit(elv_report_main($argv ?? []));
 }
 
@@ -2197,6 +2348,139 @@ function elv_report_checks_files(array $ctx): array
         ];
     }
 
+    // Гигиена живого дерева: права 777, дампы/архивы в корне, кеш, диск.
+    $hygiene = is_array($runtime['tree']['hygiene'] ?? null) ? $runtime['tree']['hygiene'] : null;
+    if ($hygiene === null) {
+        foreach ([
+            ['tree.world_writable', 'В корне и штатных каталогах нет прав 777'],
+            ['tree.dumps', 'В корне сайта нет дампов и архивов'],
+            ['tree.cache_size', 'Размеры каталогов кеша'],
+            ['tree.disk_free', 'На диске достаточно свободного места'],
+        ] as [$id, $label]) {
+            $checks[] = [
+                'id' => $id,
+                'group' => 'Файлы и веб-сервер',
+                'label' => $label,
+                'value' => 'нет данных: раздел tree.hygiene отсутствует',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)',
+            ];
+        }
+    } else {
+        $worldWritable = is_array($hygiene['world_writable'] ?? null) ? $hygiene['world_writable'] : [];
+        $wwTruncated = !empty($hygiene['world_writable_truncated']);
+        $checks[] = [
+            'id' => 'tree.world_writable',
+            'group' => 'Файлы и веб-сервер',
+            'label' => 'В корне и штатных каталогах нет прав 777',
+            'value' => $worldWritable === []
+                ? 'не найдено'
+                : count($worldWritable) . ' шт.' . ($wwTruncated ? ' (список частичный)' : '')
+                    . ': ' . implode(', ', array_slice($worldWritable, 0, 5)),
+            'ok' => $worldWritable === [],
+            'severity' => 'warning',
+            'finding' => $worldWritable === [] ? null : [
+                'title' => 'Есть файлы или каталоги с правом записи для всех',
+                'object' => (string)($worldWritable[0] ?? ''),
+                'evidence' => 'world-writable: ' . implode(', ', array_slice($worldWritable, 0, 10)),
+                'recommendation' => 'Исправить права (chmod 755 для каталогов, 644 для файлов) и убрать запись для others: иначе любой процесс или пользователь может подменить файл сайта.',
+                'recheck' => 'find . -maxdepth 2 -perm -0002 -ls',
+            ],
+        ];
+
+        $dumps = is_array($hygiene['dumps'] ?? null) ? $hygiene['dumps'] : [];
+        $dumpNames = [];
+        foreach ($dumps as $dump) {
+            if (is_array($dump)) {
+                $dumpNames[] = (string)($dump['name'] ?? '');
+            }
+        }
+        $checks[] = [
+            'id' => 'tree.dumps',
+            'group' => 'Файлы и веб-сервер',
+            'label' => 'В корне сайта нет дампов и архивов',
+            'value' => $dumps === []
+                ? 'не найдено'
+                : count($dumps) . ' шт.: ' . implode(', ', array_slice($dumpNames, 0, 5)),
+            'ok' => $dumps === [],
+            'severity' => 'warning',
+            'finding' => $dumps === [] ? null : [
+                'title' => 'В веб-корне лежат дампы или архивы',
+                'object' => (string)($dumpNames[0] ?? ''),
+                'evidence' => 'файлы в корне: ' . implode(', ', array_slice($dumpNames, 0, 10)),
+                'recommendation' => 'Перенести дампы и архивы за пределы веб-корня или удалить: дамп базы в корне сайта доступен по прямому адресу и содержит данные пользователей.',
+                'recheck' => 'ls -la DOCUMENT_ROOT | grep -Ei "\\.(sql|zip|tar|gz|rar|7z|bak)$"',
+            ],
+        ];
+
+        $cache = is_array($hygiene['cache'] ?? null) ? $hygiene['cache'] : [];
+        if ($cache === []) {
+            $checks[] = [
+                'id' => 'tree.cache_size',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Размеры каталогов кеша',
+                'value' => 'нет данных: штатные каталоги кеша не найдены',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'каталоги bitrix/cache, local/cache и другие отсутствуют в docroot',
+            ];
+        } else {
+            $cacheParts = [];
+            foreach ($cache as $dir => $info) {
+                if (!is_array($info)) {
+                    continue;
+                }
+                $cacheParts[] = (string)$dir . ' ' . elv_report_size((int)($info['bytes'] ?? 0))
+                    . ' (' . (int)($info['files'] ?? 0) . ' файлов'
+                    . (!empty($info['truncated']) ? ', обход ограничен' : '') . ')';
+            }
+            $checks[] = [
+                'id' => 'tree.cache_size',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Размеры каталогов кеша',
+                'value' => elv_report_size((int)($hygiene['cache_total_bytes'] ?? 0))
+                    . ' всего: ' . implode(', ', array_slice($cacheParts, 0, 4)),
+                'ok' => true,
+                'severity' => 'info',
+            ];
+        }
+
+        $free = $hygiene['disk_free_bytes'] ?? null;
+        $percent = $hygiene['disk_free_percent'] ?? null;
+        if ($free === null || $percent === null) {
+            $checks[] = [
+                'id' => 'tree.disk_free',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'На диске достаточно свободного места',
+                'value' => 'нет данных: disk_free_space() не вернул значение',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'функция disk_free_space() недоступна или вернула false',
+            ];
+        } else {
+            $ok = (float)$percent >= 10.0 && (int)$free >= 512 * 1024 * 1024;
+            $checks[] = [
+                'id' => 'tree.disk_free',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'На диске достаточно свободного места',
+                'value' => 'свободно ' . elv_report_size((int)$free) . ' (' . (float)$percent . '%)',
+                'ok' => $ok,
+                'severity' => 'warning',
+                'finding' => $ok ? null : [
+                    'title' => 'На диске заканчивается место',
+                    'object' => 'DOCUMENT_ROOT',
+                    'evidence' => 'свободно ' . elv_report_size((int)$free) . ' (' . (float)$percent . '%)',
+                    'recommendation' => 'Освободить место или расширить диск: при заполнении диска перестают работать загрузка файлов, кеш и резервные копии.',
+                    'recheck' => 'df -h',
+                ],
+            ];
+        }
+    }
+
     return $checks;
 }
 
@@ -2806,8 +3090,124 @@ function elv_report_checks_db(array $ctx): array
         ];
     }
 
+    $variablesChecks = static function (?array $vars, string $missingReason): array {
+        $out = [];
+        $ids = [
+            ['db.innodb_buffer', 'Буфер InnoDB настроен'],
+            ['db.slow_log', 'Медленные запросы логируются'],
+        ];
+        if ($vars === null) {
+            foreach ($ids as [$id, $label]) {
+                $out[] = [
+                    'id' => $id,
+                    'group' => 'База данных',
+                    'label' => $label,
+                    'value' => 'нет данных: ' . $missingReason,
+                    'ok' => false,
+                    'severity' => 'info',
+                    'status' => 'no_data',
+                    'reason' => $missingReason,
+                ];
+            }
+
+            return $out;
+        }
+        if (empty($vars['available'])) {
+            $reason = (string)($vars['error'] ?? 'SHOW VARIABLES не выполнен');
+            foreach ($ids as [$id, $label]) {
+                $out[] = [
+                    'id' => $id,
+                    'group' => 'База данных',
+                    'label' => $label,
+                    'value' => 'нет данных: SHOW VARIABLES недоступен',
+                    'ok' => false,
+                    'severity' => 'info',
+                    'status' => 'no_data',
+                    'reason' => $reason,
+                ];
+            }
+
+            return $out;
+        }
+        $pool = isset($vars['innodb_buffer_pool_bytes']) && $vars['innodb_buffer_pool_bytes'] !== null
+            ? (int)$vars['innodb_buffer_pool_bytes']
+            : null;
+        $key = isset($vars['key_buffer_bytes']) && $vars['key_buffer_bytes'] !== null
+            ? (int)$vars['key_buffer_bytes']
+            : null;
+        if ($pool === null) {
+            $reason = 'переменная innodb_buffer_pool_size не найдена в SHOW VARIABLES';
+            $out[] = [
+                'id' => 'db.innodb_buffer',
+                'group' => 'База данных',
+                'label' => 'Буфер InnoDB настроен',
+                'value' => 'нет данных: ' . $reason,
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => $reason,
+            ];
+        } else {
+            $ok = $pool >= 64 * 1024 * 1024;
+            $value = 'InnoDB buffer pool ' . elv_report_size($pool)
+                . ($key !== null ? ', key_buffer ' . elv_report_size($key) : '');
+            $out[] = [
+                'id' => 'db.innodb_buffer',
+                'group' => 'База данных',
+                'label' => 'Буфер InnoDB не меньше 64 МБ',
+                'value' => $value,
+                'ok' => $ok,
+                'severity' => 'warning',
+                'finding' => $ok ? null : [
+                    'title' => 'Маленький InnoDB buffer pool',
+                    'object' => 'MySQL innodb_buffer_pool_size',
+                    'evidence' => 'innodb_buffer_pool_size = ' . $pool . ' байт (' . elv_report_size($pool) . ')'
+                        . ($key !== null ? ', key_buffer_size = ' . elv_report_size($key) : ''),
+                    'recommendation' => 'Увеличить innodb_buffer_pool_size до 64–256 МБ (и выше для крупной базы) в my.cnf: иначе рабочие таблицы InnoDB читаются с диска на каждый запрос.',
+                    'recheck' => "SHOW VARIABLES LIKE 'innodb_buffer_pool_size'",
+                ],
+            ];
+        }
+        if (!array_key_exists('slow_query_log', $vars) || $vars['slow_query_log'] === null) {
+            $reason = 'переменная slow_query_log не найдена в SHOW VARIABLES';
+            $out[] = [
+                'id' => 'db.slow_log',
+                'group' => 'База данных',
+                'label' => 'Медленные запросы логируются',
+                'value' => 'нет данных: ' . $reason,
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => $reason,
+            ];
+        } else {
+            $on = !empty($vars['slow_query_log']);
+            $lqt = $vars['long_query_time'] ?? null;
+            $value = 'slow_query_log = ' . ($on ? 'ON' : 'OFF')
+                . ($lqt !== null ? ', long_query_time = ' . (float)$lqt . ' с' : '');
+            $out[] = [
+                'id' => 'db.slow_log',
+                'group' => 'База данных',
+                'label' => 'Медленные запросы логируются',
+                'value' => $value,
+                'ok' => $on,
+                'severity' => 'warning',
+                'finding' => $on ? null : [
+                    'title' => 'Slow query log выключен',
+                    'object' => 'MySQL slow_query_log',
+                    'evidence' => 'slow_query_log = OFF'
+                        . ($lqt !== null ? ', long_query_time = ' . (float)$lqt : ''),
+                    'recommendation' => 'Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.',
+                    'recheck' => "SHOW VARIABLES LIKE 'slow_query_log'",
+                ],
+            ];
+        }
+
+        return $out;
+    };
+
     if ($runtime === null) {
-        return $checks;
+        return array_merge($checks, $variablesChecks(null, 'снимок собран без runtime.json'));
     }
 
     // База данных по runtime: размеры, очередь писем и администраторы.
@@ -2990,6 +3390,12 @@ function elv_report_checks_db(array $ctx): array
         ];
     }
 
+    $dbVariables = is_array($db['variables'] ?? null) ? $db['variables'] : null;
+    $checks = array_merge($checks, $variablesChecks(
+        $dbVariables,
+        'раздел db.variables отсутствует (обновите export-runtime.php)'
+    ));
+
     return $checks;
 }
 
@@ -3103,6 +3509,20 @@ function elv_report_checks_shop(array $ctx): array
     $orders = is_array($shop['orders'] ?? null) ? $shop['orders'] : [];
     $ordersTable = !empty($orders['table']);
     $ordersTotal = (int)($orders['total'] ?? 0);
+    if (!$ordersTable) {
+        $checks[] = [
+            'id' => 'shop.orders_data',
+            'group' => 'Магазин',
+            'label' => 'Таблица заказов прочитана',
+            'value' => 'нет данных: таблица b_sale_order не найдена',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => $hasSale
+                ? 'модуль sale установлен, но таблицы b_sale_order нет в схеме: нестандартное имя или таблицы ещё не созданы'
+                : 'модуль sale не установлен',
+        ];
+    }
     if ($ordersTable) {
         if ($ordersTotal === 0) {
             $checks[] = [
@@ -3146,7 +3566,9 @@ function elv_report_checks_shop(array $ctx): array
             'finding' => [
                 'title' => 'Заказы висят неоплаченными',
                 'object' => 'b_sale_order',
-                'evidence' => "PAYED = 'N', CANCELED = 'N', DATE_INSERT старше " . $unpaidDays . ' дней: ' . $unpaid,
+                'evidence' => "PAYED = 'N', CANCELED = 'N'"
+                    . (($orders['status_filter'] ?? true) ? ", статус не F (завершённые исключены)" : '')
+                    . ", DATE_INSERT старше " . $unpaidDays . ' дней: ' . $unpaid,
                 'recommendation' => 'Разобрать зависшие заказы: напомнить об оплате, отменить или перевести на счёт. Иначе склад резервирует товар, а выручка не приходит.',
                 'recheck' => 'Магазин → Заказы → фильтр «Не оплачен»',
             ],
@@ -3493,6 +3915,175 @@ function elv_report_checks_infrastructure(array $ctx): array
                 'recheck' => 'Админка → Marketplace → Обновление платформы',
             ],
         ];
+    }
+
+    // Веб-настройки PHP: OPcache, display_errors, сессии. В CLI-сборе их нет
+    // (php.ini и SAPI веб-процесса могут отличаться) — честный no_data.
+    $webReason = '';
+    if ($phpProcess === null) {
+        $webReason = 'раздел php отсутствует в runtime.json';
+    } elseif (empty($phpProcess['is_web'])) {
+        $webReason = 'снимок собран из CLI (' . (string)($phpProcess['sapi'] ?? 'cli') . '): настройки веб-процесса не определены';
+    }
+
+    if ($webReason !== '' || !array_key_exists('display_errors', $phpProcess ?? [])) {
+        $reason = $webReason !== '' ? $webReason : 'настройки веб-процесса не собраны (обновите export-runtime.php)';
+        $checks[] = [
+            'id' => 'php.display_errors',
+            'group' => 'Инфраструктура',
+            'label' => 'display_errors на сайте выключен',
+            'value' => 'нет данных: ' . $reason,
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => $reason,
+        ];
+    } else {
+        $raw = (string)$phpProcess['display_errors'];
+        $on = filter_var($raw, FILTER_VALIDATE_BOOLEAN);
+        $checks[] = [
+            'id' => 'php.display_errors',
+            'group' => 'Инфраструктура',
+            'label' => 'display_errors на сайте выключен',
+            'value' => 'display_errors = ' . ($raw !== '' ? $raw : 'пусто'),
+            'ok' => !$on,
+            'severity' => 'warning',
+            'finding' => $on ? [
+                'title' => 'На сайте включён display_errors',
+                'object' => 'PHP ' . (string)($phpProcess['sapi'] ?? 'веб-процесс'),
+                'evidence' => 'display_errors = ' . $raw,
+                'recommendation' => 'Выключить display_errors на проде (display_errors=Off) и включить log_errors=On: иначе ошибки PHP видят посетители и это раскрывает пути и SQL.',
+                'recheck' => 'phpinfo() на сайте: display_errors = Off',
+            ] : null,
+        ];
+    }
+
+    if ($webReason !== '' || !is_array($phpProcess['opcache'] ?? null)) {
+        $reason = $webReason !== '' ? $webReason : 'раздел php.opcache не собран (обновите export-runtime.php)';
+        $checks[] = [
+            'id' => 'php.opcache',
+            'group' => 'Инфраструктура',
+            'label' => 'OPcache включён в веб-процессе',
+            'value' => 'нет данных: ' . $reason,
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => $reason,
+        ];
+    } else {
+        $opcache = $phpProcess['opcache'];
+        $available = !empty($opcache['available']);
+        $enabled = !empty($opcache['enabled']);
+        $ok = $available && $enabled;
+        $value = $available
+            ? ($enabled ? 'включён' : 'выключен')
+            : 'расширение недоступно';
+        if (isset($opcache['memory_used_bytes'])) {
+            $value .= ', память ' . elv_report_size((int)$opcache['memory_used_bytes']);
+            if (isset($opcache['memory_free_bytes'])) {
+                $value .= ' (' . elv_report_size((int)$opcache['memory_free_bytes']) . ' свободно)';
+            }
+        }
+        if (isset($opcache['hit_rate'])) {
+            $value .= ', попаданий ' . (float)$opcache['hit_rate'] . '%';
+        }
+        $checks[] = [
+            'id' => 'php.opcache',
+            'group' => 'Инфраструктура',
+            'label' => 'OPcache включён в веб-процессе',
+            'value' => $value,
+            'ok' => $ok,
+            'severity' => 'warning',
+            'finding' => $ok ? null : [
+                'title' => $available ? 'OPcache выключен' : 'OPcache недоступен',
+                'object' => 'PHP ' . (string)($phpProcess['sapi'] ?? 'веб-процесс'),
+                'evidence' => 'opcache.available = ' . ($available ? 'true' : 'false')
+                    . ', opcache.enabled = ' . ($enabled ? 'true' : 'false'),
+                'recommendation' => 'Установить и включить Zend OPcache (opcache.enable=1) для веб-процесса: без кеша байткода каждый запрос заново компилирует PHP-файлы ядра и модулей.',
+                'recheck' => 'phpinfo() на сайте: раздел OPcache',
+            ],
+        ];
+    }
+
+    if ($webReason !== '' || !is_array($phpProcess['session'] ?? null)) {
+        $reason = $webReason !== '' ? $webReason : 'раздел php.session не собран (обновите export-runtime.php)';
+        $checks[] = [
+            'id' => 'php.session',
+            'group' => 'Инфраструктура',
+            'label' => 'Cookie сессии защищены',
+            'value' => 'нет данных: ' . $reason,
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => $reason,
+        ];
+    } else {
+        $session = $phpProcess['session'];
+        $httpOnly = !empty($session['cookie_httponly']);
+        $onlyCookies = !empty($session['use_only_cookies']);
+        $strict = !empty($session['use_strict_mode']);
+        $secure = !empty($session['cookie_secure']);
+        $ok = $httpOnly && $onlyCookies;
+        $value = 'httponly=' . ($httpOnly ? 'да' : 'нет')
+            . ', use_only_cookies=' . ($onlyCookies ? 'да' : 'нет')
+            . ', strict_mode=' . ($strict ? 'да' : 'нет')
+            . ', secure=' . ($secure ? 'да' : 'нет');
+        $checks[] = [
+            'id' => 'php.session',
+            'group' => 'Инфраструктура',
+            'label' => 'Cookie сессии защищены',
+            'value' => $value,
+            'ok' => $ok,
+            'severity' => 'warning',
+            'finding' => $ok ? null : [
+                'title' => 'Небезопасные настройки сессии PHP',
+                'object' => 'session.*',
+                'evidence' => $value,
+                'recommendation' => 'Включить session.cookie_httponly=1 и session.use_only_cookies=1 (по HTTPS — ещё session.cookie_secure=1): иначе cookie сессии доступна скриптам и может уйти по незащищённому каналу.',
+                'recheck' => 'phpinfo() на сайте: session.cookie_httponly, session.use_only_cookies',
+            ],
+        ];
+    }
+
+    // Хеши ключевых файлов ядра: сняты в runtime.core.hashes.
+    $coreHashes = is_array($core['hashes'] ?? null) ? $core['hashes'] : null;
+    if ($coreHashes === null || !is_array($coreHashes['files'] ?? null)) {
+        $checks[] = [
+            'id' => 'core.hashes',
+            'group' => 'Инфраструктура',
+            'label' => 'Хеши ключевых файлов ядра сняты',
+            'value' => 'нет данных: раздел core.hashes отсутствует',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'снимок собран инструментами без раздела core.hashes',
+        ];
+    } else {
+        $hashFiles = $coreHashes['files'];
+        $collected = count($hashFiles);
+        if ($collected === 0) {
+            $checks[] = [
+                'id' => 'core.hashes',
+                'group' => 'Инфраструктура',
+                'label' => 'Хеши ключевых файлов ядра сняты',
+                'value' => 'нет данных: ключевые файлы ядра не найдены в docroot',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'не найден ни один из ключевых файлов bitrix/modules/main/',
+            ];
+        } else {
+            $missing = is_array($coreHashes['missing'] ?? null) ? $coreHashes['missing'] : [];
+            $checks[] = [
+                'id' => 'core.hashes',
+                'group' => 'Инфраструктура',
+                'label' => 'Хеши ключевых файлов ядра сняты',
+                'value' => 'файлов с хешем: ' . $collected
+                    . ($missing !== [] ? ', не найдено: ' . count($missing) : ''),
+                'ok' => true,
+                'severity' => 'info',
+            ];
+        }
     }
 
     return $checks;

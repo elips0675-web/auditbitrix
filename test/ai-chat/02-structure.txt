@@ -1,8 +1,8 @@
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 16.12.2026. Коммит: `ab12aa4`.
+Срез: 16.12.2026. Коммит: `87a13c4`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1657.
+Отслеживаемые файлы (`git ls-files`), всего 1658.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -57,6 +57,7 @@
 - `scripts/make-compact-snapshot.php`
 - `scripts/make-test-snapshot.php`
 - `scripts/mirror.php`
+- `scripts/pack-web.php`
 
 ## .github
 

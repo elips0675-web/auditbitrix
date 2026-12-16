@@ -1,6 +1,6 @@
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 16.12.2026. Коммит: `ab12aa4`.
+Срез: 16.12.2026. Коммит: `87a13c4`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -16,7 +16,9 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 `D:\info-main\00-Общее\tools\bitrix` (синхронизируется вручную, SHA-256
 сверяет `scripts\gate.bat`).
 
-Публикация: https://github.com/elips0675-web/auditbitrix (ветка `main`; CI нет).
+Публикация: https://github.com/elips0675-web/auditbitrix (ветка `main`;
+`.github/workflows/gate.yml` — матрица PHP 8.0–8.4, задачи `tls-live` и
+`web-linux`; новый workflow ожидает push).
 
 ## Начать здесь
 
@@ -36,56 +38,53 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 |---|---|
 | `tools\bitrix\` | инструменты: снимок, метаданные, runtime, отчёт, реестр, сравнение, внешний контур, веб-страница, `.bat`, дымовой тест |
 | `tools\bitrix\README.md` | полная документация инструментов: опции, состав архива, формат данных, проверки |
-| `snapshot-2026-12-15\` | эталонный снимок стенда 04: 47/100, 73 проверки, 0 критичных |
+| `snapshot-2026-12-15\` | эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты дают 87 проверок, 47/100 (сам файл не перезаписывался) |
 | `docs\` | карта документации, правила, бриф, тест-план, реестр грабель, архив |
 | `scripts\gate.bat` | одна команда: `php -l`, дымовой тест, отчёт, сверка зеркала и состава проекта |
 | `templates\verify-checklist.md` | чек-лист проверки до/после правки |
 
 ## Состояние
 
-Срез: 16.12.2026. Закрыты P0-1 (негативные тесты на стенде 8081), ручной
-чек-лист и дешёвые P1 из рецензий (`D:\Анализ info\151226`), сравнение
-прогонов «до/после», реестр работ, константы `dbconn.php`, read-only SQL по
-базе, живое дерево вне снимка, версия PHP веб-процесса с возрастом ядра и
-внешний контур; открыто 3 пункта: 1×P0, 1×P1, 1×P2.
-Блокер — Linux-хостинг с
-`proc_open` не проверен (P0-2), стенд 8080 заблокирован по trial. Карточка
-находки сделана: домен,
-рекомендация, последствие, трудозатраты и команда перепроверки есть в JSON и
-HTML. Ручной чек-лист готов: 18 пунктов по четырём слоям со статусами
-`вручную`/`не проверялось`, местом проверки, нормой, причиной и клеткой для
-отметки; он печатается в отчёте и лежит в `findings.json`. Пять условий P0-1
-подтверждены на живом Битриксе: в отчёт добавлены `db.engine_myisam` и
-`upload.php_files`. Контрольный аудит закрыт: `compare-reports.php` даёт
-новые, закрытые и оставшиеся находки, дельту оценки и проверок по доменам, а
-`make-report.php --registry-csv/--registry-md` — реестр на 35 строк
-(17 находок + 18 ручных пунктов) со статусами `open`/`fixed`/`accepted`.
-`data/runtime.json` содержит разделы `dbconn` (три константы без выполнения
-файла), `db` (размеры таблиц по `information_schema`, очередь `b_event`,
-администраторы без входа — только `SELECT`, без логинов), `tree` (служебные
-пути в корне, `eval`/`base64_decode`/`gzinflate` в `local/`, размер
-`init.php`), `php` (SAPI и версия процесса сбора, флаг `is_web`) и `core`
-(версия, дата сборки `SM_VERSION_DATE`, возраст). В отчёт добавлены
-`db.size`, `db.event_queue`, `db.admins_login`, `code.exposed`,
-`code.suspicious`, `code.init_size`, `php.web_version` и `core.age`.
-Внешний контур снимает `check-external.php`: TLS, редирект HTTP→HTTPS,
-защитные заголовки, коды 12 служебных путей и TTFB → `data/external.json`;
-`make-snapshot.php --url=` кладёт файл в снимок, отчёт показывает пять
-проверок `http.*` в домене `external`, без файла — `no_data` с причиной.
-Живой прогон 16.12.2026 на стенде 8081: заголовки и пути — `pass`, TTFB
-2478 мс — `warning`, TLS и редирект — `not_applicable` (сайт по HTTP);
-эталонный снимок пересобран — 73 проверки, 47/100.
-PDF пересобирает `make-pdf.php` (headless Chrome/Edge: эталонный — 505,5 КБ,
-20 страниц), зеркало синхронизирует `scripts/mirror.php` (копия + SHA-256,
-`--check` без записи), публикацию проверяет CI
-(`.github/workflows/gate.yml`: `php -l`, smoke, гейт с `--no-mirror`).
-Проверки доменов вынесены в `tools\bitrix\report\`: реестр `providers.php`
-и файлы `checks-*.php` возвращают описания проверок в общем формате, поэтому
-новая проверка перенесённого домена не правит монолит `make-report.php`.
-Перенесены «Снимок», «Инфраструктура» и «Внешний контур»; остальные домены
-переезжают по мере правок.
-Следующий доступный шаг — перенос остальных доменов проверок в провайдеры;
-P1-магазин ждёт стенд с модулями `sale`/`catalog`, P0-2 — Linux-хостинг.
+Срез: 16.12.2026. Закрыты ручной чек-лист, дешёвые P1 из рецензий
+(`D:\Анализ info\151226`), сравнение прогонов, реестр работ, константы
+`dbconn.php`, read-only SQL по базе, живое дерево вне снимка, версия PHP
+веб-процесса с возрастом ядра, внешний контур, перенос всех доменов в
+провайдеры, проверки магазина на фикстурах и 14 пунктов внешних оценок
+(`D:\Анализ info\161226`): полный набор для сайта (`scripts\pack-web.php`),
+404 при прямом веб-вызове всех шести инструментов, разбор TLS в PHP 8,
+точные вердикты внешних путей и пометка WAF/CDN, TTFB без времени
+подключения, мягкие CSP/Referrer-Policy, `orders_unpaid` без статуса `F` и
+адаптивная схема магазина, плейсхолдеры секретов по значению, CSV-инъекция,
+покрытие и баллы доменов, `ai_summary`, `SHOW VARIABLES`, гигиена дерева,
+веб-настройки PHP, хеши ядра, статика/SEO/sitemap по HTTP, инвариант
+`check()`.
+Сейчас открыто 3 пункта: 1×P0 (Linux-ветка `proc_open` с негативными
+сценариями), 2×P1 (стенд с магазином; успешный прогон CI-матрицы и `tls-live`/
+`web-linux`), 0×P2. Блокеры: Linux-ветка `proc_open` с
+негативными сценариями не прогнана (задача CI `web-linux` написана, нужен
+push и успешный прогон); стенда с модулями `sale`/`catalog` нет; матрица CI
+8.0–8.4 и `tls-live` ожидают push-прогона.
+Эталонный снимок на диске остаётся прежним (73 проверки, 47/100, пересборка
+— только с подтверждением владельца); текущие инструменты собирают по нему
+87 проверок, 47/100, 0 критичных, 9 `warning`, 8 `info`, покрытие 55 из 87
+(`no_data` 26, `not_checked` 5, `not_applicable` 1), 15 доменов,
+`ai_summary` заполнен. Дымовой тест — 170 проверок.
+Карточка находки, реестр на 35 строк (17 находок + 18 ручных пунктов),
+сравнение «до/после» и ручной чек-лист (18 пунктов по четырём слоям) на
+месте. `data/runtime.json` содержит разделы `dbconn`, `db` (размеры,
+очередь `b_event`, администраторы, `variables` MySQL), `tree` (служебные
+пути, код в `local/`, `init.php`, `hygiene`), `shop`, `php` (SAPI, версия,
+веб-настройки: OPcache, `display_errors`, сессии) и `core` (версия, дата
+сборки, `hashes`). Внешний контур снимает `check-external.php`: восемь
+проверок `http.*` (TLS, редирект, заголовки, 12 путей + WAF/CDN, TTFB без
+подключения, статика, SEO, sitemap); без `--url=` — `no_data` с причиной.
+Живой прогон 16.12.2026 на стенде 8081 (до правок TTFB): заголовки и пути —
+`pass`, TTFB 2478 мс — `warning`, TLS и редирект — `not_applicable` (сайт по
+HTTP). PDF эталона — 505,5 КБ, 20 страниц; зеркало синхронизирует
+`scripts/mirror.php`; гейт сверяет счётчики документов, набор `pack-web` и
+`ai_summary`.
+Следующий шаг — запушенный прогон CI (матрица, `tls-live`, `web-linux`);
+P1-магазин ждёт стенд с `sale`/`catalog`.
 
 ## Ограничения
 
@@ -93,7 +92,8 @@ P1-магазин ждёт стенд с модулями `sale`/`catalog`, P0-2
 БД, бэкапы, интеграции и нагрузка остаются ручными: отчёт
 печатает их в разделе «Ручной чек-лист» (18 пунктов) и коротко в блоке
 «Не проверялось». Внешний контур (TLS, редирект, заголовки, служебные пути,
-TTFB) снимается отдельным скриптом и только при сборке с `--url=`. Подробнее —
+TTFB, статика, SEO, sitemap) снимается отдельным скриптом и только при сборке
+с `--url=`; без него восемь проверок `http.*` дают `no_data`. Подробнее —
 `tools\bitrix\README.md`, раздел «Ограничения».
 
 ===== FILE: project-context.md =====
@@ -121,13 +121,13 @@ HTML-отчёт с оценкой и находками.
 
 | Слой | Значение |
 |---|---|
-| Язык | PHP 8.0+; проверено на 8.3.30 (Windows) и 8.3.36 (стенд) |
+| Язык | PHP 8.0+; проверено на 8.3.30 (Windows) и 8.3.36 (стенд); матрица CI 8.0–8.4 написана и ожидает прогона |
 | Платформа | 1С-Битрикс: Управление сайтом 26.150.0 |
 | БД | MySQL 8.4; доступ через API Битрикса, запросы read-only |
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
 | Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 128 проверок |
+| Тесты | собственный дымовой тест на PHP, 170 проверок |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -139,20 +139,21 @@ HTML-отчёт с оценкой и находками.
 |---|---|
 | `tools\bitrix\make-snapshot.php` | оркестратор: метаданные, DDL, код, архив, манифест |
 | `tools\bitrix\export-meta.php` | метаданные: ядро, модули, инфоблоки, HL-блоки, сайты, шаблоны |
-| `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события, магазин (заказы, оплата, доставка, каталог, обмен с 1С) |
-| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: сборка контекста, порядок доменов, сводка и оценка; реестр работ в CSV/Markdown |
+| `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события, магазин (заказы, оплата, доставка, каталог, обмен с 1С), `SHOW VARIABLES`, гигиена дерева, веб-настройки PHP, хеши ядра |
+| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: сборка контекста, порядок доменов, сводка, покрытие, `ai_summary` и оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\report\providers.php` | реестр провайдеров проверок: загрузка, проверка формата, применение к сборщику |
 | `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, ручные пункты); новый домен — новый файл |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
-| `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
+| `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json` |
 | `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
-| `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера |
+| `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` (`spawn`/`inline`) в `meta.json` |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
-| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, реестр, сравнение |
+| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, магазин, внешний контур, реестр, сравнение, guard'ы CLI |
 | `snapshot-2026-12-15\` | эталонный снимок стенда 04 (данные, не код) |
-| `scripts\gate.php`, `gate.bat` | гейт проекта: состав, `php -l`, smoke, отчёт, зеркало |
+| `scripts\gate.php`, `gate.bat` | гейт проекта: состав, `php -l`, smoke, отчёт, зеркало, счётчики документов, `pack-web` |
 | `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия, SHA-256, `--check`, `--prune` |
-| `.github\workflows\gate.yml` | CI: `php -l`, smoke и гейт на push и pull request |
+| `scripts\pack-web.php` | сборка набора для сайта: `elv-audit.php` + инструменты + `report/*.php` в `elv-audit/tools/` |
+| `.github\workflows\gate.yml` | CI: матрица PHP 8.0/8.1/8.3/8.4 (`php -l`, smoke, гейт `--no-mirror`), задачи `tls-live` и `web-linux` |
 | `docs\` | карта, правила, бриф, тест-план, грабли, архив |
 | `templates\` | чек-лист проверки |
 
@@ -165,7 +166,7 @@ DOCUMENT_ROOT
    ├─ export-runtime.php ───► data/runtime.json
    ├─ DDL (mysqldump / SHOW CREATE TABLE) ─► db_schema.sql (без INSERT)
    ├─ копия кастомного кода ─► code/ (без upload, медиа, .git, дампов)
-   ├─ check-external.php ──► data/external.json (TLS, заголовки, TTFB)
+   ├─ check-external.php ──► data/external.json (TLS, заголовки, TTFB, статика, SEO, sitemap)
    └─ manifest.json + file_tree.txt
    │
    ▼
@@ -184,13 +185,13 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 
 | Файл | Формат | Ключевое |
 |---|---|---|
-| `manifest.json` | JSON | `format: elv-bitrix-snapshot/1`, `collected_at`, `docroot`, `db_schema`, `counts`, `files`, `code_bytes`, версии ядра и PHP |
+| `manifest.json` | JSON | `format: elv-bitrix-snapshot/1`, `collected_at`, `docroot`, `db_schema`, `counts`, `files`, `code_bytes`, версии ядра и PHP, `ai_summary` |
 | `bitrix_metadata.json` | JSON | версия, PHP, модули, типы инфоблоков, инфоблоки и свойства, HL-блоки, сайты, шаблоны |
-| `data/runtime.json` | JSON | активный шаблон, опции, безопасность, агенты, события, robots, sitemap, `.htaccess`, секции `.settings.php`, константы `dbconn`, размеры БД, очередь `b_event`, администраторы без входа, живое дерево (служебные пути, код в `local/`, `init.php`), SAPI и версия PHP, версия и дата сборки ядра |
+| `data/runtime.json` | JSON | активный шаблон, опции, безопасность, агенты, события, robots, sitemap, `.htaccess`, секции `.settings.php`, константы `dbconn`, `db` (размеры, очередь `b_event`, администраторы, `variables` MySQL), живое дерево (`exposed`, код в `local/`, `init.php`, `hygiene`: права 777, дампы, кеш, диск), `shop`, `php` (SAPI, версия, веб-настройки: OPcache, `display_errors`, сессии), `core` (версия, дата сборки, `hashes`) |
 | `db_schema.sql` | SQL | только DDL; `INSERT INTO` быть не должно |
 | `file_tree.txt` | текст | относительные пути скопированного кода |
-| `data/external.json` | JSON | `format: elv-bitrix-external/1`, `url`, `host`, `scheme`, `tls` (протокол, шифр, CN, издатель, даты, `days_left`, `verified`), `redirect`, `headers` (+`missing`), `paths` (items с вердиктами, `exposed`, `baseline`, `inconclusive`), `ttfb`, `errors` |
-| `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok), `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes` |
+| `data/external.json` | JSON | `format: elv-bitrix-external/1`, `url`, `host`, `scheme`, `tls` (протокол, шифр, CN, издатель, даты, `days_left`, `verified`), `redirect`, `headers` (+`missing`), `paths` (items с вердиктами, `exposed`, `baseline`, `inconclusive`, `waf_suspected`), `ttfb` (`ttfb_ms`, `connect_ms`), `static`, `seo`, `sitemap`, `errors` |
+| `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok, `coverage`), `domains`, `ai_summary`, `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck, `ai_summary`), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes` |
 | `report.html` | HTML | самодостаточный отчёт без внешних ресурсов |
 | `registry.csv` / `registry.md` | CSV / Markdown | реестр работ: № , раздел (`Авто`/`Вручную`), id, проблема, место, блок, критичность, рекомендация, последствие, трудозатраты, перепроверка, статус |
 | `comparison.json` | JSON | `format: elv-bitrix-comparison/1`, `before`/`after` (дата, docroot, summary), `delta`, `findings` (new, closed, remaining, severity_changed), `checks` (appeared, disappeared, status_changed), `domains` |
@@ -212,6 +213,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | Внешний контур | `php tools\bitrix\check-external.php --url=https://…` | `data/external.json` в снимке или по `--out=` |
 | PDF | `php tools\bitrix\make-pdf.php --html=…\report.html` | `report.pdf` рядом с HTML |
 | Зеркало | `php scripts\mirror.php` (`--check` — без записи) | копия в `D:\info-main\00-Общее\tools\bitrix` |
+| Набор для сайта | `php scripts\pack-web.php --out=<каталог>` | `elv-audit.php` + `elv-audit/tools/` для выкладки |
 
 Веб-режим: ключ `ELV_AUDIT_KEY` заменяется в начале файла; вход по ключу с
 CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от параллельных прогонов,
@@ -223,14 +225,15 @@ CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от п
 |---|---|---|
 | Windows, Laragon | PHP 8.3.30 CLI, `php -S`, `short_open_tag=1` | spawn-ветка (`proc_open`) отключена: `stream_select` с каналами не работает |
 | Docker-стенд `D:\bitrix doker` | Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4, хост БД `db`; на 8081 `bitrix-new` сайт работает | 8080 (`bitrix-web`) отдаёт «trial истёк»: лицензия не активирована; тесты 15.12.2026 шли на 8081 |
-| Linux-хостинг | PHP-FPM, `proc_open` разрешён | ветка spawn не проверялась |
+| Linux-хостинг | PHP-FPM, `proc_open` разрешён | ветка spawn не проверялась; задача CI `web-linux` написана и ожидает прогона |
 | Эталон `D:\info-main\00-Общее\tools\bitrix` | копия инструментов | синхронизация — `scripts\mirror.php`, SHA-256 сверяет гейт |
 
 ## 8. Ограничения и чувствительные места
 
 - Снимок — срез конфигурации, а не полный аудит: сервер и ОС, тюнинг БД,
-  бэкапы, интеграции, TLS/заголовки, нагрузка остаются ручными. Отчёт
-  перечисляет их в блоке «Не проверялось».
+  бэкапы, интеграции и нагрузка остаются ручными (внешний контур — TLS,
+  заголовки, пути, TTFB, статика, SEO, sitemap — снимается отдельно с
+  `--url=`). Отчёт перечисляет ручное в блоке «Не проверялось».
 - Ядро Битрикса грузится из `DOCUMENT_ROOT`; `bitrix/modules/main/include.php`
   использует короткий тег `<?`, поэтому CLI без `-d short_open_tag=1` даёт
   «CMain не определён».
@@ -290,7 +293,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 128 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 170 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -300,10 +303,10 @@ PHP не в PATH: в этом окружении —
 означает этот бинарник.
 
 ```bat
-rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, сверка зеркала
+rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (128 проверок, живой сайт не нужен)
+rem Только дымовой тест (170 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -343,7 +346,7 @@ D:\Аудит сайта bitrix\
 ├─ Что сделано.txt       # журнал: что, где, чем проверено, что нет
 ├─ docs\                 # карта, workflow, грабли, бриф, тест-план, архив
 ├─ templates\            # чек-лист проверки
-├─ scripts\              # gate.php + gate.bat
+├─ scripts\              # gate.php + gate.bat, mirror.php, pack-web.php, снимки AI-чата
 ├─ tools\bitrix\         # инструменты и tests\smoke.php
 └─ snapshot-2026-12-15\  # эталонный снимок (данные, не код)
 ```
@@ -355,8 +358,10 @@ D:\Аудит сайта bitrix\
 - **Библиотечный режим.** `export-meta.php`, `export-runtime.php`,
   `make-snapshot.php`, `make-report.php`, `compare-reports.php`,
   `check-external.php` подключаются и
-  не завершают процесс на `require`. CLI-вход — в конце файла:
-  `if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) exit(...)`.
+  не завершают процесс на `require`. Прямой вход — в конце файла под
+  `realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)`;
+  первая строка блока — `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`,
+  затем CLI-запуск (в вебе — только библиотечный путь из `elv-audit.php`).
 - **Ошибка сборки.** В CLI — `elv_snapshot_fail()` завершает с кодом; в вебе —
   бросает `RuntimeException`, чтобы страница показала сообщение, а не пустой
   ответ.

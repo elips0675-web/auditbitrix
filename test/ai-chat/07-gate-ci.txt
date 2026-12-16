@@ -1,6 +1,6 @@
 # Гейт, зеркало и CI
 
-Срез: 16.12.2026. Коммит: `ab12aa4`.
+Срез: 16.12.2026. Коммит: `87a13c4`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -132,6 +132,7 @@ $required = [
     'scripts/gate.php',
     'scripts/gate.bat',
     'scripts/mirror.php',
+    'scripts/pack-web.php',
     '.github/workflows/gate.yml',
 ];
 foreach ($required as $relative) {
@@ -174,7 +175,92 @@ gate_check(
     'проверок не найдено в выводе'
 );
 
+// 3a. Счётчики в документах: один источник — вывод smoke, отчёт и бэклог.
+$docReadme = (string) @file_get_contents(gate_path($root, 'tools/bitrix/README.md'));
+$docPlan = (string) @file_get_contents(gate_path($root, 'docs/Тест-план.md'));
+$docContext = (string) @file_get_contents(gate_path($root, 'project-context.md'));
+$docAi = (string) @file_get_contents(gate_path($root, 'test/ai-chat/01-context.txt'));
+$docCompact = (string) @file_get_contents(gate_path($root, 'test/ai-chat/compact/01-context.txt'));
+$docTodo = (string) @file_get_contents(gate_path($root, 'Что доделать.txt'));
+
+gate_check(
+    'счётчики: README — smoke ' . $smokeChecks,
+    $smokeChecks > 0 && str_contains($docReadme, $smokeChecks . ' проверок smoke'),
+    'в tools/bitrix/README.md нет «' . $smokeChecks . ' проверок smoke»'
+);
+gate_check(
+    'счётчики: тест-план — smoke ' . $smokeChecks,
+    $smokeChecks > 0 && preg_match('/\|\s*' . $smokeChecks . '\s+проверок\s*\|/u', $docPlan) === 1,
+    'в docs/Тест-план.md нет строки «| ' . $smokeChecks . ' проверок |»'
+);
+gate_check(
+    'счётчики: project-context — smoke ' . $smokeChecks,
+    $smokeChecks > 0 && str_contains($docContext, $smokeChecks . ' проверок'),
+    'в project-context.md нет «' . $smokeChecks . ' проверок»'
+);
+
+$todoTotal = preg_match_all('/^\d+\.\s+\S/mu', $docTodo);
+$todoHeader = [];
+preg_match('/Всего\s+(\d+)\s+пунктов:\s*P0\s*—\s*(\d+),\s*P1\s*—\s*(\d+),\s*P2\s*—\s*(\d+)/u', $docTodo, $todoHeader);
+$todoPriority = [];
+foreach (['P0', 'P1', 'P2'] as $prefix) {
+    $todoPriority[$prefix] = 0;
+}
+$todoSections = preg_split('/^##\s+/mu', $docTodo) ?: [];
+foreach ($todoSections as $section) {
+    if (preg_match('/^(P[012])\b/u', $section, $pm) === 1) {
+        $todoPriority[$pm[1]] += preg_match_all('/^\d+\.\s+\S/mu', $section);
+    }
+}
+$todoHeaderOk = ($todoHeader[0] ?? '') !== ''
+    && (int) $todoHeader[1] === $todoTotal
+    && (int) $todoHeader[2] === $todoPriority['P0']
+    && (int) $todoHeader[3] === $todoPriority['P1']
+    && (int) $todoHeader[4] === $todoPriority['P2'];
+gate_check(
+    'счётчики: Что доделать — ' . $todoTotal . ' пунктов (P0 ' . $todoPriority['P0']
+        . ', P1 ' . $todoPriority['P1'] . ', P2 ' . $todoPriority['P2'] . ')',
+    $todoHeaderOk,
+    'шапка расходится с пунктами: ' . trim(implode(' ', array_slice($todoHeader, 0, 5)))
+);
+$aiOpenOk = preg_match('/открыто\s+(\d+)\s+пункт/u', $docAi, $aiOpen) === 1
+    && (int) $aiOpen[1] === $todoTotal;
+gate_check(
+    'счётчики: 01-context — открыто ' . $todoTotal,
+    $aiOpenOk,
+    'в test/ai-chat/01-context.txt число открытых пунктов не совпадает с бэклогом'
+);
+$compactOpenOk = preg_match('/##\s+Открытые пункты\s*\((\d+)\)/u', $docCompact, $compactOpen) === 1
+    && (int) $compactOpen[1] === $todoTotal;
+gate_check(
+    'счётчики: compact/01-context — открытые пункты ' . $todoTotal,
+    $compactOpenOk,
+    'в test/ai-chat/compact/01-context.txt число открытых пунктов не совпадает с бэклогом'
+);
+
+// 3b. Установочный набор: копируем минимум и подключаем в чистом процессе.
+$pack = rtrim(sys_get_temp_dir(), '/\\') . '/elv-gate-pack-' . bin2hex(random_bytes(4));
+$packOut = gate_run([PHP_BINARY, gate_path($root, 'scripts/pack-web.php'), '--out=' . $pack], $code);
+gate_check('набор для сайта: pack-web.php', $code === 0, $packOut);
+$probeFile = $pack . '/probe.php';
+@mkdir($pack, 0777, true);
+file_put_contents(
+    $probeFile,
+    '<?php require_once ' . var_export($pack . '/elv-audit/tools/make-snapshot.php', true) . ';'
+    . "\n" . 'require_once ' . var_export($pack . '/elv-audit/tools/make-report.php', true) . ';'
+    . "\n" . 'echo function_exists("elv_snapshot_main") && function_exists("elv_report_generate") ? "OK" : "NO";'
+);
+$probeOut = gate_run([PHP_BINARY, '-d', 'short_open_tag=1', $probeFile], $code);
+gate_check(
+    'набор для сайта: подключается без остального проекта',
+    $code === 0 && str_contains($probeOut, 'OK'),
+    trim(substr($probeOut, -400))
+);
+gate_rm($pack);
+
 // 4. Отчёт по эталонному снимку во временном каталоге.
+$reportChecks = 0;
+$reportScore = 0;
 if ($options['report']) {
     $snapshot = gate_path($root, 'snapshot-2026-12-15/bitrix-snapshot');
     if (!is_dir($snapshot)) {
@@ -202,10 +288,37 @@ if ($options['report']) {
         if (is_file($json)) {
             $data = json_decode((string) file_get_contents($json), true);
             $checks = is_array($data) ? (int) ($data['summary']['checks'] ?? 0) : 0;
+            $reportChecks = $checks;
+            $reportScore = is_array($data) ? (int) ($data['summary']['score'] ?? 0) : 0;
             gate_check('отчёт: проверки в summary — ' . $checks, $checks > 0, 'checks=0');
+            gate_check(
+                'отчёт: ai_summary заполнен',
+                is_array($data) && trim((string) ($data['ai_summary'] ?? '')) !== '',
+                'в findings.json нет ai_summary'
+            );
         }
         gate_rm($tmp);
     }
+}
+
+// 4b. Счётчики отчёта в документах — из только что собранного findings.json.
+if ($options['report'] && $reportChecks > 0) {
+    gate_check(
+        'счётчики: тест-план — отчёт ' . $reportChecks . ' проверок, ' . $reportScore . '/100',
+        str_contains($docPlan, $reportChecks . ' проверок, ' . $reportScore . '/100'),
+        'в docs/Тест-план.md нет «' . $reportChecks . ' проверок, ' . $reportScore . '/100»'
+    );
+    gate_check(
+        'счётчики: README — отчёт ' . $reportChecks . ' проверок',
+        str_contains($docReadme, 'проверок ' . $reportChecks),
+        'в tools/bitrix/README.md нет «проверок ' . $reportChecks . '»'
+    );
+    gate_check(
+        'счётчики: 01-context — отчёт ' . $reportChecks . ' проверок',
+        str_contains($docAi, $reportChecks . ' проверок')
+            && str_contains($docCompact, $reportChecks . ' проверок'),
+        'в 01-context/compact нет «' . $reportChecks . ' проверок»'
+    );
 }
 
 // 5. Зеркало: SHA-256 совпадает с копией в базе знаний.
@@ -514,18 +627,22 @@ permissions:
 
 jobs:
   gate:
-    name: PHP 8.3, smoke и гейт
+    name: PHP ${{ matrix.php }}, smoke и гейт
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.1', '8.3', '8.4']
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: PHP 8.3
+      - name: PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           extensions: mbstring, curl, phar, openssl
           coverage: none
           tools: none
@@ -544,3 +661,151 @@ jobs:
       - name: Гейт
         # Зеркало базы знаний живёт только на рабочей машине, в CI его нет.
         run: php scripts/gate.php --no-mirror
+
+  tls-live:
+    name: Живой TLS (самоподписанный сертификат)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, curl, phar, openssl
+          coverage: none
+          tools: none
+
+      - name: Живой тест TLS
+        run: |
+          set -e
+          openssl req -x509 -newkey rsa:2048 -nodes -days 5 \
+            -keyout /tmp/k.pem -out /tmp/c.pem -subj "/CN=localhost" 2>/dev/null
+          openssl s_server -accept 8443 -cert /tmp/c.pem -key /tmp/k.pem -www \
+            >/tmp/s_server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if (echo > /dev/tcp/127.0.0.1/8443) 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          php tools/bitrix/check-external.php --url=https://localhost:8443/ \
+            --out=/tmp/external.json --timeout=5 --samples=1
+          php -r '
+            $d = json_decode(file_get_contents("/tmp/external.json"), true);
+            $t = $d["tls"] ?? [];
+            if (empty($t["ok"])) {
+                fwrite(STDERR, "tls.ok=false: " . json_encode($t, JSON_UNESCAPED_UNICODE) . "\n");
+                exit(1);
+            }
+            if (!isset($t["days_left"]) || $t["days_left"] > 5 || $t["days_left"] < 3) {
+                fwrite(STDERR, "days_left: " . json_encode($t, JSON_UNESCAPED_UNICODE) . "\n");
+                exit(1);
+            }
+            if (!empty($t["verified"])) {
+                fwrite(STDERR, "ожидали verified=false для самоподписанного\n");
+                exit(1);
+            }
+            echo "TLS OK, protocol=" . (string)($t["protocol"] ?? "?")
+                . ", days_left=" . $t["days_left"] . "\n";'
+
+  web-linux:
+    name: Веб-страница на Linux (proc_open)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, curl, phar, openssl
+          coverage: none
+          tools: none
+
+      - name: Снимок и отчёт из браузера на Linux
+        run: |
+          set -e
+          SITE=/tmp/elv-site
+          rm -rf "$SITE" /tmp/elv-audit-data
+          mkdir -p "$SITE/bitrix" "$SITE/local/php_interface" "$SITE/local/cache"
+          printf '<?php // main\n' > "$SITE/index.php"
+          printf '<?php // init\n' > "$SITE/local/php_interface/init.php"
+          printf '<?php // routes\n' > "$SITE/urlrewrite.php"
+          printf '<?php // rights\n' > "$SITE/.access.php"
+          php scripts/pack-web.php --out="$SITE"
+          sed -i "s/CHANGE_ME/e2e-test-key-123456/" "$SITE/elv-audit.php"
+
+          php -S 127.0.0.1:8099 -t "$SITE" >/tmp/php-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+
+          # Прямой веб-вызов инструмента — 404, а не данные.
+          for tool in export-meta.php export-runtime.php make-snapshot.php make-report.php check-external.php; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8099/elv-audit/tools/$tool")
+            if [ "$code" != "404" ]; then
+              echo "FAIL: $tool ответил $code вместо 404" >&2
+              exit 1
+            fi
+          done
+
+          # Вход по ключу с CSRF-токеном.
+          TOKEN=$(grep -o 'name="token" value="[^"]*"' /tmp/page.html | head -n 1 | sed 's/.*value="//;s/"//')
+          test -n "$TOKEN"
+          curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt \
+            -d "action=login" -d "token=$TOKEN" --data-urlencode "key=e2e-test-key-123456" \
+            http://127.0.0.1:8099/elv-audit.php -o /tmp/login.html
+          curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt \
+            http://127.0.0.1:8099/elv-audit.php -o /tmp/page2.html
+          grep -q 'name="do" value="snapshot"' /tmp/page2.html
+          TOKEN2=$(grep -o 'name="token" value="[^"]*"' /tmp/page2.html | head -n 1 | sed 's/.*value="//;s/"//')
+
+          # Снимок без БД, метаданных и runtime — в Linux-веб-процессе с proc_open.
+          curl -fsS --max-time 180 -c /tmp/cookies.txt -b /tmp/cookies.txt \
+            -d "do=snapshot" -d "token=$TOKEN2" \
+            -d "skip_db=1" -d "skip_meta=1" -d "skip_runtime=1" \
+            http://127.0.0.1:8099/elv-audit.php -o /tmp/snapshot.html
+          grep -q 'report.html' /tmp/snapshot.html
+
+          RUN_DIR=$(find /tmp/elv-audit-data/runs -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          test -n "$RUN_DIR"
+          test -s "$RUN_DIR/report.html"
+          test -s "$RUN_DIR/findings.json"
+          php -r '
+            $dir = $argv[1];
+            $meta = json_decode(file_get_contents($dir . "/meta.json"), true);
+            if (($meta["state"] ?? "") !== "done") {
+                fwrite(STDERR, "meta.state: " . json_encode($meta, JSON_UNESCAPED_UNICODE) . "\n");
+                exit(1);
+            }
+            if (($meta["runner"] ?? "") !== "spawn") {
+                fwrite(STDERR, "ожидали spawn (proc_open), получили: " . (string)($meta["runner"] ?? "") . "\n");
+                exit(1);
+            }
+            $f = json_decode(file_get_contents($dir . "/findings.json"), true);
+            if (empty($f["summary"]["checks"])) {
+                fwrite(STDERR, "в findings.json нет проверок\n");
+                exit(1);
+            }
+            echo "WEB OK: runner=spawn, checks=" . $f["summary"]["checks"] . "\n";' "$RUN_DIR"
+
+          # Скачивание отчёта после входа.
+          RUN_NAME=$(basename "$RUN_DIR")
+          curl -fsS -b /tmp/cookies.txt \
+            "http://127.0.0.1:8099/elv-audit.php?do=download&run=$RUN_NAME&file=report.html" \
+            -o /tmp/report.html
+          grep -q '<!doctype html>' /tmp/report.html
+
+      - name: Лог PHP-сервера при падении
+        if: failure()
+        run: cat /tmp/php-server.log /tmp/snapshot.html 2>/dev/null || true
