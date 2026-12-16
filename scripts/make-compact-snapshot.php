@@ -91,6 +91,7 @@ $groups = [
             'tools/bitrix/report/checks-cache.php',
             'tools/bitrix/report/checks-template.php',
             'tools/bitrix/report/checks-db.php',
+            'tools/bitrix/report/checks-shop.php',
             'tools/bitrix/report/checks-snapshot.php',
             'tools/bitrix/report/checks-infrastructure.php',
             'tools/bitrix/report/checks-external.php',

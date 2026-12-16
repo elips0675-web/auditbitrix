@@ -18,7 +18,8 @@ declare(strict_types=1);
  * `elv_report_checks_<домен>(array $ctx): array` и строка в реестре.
  *
  * Контекст `$ctx` собирает `elv_report_build()`:
- *   manifest, runtime, ddl, dir, external, counts, runtime_counts.
+ *   manifest, runtime, ddl, dir, external, counts, runtime_counts,
+ *   active_template (его же получает сводка `findings.json`).
  */
 
 /**
@@ -78,6 +79,11 @@ function elv_report_providers(): array
             'file' => __DIR__ . '/checks-db.php',
             'function' => 'elv_report_checks_db',
             'title' => 'База данных',
+        ],
+        'shop' => [
+            'file' => __DIR__ . '/checks-shop.php',
+            'function' => 'elv_report_checks_shop',
+            'title' => 'Магазин',
         ],
         'security_extra' => [
             'file' => __DIR__ . '/checks-security.php',

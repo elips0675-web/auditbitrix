@@ -1,6 +1,6 @@
 # Сравнение прогонов и дымовой тест
 
-Срез: 16.12.2026. Коммит: `02185b5`.
+Срез: 16.12.2026. Коммит: `9291ffe`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -1137,8 +1137,8 @@ $providers = elv_report_providers();
 $providerIds = array_keys($providers);
 $expectedProviders = [
     'security', 'indexing', 'files', 'code', 'settings_php', 'agents', 'events',
-    'cache', 'template', 'db', 'security_extra', 'snapshot', 'infrastructure',
-    'external', 'manual',
+    'cache', 'template', 'db', 'shop', 'security_extra', 'snapshot',
+    'infrastructure', 'external', 'manual',
 ];
 $providersOk = $providerIds === $expectedProviders;
 foreach ($providers as $provider) {
@@ -1197,6 +1197,124 @@ try {
     $unknownProvider = true;
 }
 smoke_check('провайдеры: неизвестный домен — исключение', $unknownProvider);
+
+// 3g. Магазин: нет модулей — одна честная строка, а не восемь «чисто».
+$shopEmpty = elv_report_provider_checks('shop', $providerCtx);
+smoke_check(
+    'провайдеры: магазин без модулей — not_applicable',
+    count($shopEmpty) === 1
+        && ($shopEmpty[0]['id'] ?? '') === 'shop.modules'
+        && ($shopEmpty[0]['status'] ?? '') === 'not_applicable'
+        && str_contains((string)($shopEmpty[0]['value'] ?? ''), 'не установлены'),
+    'проверок: ' . count($shopEmpty)
+);
+
+// 3h. Магазин с модулями: заказы, неоплаченные, оплата, доставка, каталог,
+// цены и обмен с 1С — каждый статус на своей фикстуре.
+$shopCtx = $providerCtx;
+$shopCtx['manifest'] = [
+    'files' => 12,
+    'warnings' => [],
+    'modules' => [
+        ['ID' => 'catalog', 'VERSION' => '25.0.0'],
+        ['ID' => 'sale', 'VERSION' => '25.0.0'],
+    ],
+];
+$shopCtx['runtime'] = ['shop' => [
+    'orders' => [
+        'table' => true,
+        'total' => 40,
+        'last_date' => gmdate('Y-m-d H:i:s', time() - 2 * 86400),
+        'last_30_days' => 12,
+        'unpaid' => 3,
+        'unpaid_days' => 7,
+        'canceled' => 2,
+    ],
+    'pay_systems' => ['table' => true, 'total' => 2, 'active' => 0],
+    'delivery' => ['table' => 'b_sale_delivery', 'total' => 3, 'active' => 0],
+    'catalog' => ['products' => 120, 'priced' => 90],
+    'exchange' => [
+        'table' => true,
+        'rows' => 5,
+        'last_date' => gmdate('Y-m-d H:i:s', time() - 40 * 86400),
+        'stale_days' => 7,
+    ],
+]];
+$shopChecks = elv_report_provider_checks('shop', $shopCtx);
+$shopById = [];
+foreach ($shopChecks as $check) {
+    $shopById[(string)$check['id']] = $check;
+}
+$shopBuilder = new ElvReportBuilder();
+elv_report_apply_checks($shopBuilder, $shopChecks);
+$shopStatus = [];
+foreach ($shopBuilder->checks as $check) {
+    $shopStatus[(string)$check['id']] = (string)$check['status'];
+}
+$shopStatusesOk = array_column($shopChecks, 'id') === [
+    'shop.modules', 'shop.orders', 'shop.orders_unpaid', 'shop.pay_systems',
+    'shop.delivery', 'shop.products', 'shop.products_price', 'shop.exchange_1c',
+]
+    && ($shopStatus['shop.modules'] ?? '') === 'pass'
+    && ($shopStatus['shop.orders'] ?? '') === 'pass'
+    && ($shopStatus['shop.orders_unpaid'] ?? '') === 'warning'
+    && ($shopStatus['shop.pay_systems'] ?? '') === 'warning'
+    && ($shopStatus['shop.delivery'] ?? '') === 'info'
+    && ($shopStatus['shop.products'] ?? '') === 'pass'
+    && ($shopStatus['shop.products_price'] ?? '') === 'warning'
+    && ($shopStatus['shop.exchange_1c'] ?? '') === 'warning'
+    && str_contains((string)($shopById['shop.products_price']['value'] ?? ''), 'без цены: 30');
+smoke_check(
+    'провайдеры: магазин с данными — заказы, оплата, каталог, обмен',
+    $shopStatusesOk,
+    'статусы: ' . implode(', ', $shopStatus)
+);
+
+$shopCleanCtx = $shopCtx;
+$shopCleanCtx['runtime'] = ['shop' => [
+    'orders' => [
+        'table' => true,
+        'total' => 10,
+        'last_date' => gmdate('Y-m-d H:i:s', time() - 3600),
+        'last_30_days' => 10,
+        'unpaid' => 0,
+        'unpaid_days' => 7,
+        'canceled' => 0,
+    ],
+    'pay_systems' => ['table' => true, 'total' => 1, 'active' => 1],
+    'delivery' => ['table' => 'b_sale_delivery', 'total' => 2, 'active' => 2],
+    'catalog' => ['products' => 50, 'priced' => 50],
+    'exchange' => [
+        'table' => true,
+        'rows' => 9,
+        'last_date' => gmdate('Y-m-d H:i:s', time() - 3600),
+        'stale_days' => 7,
+    ],
+]];
+$shopClean = elv_report_provider_checks('shop', $shopCleanCtx);
+$shopCleanBuilder = new ElvReportBuilder();
+elv_report_apply_checks($shopCleanBuilder, $shopClean);
+$shopCleanStatus = array_column($shopCleanBuilder->checks, 'status');
+$shopCleanOk = count($shopClean) === 8
+    && count(array_filter($shopCleanStatus, static fn (string $s): bool => $s === 'pass')) === 8
+    && ($shopCleanStatus[0] ?? '') === 'pass';
+smoke_check(
+    'провайдеры: магазин без замечаний — pass',
+    $shopCleanOk,
+    'статусы: ' . implode(', ', $shopCleanStatus)
+);
+
+$shopNoDataCtx = $shopCtx;
+$shopNoDataCtx['runtime'] = [];
+$shopNoData = elv_report_provider_checks('shop', $shopNoDataCtx);
+smoke_check(
+    'провайдеры: магазин без раздела shop — no_data с причиной',
+    count($shopNoData) === 2
+        && ($shopNoData[1]['id'] ?? '') === 'shop.data'
+        && ($shopNoData[1]['status'] ?? '') === 'no_data'
+        && trim((string)($shopNoData[1]['reason'] ?? '')) !== '',
+    'проверок: ' . count($shopNoData)
+);
 
 $providerBuilder = new ElvReportBuilder();
 elv_report_apply_checks($providerBuilder, [[

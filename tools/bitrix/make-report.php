@@ -183,6 +183,7 @@ function elv_report_domain(string $group): array
         'Кеш' => ['performance', 'Кеш и производительность'],
         'Шаблон' => ['template', 'Шаблон'],
         'База данных' => ['data', 'База данных'],
+        'Магазин' => ['shop', 'Магазин'],
         'Код проекта' => ['code', 'Код проекта'],
         'Снимок' => ['snapshot', 'Полнота снимка'],
         'Инфраструктура' => ['infrastructure', 'Инфраструктура'],
@@ -260,6 +261,10 @@ function elv_report_advice(string $group, string $severity): array
         'База данных' => [
             'Схема неполная: структура и связи не разбираются, оценки по таблицам неточны.',
             '≈0,5 ч DevOps',
+        ],
+        'Магазин' => [
+            'Заказ создаётся, а деньги и товар не сходятся: оплата не приходит, остатки расходятся с учётной системой.',
+            '≈1–2 ч разработчика',
         ],
         'Код проекта' => [
             'В коде сайта есть следы, которых не должно быть: утечка исходников, обфускация или чуждая вставка.',
@@ -864,19 +869,23 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     $dbTables = (int)($counts['db_tables'] ?? 0);
     elv_report_apply_checks($b, elv_report_provider_checks('db', $ctx));
 
-    // 11. Счётчики безопасности — report/checks-security.php.
+    // 11. Магазин: заказы, оплата, доставка, каталог, обмен с 1С —
+    // report/checks-shop.php. Домен появляется только при модулях sale/catalog.
+    elv_report_apply_checks($b, elv_report_provider_checks('shop', $ctx));
+
+    // 12. Счётчики безопасности — report/checks-security.php.
     elv_report_apply_checks($b, elv_report_provider_checks('security_extra', $ctx));
 
-    // 12. Паспорт снимка: проверки домена — в report/checks-snapshot.php.
+    // 13. Паспорт снимка: проверки домена — в report/checks-snapshot.php.
     elv_report_apply_checks($b, elv_report_provider_checks('snapshot', $ctx));
 
-    // 13. PHP и ядро: проверки домена — в report/checks-infrastructure.php.
+    // 14. PHP и ядро: проверки домена — в report/checks-infrastructure.php.
     elv_report_apply_checks($b, elv_report_provider_checks('infrastructure', $ctx));
 
-    // 14. Внешний контур: проверки домена — в report/checks-external.php.
+    // 15. Внешний контур: проверки домена — в report/checks-external.php.
     elv_report_apply_checks($b, elv_report_provider_checks('external', $ctx));
 
-    // 15. Ручные направления — report/checks-manual.php.
+    // 16. Ручные направления — report/checks-manual.php.
     elv_report_apply_checks($b, elv_report_provider_checks('manual', $ctx));
 
     // Зависимости: сколько связей у каждого модуля в снимке.

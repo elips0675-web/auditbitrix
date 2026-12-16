@@ -1,6 +1,6 @@
 # Сбор снимка: оркестратор, метаданные и настройки
 
-Срез: 16.12.2026. Коммит: `02185b5`.
+Срез: 16.12.2026. Коммит: `9291ffe`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -1563,6 +1563,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
  *     (BX_CRONTAB_SUPPORT, DBDebug, BX_FILE_PERMISSIONS), пароли не выгружаются;
  *   - база данных: размеры таблиц (information_schema), зависшая очередь
  *     b_event и администраторы без входа — только SELECT, логины не выгружаются;
+ *   - магазин: число заказов и дата последнего, неоплаченные и отменённые,
+ *     платёжные системы и доставки (сколько включено), товары каталога и
+ *     журнал обмена с 1С — только агрегаты и даты, без сумм и содержимого;
  *   - живое дерево вне снимка: служебные пути в корне (.git, .svn, .hg, .bzr,
  *     .env), подозрительные вызовы в local/ (eval, base64_decode, gzinflate) и
  *     размер init.php — только имена, счётчики и объём, без содержимого;
@@ -2619,6 +2622,131 @@ function elv_runtime_admins(\CDatabase $DB, int $staleDays = 180): array
 }
 
 /**
+ * Магазин: заказы, оплата, доставка, каталог и обмен с 1С.
+ *
+ * Только агрегаты и даты, ни одного логина, суммы заказа или содержимого
+ * корзины. Каждый запрос — SELECT и в своём try: таблицы нет (модуль не
+ * установлен или другая версия) — раздел остаётся false, а не падает весь
+ * снимок. Схема `b_sale_order` (PAYED, CANCELED, DATE_INSERT) не менялась
+ * годами, поэтому проверки опираются на неё; таблица доставки у старых
+ * версий называется иначе, поэтому имя запоминается в отчёте.
+ *
+ * @return array{orders:array{table:bool,total:int,last_date:?string,last_30_days:int,unpaid:int,unpaid_days:int,canceled:int},pay_systems:array{table:bool,total:int,active:int},delivery:array{table:?string,total:int,active:int},catalog:array{products:?int,priced:?int},exchange:array{table:bool,rows:int,last_date:?string,stale_days:int}}
+ */
+function elv_runtime_shop(\CDatabase $DB, int $unpaidDays = 7, int $exchangeStaleDays = 7): array
+{
+    $out = [
+        'orders' => [
+            'table' => false,
+            'total' => 0,
+            'last_date' => null,
+            'last_30_days' => 0,
+            'unpaid' => 0,
+            'unpaid_days' => $unpaidDays,
+            'canceled' => 0,
+        ],
+        'pay_systems' => ['table' => false, 'total' => 0, 'active' => 0],
+        'delivery' => ['table' => null, 'total' => 0, 'active' => 0],
+        'catalog' => ['products' => null, 'priced' => null],
+        'exchange' => ['table' => false, 'rows' => 0, 'last_date' => null, 'stale_days' => $exchangeStaleDays],
+    ];
+
+    // 1. Заказы: сколько, когда последний, сколько висит неоплаченными.
+    if (elv_runtime_count($DB, 'b_sale_order') !== null) {
+        $out['orders']['table'] = true;
+        try {
+            $rs = $DB->Query(
+                'SELECT COUNT(*) AS TOTAL, MAX(DATE_INSERT) AS LAST_DATE, '
+                . "COALESCE(SUM(CASE WHEN DATE_INSERT >= DATE_SUB(NOW(), INTERVAL 30 DAY) THEN 1 ELSE 0 END), 0) AS LAST_30, "
+                . "COALESCE(SUM(CASE WHEN PAYED = 'N' AND CANCELED = 'N' "
+                . "AND DATE_INSERT < DATE_SUB(NOW(), INTERVAL " . max(1, $unpaidDays) . " DAY) THEN 1 ELSE 0 END), 0) AS UNPAID, "
+                . "COALESCE(SUM(CASE WHEN CANCELED = 'Y' THEN 1 ELSE 0 END), 0) AS CANCELED "
+                . 'FROM b_sale_order'
+            );
+            if ($rs && ($row = $rs->Fetch())) {
+                $out['orders']['total'] = (int)($row['TOTAL'] ?? 0);
+                $out['orders']['last_date'] = ($row['LAST_DATE'] ?? null) === null ? null : (string)$row['LAST_DATE'];
+                $out['orders']['last_30_days'] = (int)($row['LAST_30'] ?? 0);
+                $out['orders']['unpaid'] = (int)($row['UNPAID'] ?? 0);
+                $out['orders']['canceled'] = (int)($row['CANCELED'] ?? 0);
+            }
+        } catch (Throwable $e) {
+            $out['orders']['error'] = $e->getMessage();
+        }
+    }
+
+    // 2. Платёжные системы: сколько подключено и сколько включено.
+    if (elv_runtime_count($DB, 'b_sale_pay_system') !== null) {
+        $out['pay_systems']['table'] = true;
+        try {
+            $rs = $DB->Query(
+                "SELECT COUNT(*) AS TOTAL, "
+                . "COALESCE(SUM(CASE WHEN ACTIVE = 'Y' THEN 1 ELSE 0 END), 0) AS ACTIVE "
+                . 'FROM b_sale_pay_system'
+            );
+            if ($rs && ($row = $rs->Fetch())) {
+                $out['pay_systems']['total'] = (int)($row['TOTAL'] ?? 0);
+                $out['pay_systems']['active'] = (int)($row['ACTIVE'] ?? 0);
+            }
+        } catch (Throwable $e) {
+            $out['pay_systems']['error'] = $e->getMessage();
+        }
+    }
+
+    // 3. Доставка: до 18.x справочник жил в b_sale_delivery_handler.
+    foreach (['b_sale_delivery', 'b_sale_delivery_handler'] as $deliveryTable) {
+        if (elv_runtime_count($DB, $deliveryTable) === null) {
+            continue;
+        }
+        $out['delivery']['table'] = $deliveryTable;
+        try {
+            $rs = $DB->Query(
+                'SELECT COUNT(*) AS TOTAL, '
+                . "COALESCE(SUM(CASE WHEN ACTIVE = 'Y' THEN 1 ELSE 0 END), 0) AS ACTIVE "
+                . 'FROM ' . $deliveryTable
+            );
+            if ($rs && ($row = $rs->Fetch())) {
+                $out['delivery']['total'] = (int)($row['TOTAL'] ?? 0);
+                $out['delivery']['active'] = (int)($row['ACTIVE'] ?? 0);
+            }
+        } catch (Throwable $e) {
+            $out['delivery']['error'] = $e->getMessage();
+        }
+        break;
+    }
+
+    // 4. Каталог: товары и сколько из них с ненулевой ценой.
+    $out['catalog']['products'] = elv_runtime_count($DB, 'b_catalog_product');
+    if (elv_runtime_count($DB, 'b_catalog_price') !== null) {
+        try {
+            $rs = $DB->Query('SELECT COUNT(DISTINCT PRODUCT_ID) AS CNT FROM b_catalog_price WHERE PRICE > 0');
+            if ($rs && ($row = $rs->Fetch())) {
+                $out['catalog']['priced'] = (int)($row['CNT'] ?? 0);
+            }
+        } catch (Throwable $e) {
+            $out['catalog']['error'] = $e->getMessage();
+        }
+    }
+
+    // 5. Обмен с 1С: журнал сделок sale. Нет таблицы — обмен не логируется,
+    // это не дефект, поэтому в отчёте будет not_applicable, а не warning.
+    if (elv_runtime_count($DB, 'b_sale_exchange_log') !== null) {
+        $out['exchange']['table'] = true;
+        try {
+            $rs = $DB->Query('SELECT COUNT(*) AS CNT, MAX(TIMESTAMP_X) AS LAST_DATE FROM b_sale_exchange_log');
+            if ($rs && ($row = $rs->Fetch())) {
+                $out['exchange']['rows'] = (int)($row['CNT'] ?? 0);
+                $out['exchange']['last_date'] = ($row['LAST_DATE'] ?? null) === null ? null : (string)$row['LAST_DATE'];
+            }
+        } catch (Throwable $e) {
+            $out['exchange']['error'] = $e->getMessage();
+        }
+    }
+
+    return $out;
+}
+
+/**
  * bitrix/.settings.php: только структура и безопасные флаги.
  *
  * @return array<string,mixed>
@@ -2990,6 +3118,10 @@ function elv_bitrix_export_runtime(string $docroot): array
         'event_queue' => elv_runtime_event_queue($DB),
         'admins' => elv_runtime_admins($DB),
     ];
+
+    // 6c. Магазин: заказы, оплата, доставка, каталог и журнал обмена с 1С.
+    // Раздел собирается всегда: нет таблиц — в отчёте not_applicable.
+    $result['shop'] = elv_runtime_shop($DB);
 
     // 7. Агенты: что крутится.
     $rs = $DB->Query(
