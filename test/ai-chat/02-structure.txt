@@ -1,8 +1,8 @@
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 16.12.2026. Коммит: `14322bb`.
+Срез: 16.12.2026. Коммит: `d88e307`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1658.
+Отслеживаемые файлы (`git ls-files`), всего 1681.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -69,6 +69,29 @@
 - `docs/AGENTS-workflow.md`
 - `docs/README.md`
 - `docs/archive/2026-12-15-Оптимизация nlb.html`
+- `docs/audit/README.md`
+- `docs/audit/Аудит-сайта-как-услуга.md`
+- `docs/audit/Аудит-сайта-на-1С-Битрикс.md`
+- `docs/audit/Заготовки/Audit-Report.template.md`
+- `docs/audit/Заготовки/DPA-и-ROPA.template.md`
+- `docs/audit/Заготовки/Discovery-Checklist.template.md`
+- `docs/audit/Заготовки/EULA-шаблон.template.md`
+- `docs/audit/Заготовки/SOW-и-оценка.template.md`
+- `docs/audit/Заготовки/Technical-Due-Diligence.template.md`
+- `docs/audit/Заготовки/Лицензии.template.md`
+- `docs/audit/Заготовки/Оферта-и-комплаенс-SaaS.template.md`
+- `docs/audit/Заготовки/Хранение-и-юрист.template.md`
+- `docs/audit/Инструменты-аудита/README.md`
+- `docs/audit/Инструменты-аудита/audit-site.ps1`
+- `docs/audit/Инструменты-аудита/security-headers.bitrix.php`
+- `docs/audit/Инструменты-аудита/security-headers.nginx.conf`
+- `docs/audit/Инструменты-аудита/smoke-urls.example.txt`
+- `docs/audit/Инструменты-аудита/Регламент-проверок.md`
+- `docs/audit/Инструменты-аудита/Чек-лист-аудита.md`
+- `docs/audit/Инструменты-аудита/Чек-лист-десктопа.md`
+- `docs/audit/Продажи-этапы/КП-аудит-и-внедрение.md`
+- `docs/audit/Продажи-этапы/Пример-отчёта-аудит.md`
+- `docs/audit/Работа/14-Договоры-NDA-и-ИС.md`
 - `docs/Бриф.md`
 - `docs/Тест-план.md`
 
