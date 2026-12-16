@@ -665,7 +665,12 @@ smoke_check(
 // 3f. Провайдеры проверок: реестр, формат описаний, ошибки и сборка находок.
 $providers = elv_report_providers();
 $providerIds = array_keys($providers);
-$providersOk = $providerIds === ['snapshot', 'infrastructure', 'external'];
+$expectedProviders = [
+    'security', 'indexing', 'files', 'code', 'settings_php', 'agents', 'events',
+    'cache', 'template', 'db', 'security_extra', 'snapshot', 'infrastructure',
+    'external', 'manual',
+];
+$providersOk = $providerIds === $expectedProviders;
 foreach ($providers as $provider) {
     $providersOk = $providersOk
         && is_file($provider['file'])
@@ -697,6 +702,22 @@ smoke_check(
     'провайдеры: описания в общем формате',
     $formatOk,
     'snapshot: ' . count($snapshotChecks) . ', external: ' . count($externalChecks)
+);
+
+$securityChecks = elv_report_provider_checks('security', $providerCtx);
+$codeChecks = elv_report_provider_checks('code', $providerCtx);
+$manualChecks = elv_report_provider_checks('manual', $providerCtx);
+$domainsOk = count($securityChecks) === 2
+    && ($securityChecks[0]['id'] ?? '') === 'security.checks'
+    && ($securityChecks[0]['status'] ?? '') === 'no_data'
+    && array_column($codeChecks, 'id') === ['code.exposed', 'code.suspicious', 'code.init_size']
+    && count(array_filter($codeChecks, static fn (array $c): bool => ($c['status'] ?? '') === 'no_data')) === 3
+    && count($manualChecks) === 5
+    && count(array_filter($manualChecks, static fn (array $c): bool => ($c['status'] ?? '') === 'not_checked')) === 5;
+smoke_check(
+    'провайдеры: домены без данных дают no_data, ручные пункты на месте',
+    $domainsOk,
+    'security: ' . count($securityChecks) . ', code: ' . count($codeChecks) . ', manual: ' . count($manualChecks)
 );
 
 $unknownProvider = false;

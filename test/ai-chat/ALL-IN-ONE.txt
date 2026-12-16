@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — ALL-IN-ONE для AI-анализа
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 Витрина продаж: https://github.com/elips0675-web/elvstudio
 Репозиторий аудита: https://github.com/elips0675-web/auditbitrix
@@ -28,7 +28,7 @@
 
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -155,7 +155,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
 | Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 123 проверки |
+| Тесты | собственный дымовой тест на PHP, 124 проверки |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -168,9 +168,9 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\make-snapshot.php` | оркестратор: метаданные, DDL, код, архив, манифест |
 | `tools\bitrix\export-meta.php` | метаданные: ядро, модули, инфоблоки, HL-блоки, сайты, шаблоны |
 | `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события |
-| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
+| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: сборка контекста, порядок доменов, сводка и оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\report\providers.php` | реестр провайдеров проверок: загрузка, проверка формата, применение к сборщику |
-| `tools\bitrix\report\checks-*.php` | проверки доменов (`snapshot`, `infrastructure`, `external`); новый домен — новый файл |
+| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, снимок, инфраструктура, внешний контур, ручные пункты); новый домен — новый файл |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
 | `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
@@ -318,7 +318,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 123 проверки без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 124 проверки без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -331,7 +331,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (123 проверки, живой сайт не нужен)
+rem Только дымовой тест (124 проверки, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -399,11 +399,15 @@ D:\Аудит сайта bitrix\
 - **Формат.** PHP и JSON — UTF-8 без BOM; `.bat` — `chcp 65001`; переводы
   строк в PHP — `PHP_EOL`, в данных — как в исходном файле. CSV реестра — для
   Excel: UTF-8 BOM, разделитель «;», CRLF.
-- **Провайдеры проверок.** Проверки домена, уже вынесенного в
-  `tools\bitrix\report\`, добавляются в файле `checks-<домен>.php`, а не в
-  `elv_report_build()`; формат описания общий (`id`, `group`, `label`, `value`,
-  `ok`, `severity`, `finding`, `status`, `reason`). Новый домен — новый файл,
-  функция `elv_report_checks_<домен>()` и строка в реестре.
+- **Провайдеры проверок.** Все проверки отчёта живут в
+  `tools\bitrix\report\checks-*.php`; `make-report.php` собирает контекст,
+  считает активный шаблон и сводку, а проверок не содержит. Формат описания
+  общий (`id`, `group`, `label`, `value`, `ok`, `severity`, `finding`,
+  `status`, `reason`). Новый домен — новый файл, функция
+  `elv_report_checks_<домен>()` и строка в реестре; вызов
+  `elv_report_apply_checks()` ставится в том месте, где домен идёт по порядку.
+  Домен, который печатается в двух местах (как «Безопасность»), получает две
+  функции и две строки в реестре.
 - **Зеркало.** После правки `tools\bitrix` запускается `php scripts\mirror.php`:
   он копирует новые и изменённые файлы в `D:\info-main\00-Общее\tools\bitrix`,
   сверяет SHA-256 (`--check` — только проверка, `--prune` — удалить лишние).
@@ -563,7 +567,7 @@ findings.json и report.html руками.
 
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 Отслеживаемые файлы (`git ls-files`), всего 1645.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
@@ -663,9 +667,9 @@ findings.json и report.html руками.
 03-report-core.txt
 ==============================================================================
 
-# Ядро отчёта: сборка, провайдеры и проверки доменов
+# Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: tools/bitrix/make-report.php =====
 
@@ -835,37 +839,6 @@ final class ElvReportBuilder
             'recheck' => $finding['recheck'],
         ];
     }
-}
-
-/**
- * Правила для 20 галок панели «Безопасность».
- *
- * @return array<string,array{0:string,1:string,2:string,3:string}> [severity, заголовок находки, рекомендация, где перепроверить]
- */
-function elv_report_security_rules(): array
-{
-    return [
-        'filter_action' => ['critical', 'Проактивный фильтр выключен', 'Включить проактивную защиту: Настройки → Проактивная защита → «Агрессивность» = filter (или clear).', 'Панель «Безопасность» → Проактивный фильтр'],
-        'filter_log' => ['warning', 'Фильтр не пишет события в журнал', 'Включить запись срабатываний фильтра в журнал.', 'Панель «Безопасность» → Проактивный фильтр → журнал'],
-        'otp_enabled' => ['warning', 'Двухфакторная авторизация выключена', 'Включить двухфакторную авторизацию и проверить вход на одном администраторе.', 'Настройки → Безопасность → Двухфакторная авторизация'],
-        'otp_mandatory_using' => ['warning', '2FA не обязательна для администраторов', 'Сделать 2FA обязательной для групп администраторов.', 'Настройки → Безопасность → Двухфакторная авторизация'],
-        'otp_allow_recovery_codes' => ['info', 'Резервные коды 2FA запрещены', 'Разрешить резервные коды: иначе потеря телефона блокирует вход администратора.', 'Настройки → Безопасность → Двухфакторная авторизация'],
-        'redirect_href_sign' => ['warning', 'Внешние ссылки не подписаны', 'Включить подпись внешних ссылок (redirect_href_sign = Y).', 'Настройки → Безопасность → Редиректы'],
-        'redirect_referer_check' => ['info', 'Нет проверки Referer при редиректе', 'Включить проверку Referer при редиректе.', 'Настройки → Безопасность → Редиректы'],
-        'redirect_log' => ['info', 'Редиректы не пишутся в журнал', 'Включить журнал редиректов.', 'Настройки → Безопасность → Редиректы'],
-        'session_db' => ['info', 'Сессии не хранятся в БД', 'Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.', 'Настройки → Безопасность → Сессии'],
-        'security_event_db_active' => ['warning', 'События безопасности не пишутся в БД', 'Включить запись событий безопасности в БД.', 'Настройки → Безопасность → Журнал событий'],
-        'checker_region_kernel' => ['warning', 'Проверка целостности ядра выключена', 'Включить проверку целостности ядра.', 'Настройки → Безопасность → Проверка целостности'],
-        'checker_region_public' => ['warning', 'Проверка целостности публичной части выключена', 'Включить проверку целостности публичной части.', 'Настройки → Безопасность → Проверка целостности'],
-        'captcha_registration' => ['warning', 'CAPTCHA при регистрации выключена', 'Включить CAPTCHA при регистрации или защитить форму внешним сервисом.', 'Настройки → Безопасность → CAPTCHA'],
-        'captcha_restoring_password' => ['warning', 'CAPTCHA при восстановлении пароля выключена', 'Включить CAPTCHA при восстановлении пароля.', 'Настройки → Безопасность → CAPTCHA'],
-        'secure_logout' => ['warning', 'Нет разлогина при смене IP или браузера', 'Включить разлогин при смене IP или браузера (secure_logout).', 'Настройки → Безопасность → Сессии'],
-        'secure_auth_forms' => ['warning', 'Формы входа не защищены (secure_auth_forms)', 'Включить защиту форм входа (secure_auth_forms).', 'Настройки → Безопасность → Авторизация'],
-        'use_secure_password_cookies' => ['info', 'Cookie паролей без Secure', 'Включить Secure-cookie для паролей, если сайт работает по HTTPS.', 'Настройки → Безопасность → Авторизация'],
-        'session_auth_only' => ['info', 'Сессия доступна неавторизованным', 'Ограничить сессию только авторизованными пользователями.', 'Настройки → Безопасность → Сессии'],
-        'update_use_https' => ['warning', 'HTTPS не обязателен для обновлений и авторизации', 'Включить HTTPS для обновлений и авторизации.', 'Настройки → Безопасность → Авторизация'],
-        'event_log_login' => ['warning', 'Журнал входов выключен', 'Включить журнал успешных и неуспешных входов.', 'Настройки → Безопасность → Журнал событий'],
-    ];
 }
 
 /**
@@ -1518,705 +1491,32 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         'runtime_counts' => $runtimeCounts,
     ];
 
-    // 1. Безопасность: 20 галок панели.
-    $checksTotal = 0;
-    $checksOk = 0;
-    if ($runtime !== null && is_array($runtime['security']['checks'] ?? null)) {
-        $rules = elv_report_security_rules();
-        foreach ($runtime['security']['checks'] as $check) {
-            $key = (string)($check['key'] ?? '');
-            if ($key === '') {
-                continue;
-            }
-            $label = (string)($check['label'] ?? $key);
-            if ($key === 'captcha_registration'
-                && (string)($runtime['security']['settings']['new_user_registration'] ?? 'Y') === 'N') {
-                // Регистрация выключена — CAPTCHA на ней не нужна. Раньше это
-                // давало ложное «внимание» и минус в оценке.
-                $b->check(
-                    'security.' . $key,
-                    'Безопасность',
-                    $label,
-                    'регистрация выключена',
-                    true,
-                    'info',
-                    null,
-                    'not_applicable'
-                );
-                continue;
-            }
-            $checksTotal++;
-            $ok = !empty($check['ok']);
-            if ($ok) {
-                $checksOk++;
-            }
-            $rule = $rules[$key] ?? ['warning', 'Не выполнена проверка: ' . $label, 'Проверить настройку ' . $key . ' в панели «Безопасность».', 'Панель «Безопасность»'];
-            $b->check(
-                'security.' . $key,
-                'Безопасность',
-                $label,
-                $check['value'] ?? '',
-                $ok,
-                $rule[0],
-                [
-                    'title' => $rule[1],
-                    'object' => 'Опция ' . $key . ' модуля security/main',
-                    'evidence' => 'security.checks["' . $key . '"] = ' . (is_scalar($check['value'] ?? null) ? (string)$check['value'] : '—'),
-                    'recommendation' => $rule[2],
-                    'recheck' => $rule[3],
-                ]
-            );
-        }
-    } else {
-        // Снимок собран с --skip-runtime: это не «плохо», а отсутствие данных.
-        $b->check(
-            'security.checks',
-            'Безопасность',
-            'Чек-лист панели «Безопасность»',
-            'нет данных: снимок собран без --skip-runtime',
-            false,
-            'info',
-            null,
-            'no_data'
-        );
-    }
-    $b->check(
-        'security.checks_total',
-        'Безопасность',
-        'Галок безопасности включено',
-        $checksTotal > 0 ? ($checksOk . ' из ' . $checksTotal) : 'нет данных',
-        $checksTotal > 0 && $checksOk === $checksTotal,
-        'info',
-        null,
-        $checksTotal > 0 ? '' : 'no_data'
-    );
+    // 1. Безопасность: галки панели — report/checks-security.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('security', $ctx));
 
-    // 2. Индексация: robots.txt и карта сайта.
-    if ($runtime !== null && is_array($runtime['robots'] ?? null)) {
-        $robots = $runtime['robots'];
-        $present = !empty($robots['present']);
-        $b->check(
-            'robots.present',
-            'Индексация',
-            'robots.txt найден',
-            $present ? 'да, ' . (int)($robots['bytes'] ?? 0) . ' байт' : 'нет',
-            $present,
-            'warning',
-            [
-                'title' => 'robots.txt не найден',
-                'object' => 'Корень сайта',
-                'evidence' => 'robots.present = false',
-                'recommendation' => 'Создать robots.txt: закрыть админку и служебные разделы, указать Sitemap.',
-                'recheck' => 'Открыть /robots.txt',
-            ]
-        );
-        if ($present) {
-            $blocksAll = !empty($robots['blocks_all']);
-            $b->check(
-                'robots.blocks_all',
-                'Индексация',
-                'Сайт не закрыт от поиска целиком',
-                $blocksAll ? 'закрыт' : 'открыт',
-                !$blocksAll,
-                'critical',
-                [
-                    'title' => 'robots.txt закрывает сайт целиком',
-                    'object' => 'robots.txt',
-                    'evidence' => 'Disallow: / для всех или основного user-agent',
-                    'recommendation' => 'Убрать общий Disallow: /, оставить только служебные разделы.',
-                    'recheck' => 'Открыть /robots.txt и «Проверка страницы» в Яндекс.Вебмастере',
-                ]
-            );
-            $closesAdmin = !empty($robots['closes_admin']);
-            $b->check(
-                'robots.closes_admin',
-                'Индексация',
-                'Админка закрыта в robots.txt',
-                $closesAdmin ? 'да' : 'нет',
-                $closesAdmin,
-                'warning',
-                [
-                    'title' => 'Админка не закрыта в robots.txt',
-                    'object' => 'robots.txt',
-                    'evidence' => 'нет Disallow для /bitrix/',
-                    'recommendation' => 'Добавить Disallow: /bitrix/ и Disallow: /upload/ (кроме нужных файлов).',
-                    'recheck' => 'Открыть /robots.txt',
-                ]
-            );
-            $sitemapDirective = is_array($robots['sitemap'] ?? null) ? $robots['sitemap'] : [];
-            $sitemapFiles = (int)($runtime['sitemap']['files_total'] ?? 0);
-            $seoSitemap = (int)($runtime['sitemap']['seo']['sitemap'] ?? 0);
-            $mapExists = $sitemapFiles > 0 || $seoSitemap > 0;
-            if ($mapExists) {
-                $mapFinding = null;
-            } elseif ($sitemapDirective !== []) {
-                $mapFinding = [
-                    'title' => 'robots.txt ссылается на карту, которой нет',
-                    'object' => (string)($sitemapDirective[0] ?? 'Sitemap'),
-                    'evidence' => 'Sitemap: ' . implode(', ', array_map('strval', $sitemapDirective)) . '; sitemap*.xml = 0; b_seo_sitemap = 0',
-                    'recommendation' => 'Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.',
-                    'recheck' => 'Открыть адрес из Sitemap',
-                ];
-            } else {
-                $mapFinding = [
-                    'title' => 'Карты сайта нет',
-                    'object' => 'robots.txt / модуль seo',
-                    'evidence' => 'sitemap*.xml = 0; b_seo_sitemap = 0; Sitemap в robots.txt нет',
-                    'recommendation' => 'Включить генерацию карты в модуле seo или положить sitemap.xml и указать его в robots.txt.',
-                    'recheck' => 'Открыть /sitemap.xml',
-                ];
-            }
-            $b->check(
-                'sitemap.present',
-                'Индексация',
-                'Карта сайта есть',
-                $mapExists ? ('файлов: ' . $sitemapFiles . ', записей seo: ' . $seoSitemap) : ('нет, Sitemap в robots.txt: ' . count($sitemapDirective)),
-                $mapExists,
-                'warning',
-                $mapFinding
-            );
-        }
-    } else {
-        $b->check('robots.data', 'Индексация', 'robots.txt разобран', 'нет данных', false, 'info', null, 'no_data');
-    }
+    // 2. Индексация: robots.txt и карта сайта — report/checks-indexing.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('indexing', $ctx));
 
-    // 3. Файлы и веб-сервер.
-    if ($runtime !== null && is_array($runtime['htaccess'] ?? null)) {
-        $ht = $runtime['htaccess'];
-        $root = is_array($ht['root'] ?? null) ? $ht['root'] : [];
-        $upload = is_array($ht['upload'] ?? null) ? $ht['upload'] : [];
-        $bitrixHt = is_array($ht['bitrix'] ?? null) ? $ht['bitrix'] : [];
+    // 3. Файлы и веб-сервер — report/checks-files.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('files', $ctx));
 
-        $rootPresent = !empty($root['present']);
-        $b->check(
-            'htaccess.root',
-            'Файлы и веб-сервер',
-            'Корневой .htaccess',
-            $rootPresent ? ((int)($root['bytes'] ?? 0) . ' байт') : 'нет',
-            $rootPresent,
-            'warning',
-            [
-                'title' => 'Нет корневого .htaccess',
-                'object' => '/.htaccess',
-                'evidence' => 'htaccess.root.present = false',
-                'recommendation' => 'Вернуть штатный .htaccess Битрикса (ЧПУ, запреты, кеш). На nginx его роль выполняет конфиг сервера — тогда проверьте правила там.',
-                'recheck' => 'Открыть /.htaccess',
-            ]
-        );
-        if ($rootPresent) {
-            $rules = (int)($root['rewrite_rules'] ?? 0);
-            $b->check(
-                'htaccess.root_rewrite',
-                'Файлы и веб-сервер',
-                'Правила RewriteRule в корне',
-                $rules . ' шт.',
-                $rules > 0,
-                'warning',
-                [
-                    'title' => 'В .htaccess нет правил RewriteRule',
-                    'object' => '/.htaccess',
-                    'evidence' => 'rewrite_rules = 0',
-                    'recommendation' => 'Без правил не работают ЧПУ и urlrewrite.php. Взять штатный .htaccess из дистрибутива.',
-                    'recheck' => 'Открыть любую ЧПУ-страницу',
-                ]
-            );
-            $noIndex = !empty($root['no_indexes']);
-            $b->check(
-                'htaccess.no_indexes',
-                'Файлы и веб-сервер',
-                'Листинг каталогов запрещён',
-                $noIndex ? 'Options -Indexes' : 'нет',
-                $noIndex,
-                'info',
-                [
-                    'title' => 'Каталоги можно листать',
-                    'object' => '/.htaccess',
-                    'evidence' => 'no_indexes = false',
-                    'recommendation' => 'Добавить Options -Indexes.',
-                    'recheck' => 'Открыть каталог без index-файла',
-                ]
-            );
-            $httpsRedirect = !empty($root['https_redirect']);
-            $b->check(
-                'htaccess.https_redirect',
-                'Файлы и веб-сервер',
-                'Редирект на HTTPS в .htaccess',
-                $httpsRedirect ? 'да' : 'нет',
-                $httpsRedirect,
-                'info',
-                [
-                    'title' => 'В .htaccess нет редиректа на HTTPS',
-                    'object' => '/.htaccess',
-                    'evidence' => 'https_redirect = false',
-                    'recommendation' => 'Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.',
-                    'recheck' => 'Открыть http:// без S',
-                ]
-            );
-            $limitBody = !empty($root['limit_request_body']);
-            $b->check(
-                'htaccess.limit_request_body',
-                'Файлы и веб-сервер',
-                'Ограничен размер запроса',
-                $limitBody ? 'да' : 'нет',
-                $limitBody,
-                'info',
-                [
-                    'title' => 'Нет LimitRequestBody',
-                    'object' => '/.htaccess',
-                    'evidence' => 'limit_request_body = false',
-                    'recommendation' => 'Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.',
-                    'recheck' => '/.htaccess',
-                ]
-            );
-        }
+    // 4. Код проекта: живое дерево вне снимка — report/checks-code.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('code', $ctx));
 
-        $uploadPresent = !empty($upload['present']);
-        $b->check(
-            'htaccess.upload',
-            'Файлы и веб-сервер',
-            'upload/.htaccess существует',
-            $uploadPresent ? 'да' : 'нет',
-            $uploadPresent,
-            'critical',
-            [
-                'title' => 'Каталог upload без .htaccess',
-                'object' => '/upload/.htaccess',
-                'evidence' => 'htaccess.upload.present = false',
-                'recommendation' => 'Закрыть исполнение PHP в upload: SetHandler text/plain, php_flag engine off (как в штатном файле).',
-                'recheck' => 'Положить тестовый .php в /upload/ и открыть его',
-            ]
-        );
-        if ($uploadPresent) {
-            $phpOff = !empty($upload['php_disabled']);
-            $b->check(
-                'htaccess.upload_php',
-                'Файлы и веб-сервер',
-                'PHP в upload не исполняется',
-                $phpOff ? 'запрещён' : 'разрешён',
-                $phpOff,
-                'critical',
-                [
-                    'title' => 'В upload исполняется PHP',
-                    'object' => '/upload/.htaccess',
-                    'evidence' => 'php_disabled = false',
-                    'recommendation' => 'Вернуть штатный upload/.htaccess: SetHandler text/plain и php_flag engine off.',
-                    'recheck' => 'Загрузить .php в медиабиблиотеку и открыть ссылку',
-                ]
-            );
-        }
-        // Живое дерево upload: сам снимок каталог не копирует, поэтому
-        // исполняемый/загруженный код проверяем по данным runtime.json.
-        if (is_array($runtime['upload'] ?? null)) {
-            $uploadPhp = $runtime['upload'];
-            $phpCount = (int)($uploadPhp['count'] ?? 0);
-            $phpSamples = is_array($uploadPhp['php'] ?? null) ? $uploadPhp['php'] : [];
-            $sampleText = $phpSamples === [] ? '' : '; например: ' . implode(', ', array_slice($phpSamples, 0, 5));
-            $b->check(
-                'upload.php_files',
-                'Файлы и веб-сервер',
-                'В upload нет PHP-файлов',
-                $phpCount === 0
-                    ? 'нет'
-                    : $phpCount . ' шт.' . (!empty($uploadPhp['truncated']) ? ' (список частичный)' : ''),
-                $phpCount === 0,
-                'warning',
-                [
-                    'title' => 'В upload лежат PHP-файлы',
-                    'object' => '/upload/',
-                    'evidence' => 'upload.php count = ' . $phpCount . $sampleText,
-                    'recommendation' => 'Удалить PHP-файлы из upload: там только медиа. Проверить журнал доступа — загрузка кода в медиакаталог типовой след взлома.',
-                    'recheck' => 'Найти в /upload/ файлы *.php',
-                ]
-            );
-        }
-        $bitrixPresent = !empty($bitrixHt['present']);
-        $b->check(
-            'htaccess.bitrix',
-            'Файлы и веб-сервер',
-            'bitrix/.htaccess закрывает служебный каталог',
-            $bitrixPresent ? 'да' : 'нет',
-            $bitrixPresent,
-            'info',
-            [
-                'title' => 'Нет bitrix/.htaccess',
-                'object' => '/bitrix/.htaccess',
-                'evidence' => 'htaccess.bitrix.present = false',
-                'recommendation' => 'Закрыть прямой доступ к служебным скриптам (deny from all), если веб-сервер это позволяет.',
-                'recheck' => 'Открыть /bitrix/',
-            ]
-        );
-    }
+    // 5. bitrix/.settings.php и PHP-настройки — report/checks-settings-php.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('settings_php', $ctx));
 
-    // Живое дерево вне снимка: служебные пути в корне, подозрительный код
-    // в local/ и размер init.php. Снимок эти пути не копирует.
-    if ($runtime !== null) {
-        $tree = $runtime['tree'];
+    // 6. Агенты — report/checks-agents.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('agents', $ctx));
 
-        $exposed = is_array($tree['exposed'] ?? null) ? $tree['exposed'] : null;
-        if ($exposed === null) {
-            $b->check(
-                'code.exposed',
-                'Код проекта',
-                'Служебные пути в корне: данные получены',
-                'нет данных: раздел tree.exposed отсутствует',
-                false,
-                'info',
-                null,
-                'no_data',
-                'снимок собран инструментами без раздела tree'
-            );
-        } else {
-            $found = is_array($exposed['found'] ?? null) ? $exposed['found'] : [];
-            $closed = !empty($exposed['closed_by_htaccess']);
-            $names = [];
-            $details = [];
-            foreach ($found as $item) {
-                if (!is_array($item)) {
-                    continue;
-                }
-                $name = (string)($item['name'] ?? '');
-                $names[] = $name;
-                $details[] = $name
-                    . ' (' . (int)($item['files'] ?? 0) . ' файлов, '
-                    . elv_report_size((int)($item['bytes'] ?? 0))
-                    . (!empty($item['truncated']) ? ', обход прерван' : '') . ')';
-            }
-            $b->check(
-                'code.exposed',
-                'Код проекта',
-                'Служебных путей в корне нет',
-                $names === [] ? 'нет' : implode(', ', $names),
-                $names === [],
-                $closed ? 'info' : 'warning',
-                [
-                    'title' => 'В корне сайта лежат служебные файлы',
-                    'object' => implode(', ', $names),
-                    'evidence' => implode('; ', $details)
-                        . '; .htaccess ' . ($closed ? 'упоминает эти имена' : 'не закрывает их'),
-                    'recommendation' => 'Убрать каталог контроля версий и .env из веб-доступного корня: перенести выше docroot или удалить. Если оставить нельзя — закрыть правилом в .htaccess и проверить ответ 404.',
-                    'recheck' => 'Открыть в браузере /.git/HEAD и /.env — должно быть 404 или 403',
-                ]
-            );
-        }
+    // 7. События — report/checks-events.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('events', $ctx));
 
-        $code = is_array($tree['code'] ?? null) ? $tree['code'] : null;
-        if ($code === null) {
-            $b->check(
-                'code.suspicious',
-                'Код проекта',
-                'Код в local/: данные получены',
-                'нет данных: раздел tree.code отсутствует',
-                false,
-                'info',
-                null,
-                'no_data',
-                'снимок собран инструментами без раздела tree'
-            );
-        } elseif (empty($code['present'])) {
-            $b->check(
-                'code.suspicious',
-                'Код проекта',
-                'Подозрительных вызовов в local/ нет',
-                'каталога local/ нет — проверять нечего',
-                true,
-                'warning',
-                null,
-                'not_applicable'
-            );
-        } else {
-            $hits = is_array($code['matches'] ?? null) ? $code['matches'] : [];
-            $filesWithHits = (int)($code['files_with_hits'] ?? 0);
-            $calls = 0;
-            $samples = [];
-            foreach ($hits as $match) {
-                if (!is_array($match)) {
-                    continue;
-                }
-                $tokens = is_array($match['tokens'] ?? null) ? $match['tokens'] : [];
-                $parts = [];
-                foreach ($tokens as $token => $count) {
-                    $parts[] = $token . ' ×' . (int)$count;
-                    $calls += (int)$count;
-                }
-                $samples[] = (string)($match['path'] ?? '') . ': ' . implode(', ', $parts);
-            }
-            $value = $filesWithHits === 0
-                ? 'вызовов нет, файлов: ' . (int)($code['scanned'] ?? 0)
-                : 'файлов: ' . $filesWithHits . ', вызовов: ' . $calls
-                    . (!empty($code['truncated']) ? ' (список частичный)' : '');
-            $b->check(
-                'code.suspicious',
-                'Код проекта',
-                'В local/ нет eval, base64_decode и gzinflate',
-                $value,
-                $filesWithHits === 0,
-                'warning',
-                [
-                    'title' => 'В local/ есть eval, base64_decode или gzinflate',
-                    'object' => 'local/',
-                    'evidence' => implode('; ', array_slice($samples, 0, 5)),
-                    'recommendation' => 'Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».',
-                    'recheck' => 'grep -RnE "\\b(eval|base64_decode|gzinflate)\\s*\\(" local/',
-                ]
-            );
-        }
+    // 8. Кеш — report/checks-cache.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('cache', $ctx));
 
-        $init = is_array($tree['init'] ?? null) ? $tree['init'] : null;
-        if ($init === null) {
-            $b->check(
-                'code.init_size',
-                'Код проекта',
-                'Размер init.php: данные получены',
-                'нет данных: раздел tree.init отсутствует',
-                false,
-                'info',
-                null,
-                'no_data',
-                'снимок собран инструментами без раздела tree'
-            );
-        } else {
-            $limit = 131072;
-            $parts = [];
-            $big = [];
-            foreach ($init as $file) {
-                if (!is_array($file) || empty($file['present'])) {
-                    continue;
-                }
-                $bytes = (int)($file['bytes'] ?? 0);
-                $parts[] = (string)($file['file'] ?? '') . ' — ' . elv_report_size($bytes);
-                if ($bytes > $limit) {
-                    $big[] = (string)($file['file'] ?? '');
-                }
-            }
-            $b->check(
-                'code.init_size',
-                'Код проекта',
-                'init.php не разросся',
-                $parts === [] ? 'файлов init.php нет' : implode(', ', $parts),
-                $big === [],
-                'warning',
-                [
-                    'title' => 'init.php слишком большой',
-                    'object' => implode(', ', $big),
-                    'evidence' => 'больше 128 КБ: ' . implode(', ', $big),
-                    'recommendation' => 'Разнести логику из init.php по отдельным файлам и подключать их: в большом init.php трудно найти вставку, а его правка затрагивает весь сайт.',
-                    'recheck' => 'wc -c local/php_interface/init.php bitrix/php_interface/init.php',
-                ]
-            );
-        }
-    }
-
-    // 4. bitrix/.settings.php и PHP-настройки.
-    if ($runtime !== null && is_array($runtime['settings_php'] ?? null)) {
-        $sp = $runtime['settings_php'];
-        $present = !empty($sp['present']);
-        $b->check(
-            'settings_php.present',
-            'Настройки PHP',
-            'bitrix/.settings.php найден',
-            $present ? 'да' : 'нет',
-            $present,
-            'warning',
-            [
-                'title' => 'Нет bitrix/.settings.php',
-                'object' => '/bitrix/.settings.php',
-                'evidence' => 'settings_php.present = false',
-                'recommendation' => 'Файл создаётся установщиком; без него часть настроек ядра берётся из dbconn.php или отсутствует.',
-                'recheck' => 'Открыть /bitrix/.settings.php',
-            ]
-        );
-        $safe = is_array($sp['safe_values'] ?? null) ? $sp['safe_values'] : [];
-        $debug = !empty($safe['exception_handling.debug']);
-        $b->check(
-            'settings_php.debug',
-            'Настройки PHP',
-            'Отладка исключений выключена',
-            $debug ? 'включена' : 'выключена',
-            !$debug,
-            'critical',
-            [
-                'title' => 'Включена отладка исключений',
-                'object' => 'bitrix/.settings.php → exception_handling.debug',
-                'evidence' => 'debug = true',
-                'recommendation' => 'Выключить debug на проде: он показывает пути, SQL и стек ошибок посетителю.',
-                'recheck' => 'Вызвать ошибку на тестовой странице',
-            ]
-        );
-        $cookieSecure = !empty($safe['cookies.secure']);
-        $https = false;
-        foreach (($runtime['security']['checks'] ?? []) as $check) {
-            if (($check['key'] ?? '') === 'update_use_https') {
-                $https = !empty($check['ok']);
-            }
-        }
-        $b->check(
-            'settings_php.cookies_secure',
-            'Настройки PHP',
-            'Cookie только по HTTPS',
-            $cookieSecure ? 'да' : 'нет',
-            $cookieSecure || !$https,
-            'warning',
-            [
-                'title' => 'Cookie не помечены Secure при работе по HTTPS',
-                'object' => 'bitrix/.settings.php → cookies',
-                'evidence' => 'cookies.secure = false, update_use_https = Y',
-                'recommendation' => 'Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.',
-                'recheck' => 'Ответ сервера: Set-Cookie с Secure',
-            ]
-        );
-        $remote = false;
-        foreach (($sp['connections'] ?? []) as $connection) {
-            if (($connection['host'] ?? '') === 'remote') {
-                $remote = true;
-            }
-        }
-        $b->check(
-            'settings_php.db_local',
-            'Настройки PHP',
-            'БД на том же сервере',
-            $remote ? 'удалённая' : 'локальная',
-            !$remote,
-            'info',
-            [
-                'title' => 'База данных на отдельном сервере',
-                'object' => 'bitrix/.settings.php → connections',
-                'evidence' => 'host = remote',
-                'recommendation' => 'Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.',
-                'recheck' => 'Замер TTFB и время запросов',
-            ]
-        );
-    }
-
-    // 5. Агенты.
-    if ($runtime !== null && is_array($runtime['agents'] ?? null)) {
-        $agents = $runtime['agents'];
-        $total = (int)($agents['total'] ?? 0);
-        $active = (int)($agents['active'] ?? 0);
-        $inactive = max(0, $total - $active);
-        $b->check(
-            'agents.inactive',
-            'Агенты',
-            'Все агенты включены',
-            $inactive === 0 ? 'да' : ($inactive . ' выключено из ' . $total),
-            $inactive === 0,
-            'info',
-            [
-                'title' => 'Часть агентов выключена',
-                'object' => 'b_agent',
-                'evidence' => 'активных ' . $active . ' из ' . $total,
-                'recommendation' => 'Проверить, что выключенные агенты не нужны: очистка кеша, почта, экспорт.',
-                'recheck' => 'Настройки → Агенты',
-            ]
-        );
-        $retry = 0;
-        foreach (($agents['items'] ?? []) as $agent) {
-            if ((int)($agent['RETRY_COUNT'] ?? 0) > 0) {
-                $retry++;
-            }
-        }
-        $b->check(
-            'agents.retry',
-            'Агенты',
-            'Агенты без ошибок выполнения',
-            $retry === 0 ? 'да' : ($retry . ' с RETRY_COUNT > 0'),
-            $retry === 0,
-            'warning',
-            [
-                'title' => 'Агенты падают при выполнении',
-                'object' => 'b_agent',
-                'evidence' => 'RETRY_COUNT > 0 у ' . $retry . ' агентов',
-                'recommendation' => 'Посмотреть журнал и код агента: падение агента тихо ломает рассылки, очистку и экспорт.',
-                'recheck' => 'Настройки → Агенты → RETRY_COUNT',
-            ]
-        );
-        $crontab = $runtime['cache']['agents_use_crontab'] ?? null;
-        $b->check(
-            'agents.crontab',
-            'Агенты',
-            'Агенты выполняются по cron',
-            $crontab === null ? 'не задано' : (string)$crontab,
-            $crontab === 'Y',
-            'info',
-            [
-                'title' => 'Агенты работают на хитах',
-                'object' => 'Настройки → Агенты → «Выполнять по cron»',
-                'evidence' => 'agents_use_crontab = ' . ($crontab === null ? 'null' : (string)$crontab),
-                'recommendation' => 'Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.',
-                'recheck' => 'Настройки → Агенты',
-            ]
-        );
-    }
-
-    // 6. События.
-    if ($runtime !== null && is_array($runtime['events'] ?? null)) {
-        $events = $runtime['events'];
-        $total = (int)($events['total'] ?? 0);
-        $b->check(
-            'events.total',
-            'События',
-            'Обработчики событий зарегистрированы',
-            $total . ' шт.',
-            $total > 0,
-            'info',
-            [
-                'title' => 'Нет обработчиков событий',
-                'object' => 'b_module_to_module',
-                'evidence' => 'всего 0',
-                'recommendation' => 'Проверить, что модули установлены и штатные обработчики не удалены.',
-                'recheck' => 'Настройки → Обработчики событий',
-            ]
-        );
-        $seen = [];
-        foreach (($events['items'] ?? []) as $event) {
-            $key = implode('|', [
-                (string)($event['FROM_MODULE_ID'] ?? ''),
-                (string)($event['MESSAGE_ID'] ?? ''),
-                (string)($event['TO_CLASS'] ?? ''),
-                (string)($event['TO_METHOD'] ?? ''),
-            ]);
-            $seen[$key] = ($seen[$key] ?? 0) + 1;
-        }
-        $dups = array_filter($seen, static fn(int $n): bool => $n > 1);
-        $b->check(
-            'events.duplicates',
-            'События',
-            'Нет дублей обработчиков',
-            $dups === [] ? 'да' : (count($dups) . ' ключей'),
-            $dups === [],
-            'warning',
-            [
-                'title' => 'Один обработчик зарегистрирован несколько раз',
-                'object' => 'b_module_to_module',
-                'evidence' => count($dups) . ' повторяющихся ключей, например: ' . implode(', ', array_slice(array_keys($dups), 0, 3)),
-                'recommendation' => 'Убрать дубли: обработчик выполнится дважды (двойная запись, двойная почта).',
-                'recheck' => 'Настройки → Обработчики событий',
-            ]
-        );
-    }
-
-    // 7. Кеш.
-    if ($runtime !== null && is_array($runtime['cache'] ?? null)) {
-        foreach (['optimize_css_files' => 'CSS', 'optimize_js_files' => 'JS'] as $key => $label) {
-            $value = $runtime['cache'][$key] ?? null;
-            $b->check(
-                'cache.' . $key,
-                'Кеш',
-                'Объединение ' . $label . ' включено',
-                $value === null ? 'не задано' : (string)$value,
-                $value === 'Y',
-                'info',
-                [
-                    'title' => 'Объединение ' . $label . ' выключено',
-                    'object' => 'Настройки → Кеш → ' . $key,
-                    'evidence' => $key . ' = ' . ($value === null ? 'null' : (string)$value),
-                    'recommendation' => 'Включить объединение файлов: меньше запросов, выше скорость.',
-                    'recheck' => 'Настройки → Кеш',
-                ]
-            );
-        }
-    }
-
-    // 8. Шаблон.
+    // 9. Шаблон. Активный шаблон нужен и сводке findings.json, поэтому
+    // считается здесь, а провайдер получает готовое значение.
     $activeTemplate = null;
     foreach (($runtime['sites'] ?? []) as $site) {
         if (!empty($site['ACTIVE_TEMPLATE'])) {
@@ -2232,388 +1532,27 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     if ($activeTemplate === null) {
         $activeTemplate = '.default';
     }
-    $templateDirs = [
-        $dir . '/code/local/templates/' . (string)$activeTemplate,
-        $dir . '/code/bitrix/templates/' . (string)$activeTemplate,
-    ];
-    $templateFound = false;
-    foreach ($templateDirs as $templateDir) {
-        if (is_dir($templateDir)) {
-            $templateFound = true;
-        }
-    }
-    $b->check(
-        'template.active',
-        'Шаблон',
-        'Активный шаблон найден в снимке',
-        $activeTemplate === null ? 'не определён' : $activeTemplate,
-        $activeTemplate !== null && ($templateFound || in_array($activeTemplate, ['.default', 'bitrix24', 'landing24'], true)),
-        'warning',
-        [
-            'title' => 'Шаблон из БД не найден в коде',
-            'object' => 'local/templates/' . (string)$activeTemplate,
-            'evidence' => 'active_template = ' . (string)$activeTemplate . '; каталог в снимке отсутствует',
-            'recommendation' => 'Проверить, что шаблон не системный и действительно лежит в проекте; иначе сайт отдаёт другой шаблон.',
-            'recheck' => 'Настройки → Сайты → Шаблон',
-        ]
-    );
+    $ctx['active_template'] = $activeTemplate;
+    elv_report_apply_checks($b, elv_report_provider_checks('template', $ctx));
 
-    // 9. База данных.
+    // 10. База данных — report/checks-db.php; счётчик таблиц нужен сводке.
     $dbTables = (int)($counts['db_tables'] ?? 0);
-    if ($ddl === null) {
-        $b->check('db.schema', 'База данных', 'DDL-схема снята', 'нет: снимок собран с --skip-db', false, 'info', null, 'no_data');
-    } else {
-        $b->check(
-            'db.tables',
-            'База данных',
-            'Таблицы в DDL',
-            $dbTables . ' шт.',
-            $dbTables > 0,
-            'warning',
-            [
-                'title' => 'В DDL нет таблиц',
-                'object' => 'db_schema.sql',
-                'evidence' => 'CREATE TABLE = ' . $dbTables,
-                'recommendation' => 'Переснять схему: без неё ИИ не увидит структуру проекта.',
-                'recheck' => 'Открыть db_schema.sql',
-            ]
-        );
-        $myisam = [];
-        if (preg_match_all('/CREATE TABLE\s+`?([A-Za-z0-9_$]+)`?[^;]*?ENGINE\s*=\s*MyISAM/is', $ddl, $mm)) {
-            $myisam = array_values(array_unique($mm[1]));
-        }
-        $myisamCount = count($myisam);
-        $b->check(
-            'db.engine_myisam',
-            'База данных',
-            'Таблицы на InnoDB',
-            $myisamCount === 0 ? 'все InnoDB' : 'MyISAM: ' . $myisamCount,
-            $myisamCount === 0,
-            'warning',
-            [
-                'title' => 'Есть таблицы MyISAM',
-                'object' => 'db_schema.sql',
-                'evidence' => 'ENGINE=MyISAM: ' . $myisamCount
-                    . ($myisam === [] ? '' : ' (' . implode(', ', array_slice($myisam, 0, 5)) . ')'),
-                'recommendation' => 'Перевести таблицы на InnoDB: MyISAM не умеет транзакции, блокирует таблицу целиком и теряет данные после сбоя. Перед сменой проверить FULLTEXT-индексы.',
-                'recheck' => 'SHOW TABLE STATUS WHERE Engine = \'MyISAM\'',
-            ]
-        );
-        $hasInsert = stripos($ddl, 'INSERT INTO') !== false;
-        $b->check(
-            'db.no_data',
-            'База данных',
-            'В DDL нет данных',
-            $hasInsert ? 'есть INSERT INTO' : 'да',
-            !$hasInsert,
-            'critical',
-            [
-                'title' => 'В схеме БД есть INSERT INTO',
-                'object' => 'db_schema.sql',
-                'evidence' => 'найден INSERT INTO',
-                'recommendation' => 'Снять только структуру (--no-data). Данные в снимок не выгружаются.',
-                'recheck' => 'grep INSERT INTO db_schema.sql',
-            ]
-        );
-    }
+    elv_report_apply_checks($b, elv_report_provider_checks('db', $ctx));
 
-    // 9b. База данных по runtime: размеры, очередь писем и администраторы.
-    // В снимок попадают только агрегаты; запросы — SELECT.
-    if ($runtime !== null) {
-        $db = is_array($runtime['db'] ?? null) ? $runtime['db'] : [];
+    // 11. Счётчики безопасности — report/checks-security.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('security_extra', $ctx));
 
-        $size = is_array($db['size'] ?? null) ? $db['size'] : null;
-        if ($size === null) {
-            $b->check(
-                'db.size',
-                'База данных',
-                'Размер базы: данные получены',
-                'нет данных: раздел db.size отсутствует',
-                false,
-                'info',
-                null,
-                'no_data',
-                'снимок собран инструментами без раздела db'
-            );
-        } elseif (empty($size['available'])) {
-            $b->check(
-                'db.size',
-                'База данных',
-                'Размер базы: данные получены',
-                'нет данных: information_schema недоступна',
-                false,
-                'info',
-                null,
-                'no_data',
-                (string)($size['error'] ?? 'запрос к information_schema не выполнен')
-            );
-        } else {
-            $top = is_array($size['top'] ?? null) ? $size['top'] : [];
-            $largest = is_array($top[0] ?? null) ? $top[0] : null;
-            $value = elv_report_size((int)($size['total_bytes'] ?? 0))
-                . ', таблиц: ' . (int)($size['tables'] ?? 0)
-                . ', строк ≈ ' . number_format((int)($size['rows_approx'] ?? 0), 0, '.', ' ');
-            if ($largest !== null) {
-                $value .= '; крупнейшая ' . (string)($largest['name'] ?? '')
-                    . ' — ' . elv_report_size((int)($largest['total_bytes'] ?? 0));
-            }
-            $b->check('db.size', 'База данных', 'Размер базы известен', $value, true, 'info');
-        }
-
-        $queue = is_array($db['event_queue'] ?? null) ? $db['event_queue'] : null;
-        if ($queue === null) {
-            $b->check(
-                'db.event_queue',
-                'База данных',
-                'Очередь событий: данные получены',
-                'нет данных: раздел db.event_queue отсутствует',
-                false,
-                'info',
-                null,
-                'no_data',
-                'снимок собран инструментами без раздела db'
-            );
-        } elseif (empty($queue['present'])) {
-            $b->check(
-                'db.event_queue',
-                'База данных',
-                'Очередь событий: данные получены',
-                'нет данных: таблицы b_event нет',
-                false,
-                'info',
-                null,
-                'no_data',
-                'таблица b_event отсутствует или недоступна'
-            );
-        } else {
-            $total = (int)($queue['total'] ?? 0);
-            $pending = (int)($queue['pending'] ?? 0);
-            $stuck = (int)($queue['stuck'] ?? 0);
-            $hours = (int)($queue['older_than_hours'] ?? 24);
-            $oldest = $queue['oldest_pending'] ?? null;
-            $b->check(
-                'db.event_queue',
-                'База данных',
-                'Очередь событий не зависла',
-                $stuck === 0
-                    ? ('в ожидании ' . $pending . ' из ' . $total)
-                    : ('зависло ' . $stuck . ' из ' . $pending . ', всего ' . $total),
-                $stuck === 0,
-                'warning',
-                [
-                    'title' => 'Очередь событий зависла',
-                    'object' => 'b_event',
-                    'evidence' => 'SUCCESS_EXEC = N старше ' . $hours . ' ч: ' . $stuck
-                        . ($oldest === null ? '' : '; старейшее с ' . $oldest),
-                    'recommendation' => 'Проверить агента отправки почты и настройки SMTP: необработанные события означают, что письма (заказы, восстановление пароля) не уходят. После починки запустить агента вручную.',
-                    'recheck' => 'SELECT COUNT(*) FROM b_event WHERE SUCCESS_EXEC = \'N\'',
-                ]
-            );
-        }
-
-        $admins = is_array($db['admins'] ?? null) ? $db['admins'] : null;
-        if ($admins === null) {
-            $b->check(
-                'db.admins_login',
-                'Безопасность',
-                'Администраторы: данные получены',
-                'нет данных: раздел db.admins отсутствует',
-                false,
-                'info',
-                null,
-                'no_data',
-                'снимок собран инструментами без раздела db'
-            );
-        } elseif (empty($admins['available'])) {
-            $b->check(
-                'db.admins_login',
-                'Безопасность',
-                'Администраторы: данные получены',
-                'нет данных: b_user / b_user_group недоступны',
-                false,
-                'info',
-                null,
-                'no_data',
-                (string)($admins['error'] ?? 'запрос к b_user не выполнен')
-            );
-        } else {
-            $adminCount = (int)($admins['admins'] ?? 0);
-            $never = is_array($admins['never_logged_in'] ?? null) ? $admins['never_logged_in'] : [];
-            $stale = is_array($admins['stale'] ?? null) ? $admins['stale'] : [];
-            $staleDays = (int)($admins['stale_days'] ?? 180);
-            $idList = static function (array $list, int $limit = 10): string {
-                $parts = [];
-                foreach (array_slice($list, 0, $limit) as $value) {
-                    $parts[] = 'ID ' . (int)$value;
-                }
-                if (count($list) > $limit) {
-                    $parts[] = '…';
-                }
-                return implode(', ', $parts);
-            };
-            $staleText = [];
-            foreach (array_slice($stale, 0, 10) as $item) {
-                if (is_array($item)) {
-                    $staleText[] = 'ID ' . (int)($item['id'] ?? 0) . ' — ' . (int)($item['days'] ?? 0) . ' дн.';
-                }
-            }
-            $value = 'активных администраторов: ' . $adminCount;
-            if ($never !== []) {
-                $value .= '; без входа: ' . count($never);
-            }
-            if ($stale !== []) {
-                $value .= '; не заходили ' . $staleDays . '+ дней: ' . count($stale);
-            }
-            $evidence = [];
-            if ($never !== []) {
-                $evidence[] = 'ни разу не входили: ' . $idList($never);
-            }
-            if ($staleText !== []) {
-                $evidence[] = 'давно не входили: ' . implode(', ', $staleText);
-            }
-            if ($adminCount === 0) {
-                $evidence[] = 'в группе администраторов (ID 1) нет активных пользователей';
-            }
-            $adminSeverity = ($never !== [] || $adminCount === 0) ? 'warning' : 'info';
-            $adminTitle = $adminCount === 0
-                ? 'Нет активных администраторов'
-                : ($never !== [] ? 'Администратор без входа' : 'Администратор давно не входил');
-            $b->check(
-                'db.admins_login',
-                'Безопасность',
-                'Администраторы входят в панель',
-                $value,
-                $adminCount > 0 && $never === [] && $stale === [],
-                $adminSeverity,
-                [
-                    'title' => $adminTitle,
-                    'object' => 'b_user + b_user_group.GROUP_ID = 1',
-                    'evidence' => implode('; ', $evidence),
-                    'recommendation' => $adminCount === 0
-                        ? 'Назначить активного администратора: без него панель недоступна, а сброс пароля некому подтвердить.'
-                        : 'Отключить или понизить права учётным записям администраторов, которыми не пользуются: это лишний вход в панель. Если аккаунт нужен — проверить, что у него включена 2FA.',
-                    'recheck' => 'Настройки → Пользователи → группа «Администраторы» → дата последнего входа',
-                ]
-            );
-        }
-    }
-
-    // 10. Счётчики безопасности. null значит «таблицы нет / модуль не
-    // установлен»; это no_data, а не «0 находок, чисто» (рецензия 15.12.2026).
-    if ($runtimeCounts !== []) {
-        if (array_key_exists('antivirus_findings', $runtimeCounts) && $runtimeCounts['antivirus_findings'] !== null) {
-            $antivirus = (int)$runtimeCounts['antivirus_findings'];
-            $b->check(
-                'security.antivirus',
-                'Безопасность',
-                'Антивирус без находок',
-                $antivirus . ' находок',
-                $antivirus === 0,
-                'critical',
-                [
-                    'title' => 'Антивирус нашёл подозрительные файлы',
-                    'object' => 'b_sec_virus / журнал',
-                    'evidence' => 'antivirus_findings = ' . $antivirus,
-                    'recommendation' => 'Разобрать находки в панели «Безопасность» → Антивирус, начиная с изменённых файлов ядра.',
-                    'recheck' => 'Панель «Безопасность» → Антивирус',
-                ]
-            );
-        } else {
-            $b->check(
-                'security.antivirus',
-                'Безопасность',
-                'Антивирус: данные получены',
-                'нет данных: модуль security не установлен или таблицы b_sec_virus нет',
-                false,
-                'info',
-                null,
-                'no_data'
-            );
-        }
-        if (array_key_exists('sitecheck_results', $runtimeCounts) && $runtimeCounts['sitecheck_results'] !== null) {
-            $sitecheck = (int)$runtimeCounts['sitecheck_results'];
-            $b->check(
-                'security.sitecheck',
-                'Безопасность',
-                '«Проверка системы» запускалась',
-                $sitecheck . ' записей',
-                $sitecheck > 0,
-                'info',
-                [
-                    'title' => '«Проверка системы» не запускалась',
-                    'object' => 'Модуль main → Проверка системы',
-                    'evidence' => 'sitecheck_results = 0',
-                    'recommendation' => 'Запустить штатную проверку: она находит расхождения версий и прав.',
-                    'recheck' => 'Настройки → Инструменты → Проверка системы',
-                ]
-            );
-        } else {
-            $b->check(
-                'security.sitecheck',
-                'Безопасность',
-                '«Проверка системы»: данные получены',
-                'нет данных: таблицы b_security_sitecheck нет',
-                false,
-                'info',
-                null,
-                'no_data'
-            );
-        }
-        $policyLevel = (string)($runtime['security']['admin_policy_level'] ?? '');
-        $groupsWithPolicy = (int)($runtimeCounts['groups_with_policy'] ?? 0);
-        $adminPolicy = is_array($runtime['security']['admin_group_policy'] ?? null)
-            ? $runtime['security']['admin_group_policy']
-            : null;
-        // Политика «любой» группы (например, покупателей) — не норма.
-        // Проверяем группу администраторов (ID 1) и общий уровень.
-        $adminPolicyOk = $adminPolicy !== null || $policyLevel === 'high';
-        $b->check(
-            'security.admin_policy',
-            'Безопасность',
-            'Политика группы администраторов задана',
-            $adminPolicy !== null
-                ? ('задана, параметров: ' . count($adminPolicy))
-                : ($groupsWithPolicy > 0
-                    ? ('задана у ' . $groupsWithPolicy . ' групп, но не у администраторов')
-                    : ('уровень: ' . ($policyLevel === '' ? '—' : $policyLevel))),
-            $adminPolicyOk,
-            'warning',
-            [
-                'title' => 'Политика безопасности админов не задана',
-                'object' => 'b_group.ID = 1 → SECURITY_POLICY',
-                'evidence' => 'admin_group_policy = null, уровень: ' . ($policyLevel === '' ? '—' : $policyLevel),
-                'recommendation' => 'Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.',
-                'recheck' => 'Настройки → Пользователи → Группы → Политика безопасности',
-            ]
-        );
-        if (array_key_exists('users_with_2fa', $runtimeCounts) && $runtimeCounts['users_with_2fa'] !== null) {
-            $b->check(
-                'security.users_2fa',
-                'Безопасность',
-                'Второй фактор настроен у пользователей',
-                (int)$runtimeCounts['users_with_2fa'] . ' пользователей',
-                (int)$runtimeCounts['users_with_2fa'] > 0,
-                'info'
-            );
-        }
-    }
-
-    // 11. Паспорт снимка: проверки домена — в report/checks-snapshot.php.
+    // 12. Паспорт снимка: проверки домена — в report/checks-snapshot.php.
     elv_report_apply_checks($b, elv_report_provider_checks('snapshot', $ctx));
 
-    // 12. PHP и ядро: проверки домена — в report/checks-infrastructure.php.
+    // 13. PHP и ядро: проверки домена — в report/checks-infrastructure.php.
     elv_report_apply_checks($b, elv_report_provider_checks('infrastructure', $ctx));
-    // 12d. Внешний контур: проверки домена — в report/checks-external.php.
+
+    // 14. Внешний контур: проверки домена — в report/checks-external.php.
     elv_report_apply_checks($b, elv_report_provider_checks('external', $ctx));
-    foreach ([
-        ['server', 'Сервер и ОС', 'SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере'],
-        ['db', 'База данных', 'тюнинг MySQL, медленные запросы, репликация'],
-        ['backup', 'Резервные копии', 'наличие копий и проверка восстановления'],
-        ['integrations', 'Интеграции', 'обмен с 1С, платёжные шлюзы, доставки, Битрикс24'],
-        ['load', 'Нагрузка', 'поведение под RPS, Core Web Vitals'],
-    ] as [$skipId, $skipLabel, $skipReason]) {
-        $b->check('not_checked.' . $skipId, 'Не проверялось', $skipLabel, $skipReason, false, 'info', null, 'not_checked');
-    }
+
+    // 15. Ручные направления — report/checks-manual.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('manual', $ctx));
 
     // Зависимости: сколько связей у каждого модуля в снимке.
     $dependencies = [];
@@ -3191,6 +2130,61 @@ declare(strict_types=1);
 function elv_report_providers(): array
 {
     return [
+        'security' => [
+            'file' => __DIR__ . '/checks-security.php',
+            'function' => 'elv_report_checks_security',
+            'title' => 'Безопасность: галки панели',
+        ],
+        'indexing' => [
+            'file' => __DIR__ . '/checks-indexing.php',
+            'function' => 'elv_report_checks_indexing',
+            'title' => 'Индексация',
+        ],
+        'files' => [
+            'file' => __DIR__ . '/checks-files.php',
+            'function' => 'elv_report_checks_files',
+            'title' => 'Файлы и веб-сервер',
+        ],
+        'code' => [
+            'file' => __DIR__ . '/checks-code.php',
+            'function' => 'elv_report_checks_code',
+            'title' => 'Код проекта',
+        ],
+        'settings_php' => [
+            'file' => __DIR__ . '/checks-settings-php.php',
+            'function' => 'elv_report_checks_settings_php',
+            'title' => 'Настройки PHP',
+        ],
+        'agents' => [
+            'file' => __DIR__ . '/checks-agents.php',
+            'function' => 'elv_report_checks_agents',
+            'title' => 'Агенты',
+        ],
+        'events' => [
+            'file' => __DIR__ . '/checks-events.php',
+            'function' => 'elv_report_checks_events',
+            'title' => 'События',
+        ],
+        'cache' => [
+            'file' => __DIR__ . '/checks-cache.php',
+            'function' => 'elv_report_checks_cache',
+            'title' => 'Кеш',
+        ],
+        'template' => [
+            'file' => __DIR__ . '/checks-template.php',
+            'function' => 'elv_report_checks_template',
+            'title' => 'Шаблон',
+        ],
+        'db' => [
+            'file' => __DIR__ . '/checks-db.php',
+            'function' => 'elv_report_checks_db',
+            'title' => 'База данных',
+        ],
+        'security_extra' => [
+            'file' => __DIR__ . '/checks-security.php',
+            'function' => 'elv_report_checks_security_extra',
+            'title' => 'Безопасность: счётчики и политика',
+        ],
         'snapshot' => [
             'file' => __DIR__ . '/checks-snapshot.php',
             'function' => 'elv_report_checks_snapshot',
@@ -3205,6 +2199,11 @@ function elv_report_providers(): array
             'file' => __DIR__ . '/checks-external.php',
             'function' => 'elv_report_checks_external',
             'title' => 'Внешний контур',
+        ],
+        'manual' => [
+            'file' => __DIR__ . '/checks-manual.php',
+            'function' => 'elv_report_checks_manual',
+            'title' => 'Не проверялось',
         ],
     ];
 }
@@ -3288,6 +2287,1345 @@ function elv_report_apply_checks(ElvReportBuilder $builder, array $checks): void
             (string)($check['reason'] ?? '')
         );
     }
+}
+
+===== FILE: tools/bitrix/report/checks-security.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Безопасность».
+ *
+ * Две функции, потому что домен печатается в двух местах отчёта: галки панели
+ * идут первыми, счётчики и политика — после базы данных. Реестр подключает
+ * обе, `elv_report_build()` вызывает их в прежнем порядке, поэтому порядок
+ * проверок в `findings.json` не меняется.
+ *
+ *   elv_report_checks_security(array $ctx): array
+ *   elv_report_checks_security_extra(array $ctx): array
+ */
+
+/**
+ * Правила для 20 галок панели «Безопасность».
+ *
+ * @return array<string,array{0:string,1:string,2:string,3:string}> [severity, заголовок находки, рекомендация, где перепроверить]
+ */
+function elv_report_security_rules(): array
+{
+    return [
+        'filter_action' => ['critical', 'Проактивный фильтр выключен', 'Включить проактивную защиту: Настройки → Проактивная защита → «Агрессивность» = filter (или clear).', 'Панель «Безопасность» → Проактивный фильтр'],
+        'filter_log' => ['warning', 'Фильтр не пишет события в журнал', 'Включить запись срабатываний фильтра в журнал.', 'Панель «Безопасность» → Проактивный фильтр → журнал'],
+        'otp_enabled' => ['warning', 'Двухфакторная авторизация выключена', 'Включить двухфакторную авторизацию и проверить вход на одном администраторе.', 'Настройки → Безопасность → Двухфакторная авторизация'],
+        'otp_mandatory_using' => ['warning', '2FA не обязательна для администраторов', 'Сделать 2FA обязательной для групп администраторов.', 'Настройки → Безопасность → Двухфакторная авторизация'],
+        'otp_allow_recovery_codes' => ['info', 'Резервные коды 2FA запрещены', 'Разрешить резервные коды: иначе потеря телефона блокирует вход администратора.', 'Настройки → Безопасность → Двухфакторная авторизация'],
+        'redirect_href_sign' => ['warning', 'Внешние ссылки не подписаны', 'Включить подпись внешних ссылок (redirect_href_sign = Y).', 'Настройки → Безопасность → Редиректы'],
+        'redirect_referer_check' => ['info', 'Нет проверки Referer при редиректе', 'Включить проверку Referer при редиректе.', 'Настройки → Безопасность → Редиректы'],
+        'redirect_log' => ['info', 'Редиректы не пишутся в журнал', 'Включить журнал редиректов.', 'Настройки → Безопасность → Редиректы'],
+        'session_db' => ['info', 'Сессии не хранятся в БД', 'Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.', 'Настройки → Безопасность → Сессии'],
+        'security_event_db_active' => ['warning', 'События безопасности не пишутся в БД', 'Включить запись событий безопасности в БД.', 'Настройки → Безопасность → Журнал событий'],
+        'checker_region_kernel' => ['warning', 'Проверка целостности ядра выключена', 'Включить проверку целостности ядра.', 'Настройки → Безопасность → Проверка целостности'],
+        'checker_region_public' => ['warning', 'Проверка целостности публичной части выключена', 'Включить проверку целостности публичной части.', 'Настройки → Безопасность → Проверка целостности'],
+        'captcha_registration' => ['warning', 'CAPTCHA при регистрации выключена', 'Включить CAPTCHA при регистрации или защитить форму внешним сервисом.', 'Настройки → Безопасность → CAPTCHA'],
+        'captcha_restoring_password' => ['warning', 'CAPTCHA при восстановлении пароля выключена', 'Включить CAPTCHA при восстановлении пароля.', 'Настройки → Безопасность → CAPTCHA'],
+        'secure_logout' => ['warning', 'Нет разлогина при смене IP или браузера', 'Включить разлогин при смене IP или браузера (secure_logout).', 'Настройки → Безопасность → Сессии'],
+        'secure_auth_forms' => ['warning', 'Формы входа не защищены (secure_auth_forms)', 'Включить защиту форм входа (secure_auth_forms).', 'Настройки → Безопасность → Авторизация'],
+        'use_secure_password_cookies' => ['info', 'Cookie паролей без Secure', 'Включить Secure-cookie для паролей, если сайт работает по HTTPS.', 'Настройки → Безопасность → Авторизация'],
+        'session_auth_only' => ['info', 'Сессия доступна неавторизованным', 'Ограничить сессию только авторизованными пользователями.', 'Настройки → Безопасность → Сессии'],
+        'update_use_https' => ['warning', 'HTTPS не обязателен для обновлений и авторизации', 'Включить HTTPS для обновлений и авторизации.', 'Настройки → Безопасность → Авторизация'],
+        'event_log_login' => ['warning', 'Журнал входов выключен', 'Включить журнал успешных и неуспешных входов.', 'Настройки → Безопасность → Журнал событий'],
+    ];
+}
+
+function elv_report_checks_security(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+    $total = 0;
+    $ok = 0;
+
+    if ($runtime !== null && is_array($runtime['security']['checks'] ?? null)) {
+        $rules = elv_report_security_rules();
+        foreach ($runtime['security']['checks'] as $check) {
+            $key = (string)($check['key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+            $label = (string)($check['label'] ?? $key);
+            if ($key === 'captcha_registration'
+                && (string)($runtime['security']['settings']['new_user_registration'] ?? 'Y') === 'N') {
+                // Регистрация выключена — CAPTCHA на ней не нужна. Раньше это
+                // давало ложное «внимание» и минус в оценке.
+                $checks[] = [
+                    'id' => 'security.' . $key,
+                    'group' => 'Безопасность',
+                    'label' => $label,
+                    'value' => 'регистрация выключена',
+                    'ok' => true,
+                    'severity' => 'info',
+                    'status' => 'not_applicable',
+                ];
+                continue;
+            }
+            $total++;
+            $passed = !empty($check['ok']);
+            if ($passed) {
+                $ok++;
+            }
+            $rule = $rules[$key] ?? ['warning', 'Не выполнена проверка: ' . $label, 'Проверить настройку ' . $key . ' в панели «Безопасность».', 'Панель «Безопасность»'];
+            $checks[] = [
+                'id' => 'security.' . $key,
+                'group' => 'Безопасность',
+                'label' => $label,
+                'value' => $check['value'] ?? '',
+                'ok' => $passed,
+                'severity' => $rule[0],
+                'finding' => [
+                    'title' => $rule[1],
+                    'object' => 'Опция ' . $key . ' модуля security/main',
+                    'evidence' => 'security.checks["' . $key . '"] = ' . (is_scalar($check['value'] ?? null) ? (string)$check['value'] : '—'),
+                    'recommendation' => $rule[2],
+                    'recheck' => $rule[3],
+                ],
+            ];
+        }
+    } else {
+        // Снимок собран с --skip-runtime: это не «плохо», а отсутствие данных.
+        $checks[] = [
+            'id' => 'security.checks',
+            'group' => 'Безопасность',
+            'label' => 'Чек-лист панели «Безопасность»',
+            'value' => 'нет данных: снимок собран без --skip-runtime',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+        ];
+    }
+
+    $checks[] = [
+        'id' => 'security.checks_total',
+        'group' => 'Безопасность',
+        'label' => 'Галок безопасности включено',
+        'value' => $total > 0 ? ($ok . ' из ' . $total) : 'нет данных',
+        'ok' => $total > 0 && $ok === $total,
+        'severity' => 'info',
+        'status' => $total > 0 ? '' : 'no_data',
+    ];
+
+    return $checks;
+}
+
+/**
+ * Счётчики безопасности. null значит «таблицы нет / модуль не установлен»;
+ * это no_data, а не «0 находок, чисто» (рецензия 15.12.2026).
+ */
+function elv_report_checks_security_extra(array $ctx): array
+{
+    $runtime = is_array($ctx['runtime'] ?? null) ? $ctx['runtime'] : [];
+    $runtimeCounts = is_array($ctx['runtime_counts'] ?? null) ? $ctx['runtime_counts'] : [];
+    $checks = [];
+    if ($runtimeCounts === []) {
+        return $checks;
+    }
+
+    if (array_key_exists('antivirus_findings', $runtimeCounts) && $runtimeCounts['antivirus_findings'] !== null) {
+        $antivirus = (int)$runtimeCounts['antivirus_findings'];
+        $checks[] = [
+            'id' => 'security.antivirus',
+            'group' => 'Безопасность',
+            'label' => 'Антивирус без находок',
+            'value' => $antivirus . ' находок',
+            'ok' => $antivirus === 0,
+            'severity' => 'critical',
+            'finding' => [
+                'title' => 'Антивирус нашёл подозрительные файлы',
+                'object' => 'b_sec_virus / журнал',
+                'evidence' => 'antivirus_findings = ' . $antivirus,
+                'recommendation' => 'Разобрать находки в панели «Безопасность» → Антивирус, начиная с изменённых файлов ядра.',
+                'recheck' => 'Панель «Безопасность» → Антивирус',
+            ],
+        ];
+    } else {
+        $checks[] = [
+            'id' => 'security.antivirus',
+            'group' => 'Безопасность',
+            'label' => 'Антивирус: данные получены',
+            'value' => 'нет данных: модуль security не установлен или таблицы b_sec_virus нет',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+        ];
+    }
+
+    if (array_key_exists('sitecheck_results', $runtimeCounts) && $runtimeCounts['sitecheck_results'] !== null) {
+        $sitecheck = (int)$runtimeCounts['sitecheck_results'];
+        $checks[] = [
+            'id' => 'security.sitecheck',
+            'group' => 'Безопасность',
+            'label' => '«Проверка системы» запускалась',
+            'value' => $sitecheck . ' записей',
+            'ok' => $sitecheck > 0,
+            'severity' => 'info',
+            'finding' => [
+                'title' => '«Проверка системы» не запускалась',
+                'object' => 'Модуль main → Проверка системы',
+                'evidence' => 'sitecheck_results = 0',
+                'recommendation' => 'Запустить штатную проверку: она находит расхождения версий и прав.',
+                'recheck' => 'Настройки → Инструменты → Проверка системы',
+            ],
+        ];
+    } else {
+        $checks[] = [
+            'id' => 'security.sitecheck',
+            'group' => 'Безопасность',
+            'label' => '«Проверка системы»: данные получены',
+            'value' => 'нет данных: таблицы b_security_sitecheck нет',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+        ];
+    }
+
+    $policyLevel = (string)($runtime['security']['admin_policy_level'] ?? '');
+    $groupsWithPolicy = (int)($runtimeCounts['groups_with_policy'] ?? 0);
+    $adminPolicy = is_array($runtime['security']['admin_group_policy'] ?? null)
+        ? $runtime['security']['admin_group_policy']
+        : null;
+    // Политика «любой» группы (например, покупателей) — не норма.
+    // Проверяем группу администраторов (ID 1) и общий уровень.
+    $adminPolicyOk = $adminPolicy !== null || $policyLevel === 'high';
+    $checks[] = [
+        'id' => 'security.admin_policy',
+        'group' => 'Безопасность',
+        'label' => 'Политика группы администраторов задана',
+        'value' => $adminPolicy !== null
+            ? ('задана, параметров: ' . count($adminPolicy))
+            : ($groupsWithPolicy > 0
+                ? ('задана у ' . $groupsWithPolicy . ' групп, но не у администраторов')
+                : ('уровень: ' . ($policyLevel === '' ? '—' : $policyLevel))),
+        'ok' => $adminPolicyOk,
+        'severity' => 'warning',
+        'finding' => [
+            'title' => 'Политика безопасности админов не задана',
+            'object' => 'b_group.ID = 1 → SECURITY_POLICY',
+            'evidence' => 'admin_group_policy = null, уровень: ' . ($policyLevel === '' ? '—' : $policyLevel),
+            'recommendation' => 'Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.',
+            'recheck' => 'Настройки → Пользователи → Группы → Политика безопасности',
+        ],
+    ];
+
+    if (array_key_exists('users_with_2fa', $runtimeCounts) && $runtimeCounts['users_with_2fa'] !== null) {
+        $checks[] = [
+            'id' => 'security.users_2fa',
+            'group' => 'Безопасность',
+            'label' => 'Второй фактор настроен у пользователей',
+            'value' => (int)$runtimeCounts['users_with_2fa'] . ' пользователей',
+            'ok' => (int)$runtimeCounts['users_with_2fa'] > 0,
+            'severity' => 'info',
+        ];
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-indexing.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Индексация»: robots.txt и карта сайта.
+ *
+ *   elv_report_checks_indexing(array $ctx): array
+ *
+ * Контекст даёт `runtime` (разделы robots, sitemap); провайдер ничего не
+ * читает с диска.
+ */
+
+function elv_report_checks_indexing(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+
+    if ($runtime !== null && is_array($runtime['robots'] ?? null)) {
+        $robots = $runtime['robots'];
+        $present = !empty($robots['present']);
+        $checks[] = [
+            'id' => 'robots.present',
+            'group' => 'Индексация',
+            'label' => 'robots.txt найден',
+            'value' => $present ? 'да, ' . (int)($robots['bytes'] ?? 0) . ' байт' : 'нет',
+            'ok' => $present,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'robots.txt не найден',
+                'object' => 'Корень сайта',
+                'evidence' => 'robots.present = false',
+                'recommendation' => 'Создать robots.txt: закрыть админку и служебные разделы, указать Sitemap.',
+                'recheck' => 'Открыть /robots.txt',
+            ],
+        ];
+        if ($present) {
+            $blocksAll = !empty($robots['blocks_all']);
+            $checks[] = [
+                'id' => 'robots.blocks_all',
+                'group' => 'Индексация',
+                'label' => 'Сайт не закрыт от поиска целиком',
+                'value' => $blocksAll ? 'закрыт' : 'открыт',
+                'ok' => !$blocksAll,
+                'severity' => 'critical',
+                'finding' => [
+                    'title' => 'robots.txt закрывает сайт целиком',
+                    'object' => 'robots.txt',
+                    'evidence' => 'Disallow: / для всех или основного user-agent',
+                    'recommendation' => 'Убрать общий Disallow: /, оставить только служебные разделы.',
+                    'recheck' => 'Открыть /robots.txt и «Проверка страницы» в Яндекс.Вебмастере',
+                ],
+            ];
+            $closesAdmin = !empty($robots['closes_admin']);
+            $checks[] = [
+                'id' => 'robots.closes_admin',
+                'group' => 'Индексация',
+                'label' => 'Админка закрыта в robots.txt',
+                'value' => $closesAdmin ? 'да' : 'нет',
+                'ok' => $closesAdmin,
+                'severity' => 'warning',
+                'finding' => [
+                    'title' => 'Админка не закрыта в robots.txt',
+                    'object' => 'robots.txt',
+                    'evidence' => 'нет Disallow для /bitrix/',
+                    'recommendation' => 'Добавить Disallow: /bitrix/ и Disallow: /upload/ (кроме нужных файлов).',
+                    'recheck' => 'Открыть /robots.txt',
+                ],
+            ];
+            $sitemapDirective = is_array($robots['sitemap'] ?? null) ? $robots['sitemap'] : [];
+            $sitemapFiles = (int)($runtime['sitemap']['files_total'] ?? 0);
+            $seoSitemap = (int)($runtime['sitemap']['seo']['sitemap'] ?? 0);
+            $mapExists = $sitemapFiles > 0 || $seoSitemap > 0;
+            if ($mapExists) {
+                $mapFinding = null;
+            } elseif ($sitemapDirective !== []) {
+                $mapFinding = [
+                    'title' => 'robots.txt ссылается на карту, которой нет',
+                    'object' => (string)($sitemapDirective[0] ?? 'Sitemap'),
+                    'evidence' => 'Sitemap: ' . implode(', ', array_map('strval', $sitemapDirective)) . '; sitemap*.xml = 0; b_seo_sitemap = 0',
+                    'recommendation' => 'Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.',
+                    'recheck' => 'Открыть адрес из Sitemap',
+                ];
+            } else {
+                $mapFinding = [
+                    'title' => 'Карты сайта нет',
+                    'object' => 'robots.txt / модуль seo',
+                    'evidence' => 'sitemap*.xml = 0; b_seo_sitemap = 0; Sitemap в robots.txt нет',
+                    'recommendation' => 'Включить генерацию карты в модуле seo или положить sitemap.xml и указать его в robots.txt.',
+                    'recheck' => 'Открыть /sitemap.xml',
+                ];
+            }
+            $checks[] = [
+                'id' => 'sitemap.present',
+                'group' => 'Индексация',
+                'label' => 'Карта сайта есть',
+                'value' => $mapExists ? ('файлов: ' . $sitemapFiles . ', записей seo: ' . $seoSitemap) : ('нет, Sitemap в robots.txt: ' . count($sitemapDirective)),
+                'ok' => $mapExists,
+                'severity' => 'warning',
+                'finding' => $mapFinding,
+            ];
+        }
+    } else {
+        $checks[] = [
+            'id' => 'robots.data',
+            'group' => 'Индексация',
+            'label' => 'robots.txt разобран',
+            'value' => 'нет данных',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+        ];
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-files.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Файлы и веб-сервер»: .htaccess, upload и PHP
+ * в медиакаталоге.
+ *
+ *   elv_report_checks_files(array $ctx): array
+ */
+
+function elv_report_checks_files(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+
+    if ($runtime !== null && is_array($runtime['htaccess'] ?? null)) {
+        $ht = $runtime['htaccess'];
+        $root = is_array($ht['root'] ?? null) ? $ht['root'] : [];
+        $upload = is_array($ht['upload'] ?? null) ? $ht['upload'] : [];
+        $bitrixHt = is_array($ht['bitrix'] ?? null) ? $ht['bitrix'] : [];
+
+        $rootPresent = !empty($root['present']);
+        $checks[] = [
+            'id' => 'htaccess.root',
+            'group' => 'Файлы и веб-сервер',
+            'label' => 'Корневой .htaccess',
+            'value' => $rootPresent ? ((int)($root['bytes'] ?? 0) . ' байт') : 'нет',
+            'ok' => $rootPresent,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'Нет корневого .htaccess',
+                'object' => '/.htaccess',
+                'evidence' => 'htaccess.root.present = false',
+                'recommendation' => 'Вернуть штатный .htaccess Битрикса (ЧПУ, запреты, кеш). На nginx его роль выполняет конфиг сервера — тогда проверьте правила там.',
+                'recheck' => 'Открыть /.htaccess',
+            ],
+        ];
+        if ($rootPresent) {
+            $rules = (int)($root['rewrite_rules'] ?? 0);
+            $checks[] = [
+                'id' => 'htaccess.root_rewrite',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Правила RewriteRule в корне',
+                'value' => $rules . ' шт.',
+                'ok' => $rules > 0,
+                'severity' => 'warning',
+                'finding' => [
+                    'title' => 'В .htaccess нет правил RewriteRule',
+                    'object' => '/.htaccess',
+                    'evidence' => 'rewrite_rules = 0',
+                    'recommendation' => 'Без правил не работают ЧПУ и urlrewrite.php. Взять штатный .htaccess из дистрибутива.',
+                    'recheck' => 'Открыть любую ЧПУ-страницу',
+                ],
+            ];
+            $noIndex = !empty($root['no_indexes']);
+            $checks[] = [
+                'id' => 'htaccess.no_indexes',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Листинг каталогов запрещён',
+                'value' => $noIndex ? 'Options -Indexes' : 'нет',
+                'ok' => $noIndex,
+                'severity' => 'info',
+                'finding' => [
+                    'title' => 'Каталоги можно листать',
+                    'object' => '/.htaccess',
+                    'evidence' => 'no_indexes = false',
+                    'recommendation' => 'Добавить Options -Indexes.',
+                    'recheck' => 'Открыть каталог без index-файла',
+                ],
+            ];
+            $httpsRedirect = !empty($root['https_redirect']);
+            $checks[] = [
+                'id' => 'htaccess.https_redirect',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Редирект на HTTPS в .htaccess',
+                'value' => $httpsRedirect ? 'да' : 'нет',
+                'ok' => $httpsRedirect,
+                'severity' => 'info',
+                'finding' => [
+                    'title' => 'В .htaccess нет редиректа на HTTPS',
+                    'object' => '/.htaccess',
+                    'evidence' => 'https_redirect = false',
+                    'recommendation' => 'Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.',
+                    'recheck' => 'Открыть http:// без S',
+                ],
+            ];
+            $limitBody = !empty($root['limit_request_body']);
+            $checks[] = [
+                'id' => 'htaccess.limit_request_body',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Ограничен размер запроса',
+                'value' => $limitBody ? 'да' : 'нет',
+                'ok' => $limitBody,
+                'severity' => 'info',
+                'finding' => [
+                    'title' => 'Нет LimitRequestBody',
+                    'object' => '/.htaccess',
+                    'evidence' => 'limit_request_body = false',
+                    'recommendation' => 'Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.',
+                    'recheck' => '/.htaccess',
+                ],
+            ];
+        }
+
+        $uploadPresent = !empty($upload['present']);
+        $checks[] = [
+            'id' => 'htaccess.upload',
+            'group' => 'Файлы и веб-сервер',
+            'label' => 'upload/.htaccess существует',
+            'value' => $uploadPresent ? 'да' : 'нет',
+            'ok' => $uploadPresent,
+            'severity' => 'critical',
+            'finding' => [
+                'title' => 'Каталог upload без .htaccess',
+                'object' => '/upload/.htaccess',
+                'evidence' => 'htaccess.upload.present = false',
+                'recommendation' => 'Закрыть исполнение PHP в upload: SetHandler text/plain, php_flag engine off (как в штатном файле).',
+                'recheck' => 'Положить тестовый .php в /upload/ и открыть его',
+            ],
+        ];
+        if ($uploadPresent) {
+            $phpOff = !empty($upload['php_disabled']);
+            $checks[] = [
+                'id' => 'htaccess.upload_php',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'PHP в upload не исполняется',
+                'value' => $phpOff ? 'запрещён' : 'разрешён',
+                'ok' => $phpOff,
+                'severity' => 'critical',
+                'finding' => [
+                    'title' => 'В upload исполняется PHP',
+                    'object' => '/upload/.htaccess',
+                    'evidence' => 'php_disabled = false',
+                    'recommendation' => 'Вернуть штатный upload/.htaccess: SetHandler text/plain и php_flag engine off.',
+                    'recheck' => 'Загрузить .php в медиабиблиотеку и открыть ссылку',
+                ],
+            ];
+        }
+        // Живое дерево upload: сам снимок каталог не копирует, поэтому
+        // исполняемый/загруженный код проверяем по данным runtime.json.
+        if (is_array($runtime['upload'] ?? null)) {
+            $uploadPhp = $runtime['upload'];
+            $phpCount = (int)($uploadPhp['count'] ?? 0);
+            $phpSamples = is_array($uploadPhp['php'] ?? null) ? $uploadPhp['php'] : [];
+            $sampleText = $phpSamples === [] ? '' : '; например: ' . implode(', ', array_slice($phpSamples, 0, 5));
+            $checks[] = [
+                'id' => 'upload.php_files',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'В upload нет PHP-файлов',
+                'value' => $phpCount === 0
+                    ? 'нет'
+                    : $phpCount . ' шт.' . (!empty($uploadPhp['truncated']) ? ' (список частичный)' : ''),
+                'ok' => $phpCount === 0,
+                'severity' => 'warning',
+                'finding' => [
+                    'title' => 'В upload лежат PHP-файлы',
+                    'object' => '/upload/',
+                    'evidence' => 'upload.php count = ' . $phpCount . $sampleText,
+                    'recommendation' => 'Удалить PHP-файлы из upload: там только медиа. Проверить журнал доступа — загрузка кода в медиакаталог типовой след взлома.',
+                    'recheck' => 'Найти в /upload/ файлы *.php',
+                ],
+            ];
+        }
+        $bitrixPresent = !empty($bitrixHt['present']);
+        $checks[] = [
+            'id' => 'htaccess.bitrix',
+            'group' => 'Файлы и веб-сервер',
+            'label' => 'bitrix/.htaccess закрывает служебный каталог',
+            'value' => $bitrixPresent ? 'да' : 'нет',
+            'ok' => $bitrixPresent,
+            'severity' => 'info',
+            'finding' => [
+                'title' => 'Нет bitrix/.htaccess',
+                'object' => '/bitrix/.htaccess',
+                'evidence' => 'htaccess.bitrix.present = false',
+                'recommendation' => 'Закрыть прямой доступ к служебным скриптам (deny from all), если веб-сервер это позволяет.',
+                'recheck' => 'Открыть /bitrix/',
+            ],
+        ];
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-code.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Код проекта»: живое дерево вне снимка.
+ *
+ *   elv_report_checks_code(array $ctx): array
+ *
+ * Снимок служебные пути не копирует, поэтому проверяем данные runtime:
+ * раздел `tree` — служебные пути в корне (`exposed`), подозрительные вызовы
+ * в `local/` (`code`) и размер `init.php` (`init`). Нет раздела — `no_data`,
+ * а не «чисто».
+ */
+
+function elv_report_checks_code(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+    if ($runtime === null) {
+        return $checks;
+    }
+
+    $tree = is_array($runtime['tree'] ?? null) ? $runtime['tree'] : [];
+
+    $exposed = is_array($tree['exposed'] ?? null) ? $tree['exposed'] : null;
+    if ($exposed === null) {
+        $checks[] = [
+            'id' => 'code.exposed',
+            'group' => 'Код проекта',
+            'label' => 'Служебные пути в корне: данные получены',
+            'value' => 'нет данных: раздел tree.exposed отсутствует',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'снимок собран инструментами без раздела tree',
+        ];
+    } else {
+        $found = is_array($exposed['found'] ?? null) ? $exposed['found'] : [];
+        $closed = !empty($exposed['closed_by_htaccess']);
+        $names = [];
+        $details = [];
+        foreach ($found as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $name = (string)($item['name'] ?? '');
+            $names[] = $name;
+            $details[] = $name
+                . ' (' . (int)($item['files'] ?? 0) . ' файлов, '
+                . elv_report_size((int)($item['bytes'] ?? 0))
+                . (!empty($item['truncated']) ? ', обход прерван' : '') . ')';
+        }
+        $checks[] = [
+            'id' => 'code.exposed',
+            'group' => 'Код проекта',
+            'label' => 'Служебных путей в корне нет',
+            'value' => $names === [] ? 'нет' : implode(', ', $names),
+            'ok' => $names === [],
+            'severity' => $closed ? 'info' : 'warning',
+            'finding' => [
+                'title' => 'В корне сайта лежат служебные файлы',
+                'object' => implode(', ', $names),
+                'evidence' => implode('; ', $details)
+                    . '; .htaccess ' . ($closed ? 'упоминает эти имена' : 'не закрывает их'),
+                'recommendation' => 'Убрать каталог контроля версий и .env из веб-доступного корня: перенести выше docroot или удалить. Если оставить нельзя — закрыть правилом в .htaccess и проверить ответ 404.',
+                'recheck' => 'Открыть в браузере /.git/HEAD и /.env — должно быть 404 или 403',
+            ],
+        ];
+    }
+
+    $code = is_array($tree['code'] ?? null) ? $tree['code'] : null;
+    if ($code === null) {
+        $checks[] = [
+            'id' => 'code.suspicious',
+            'group' => 'Код проекта',
+            'label' => 'Код в local/: данные получены',
+            'value' => 'нет данных: раздел tree.code отсутствует',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'снимок собран инструментами без раздела tree',
+        ];
+    } elseif (empty($code['present'])) {
+        $checks[] = [
+            'id' => 'code.suspicious',
+            'group' => 'Код проекта',
+            'label' => 'Подозрительных вызовов в local/ нет',
+            'value' => 'каталога local/ нет — проверять нечего',
+            'ok' => true,
+            'severity' => 'warning',
+            'status' => 'not_applicable',
+        ];
+    } else {
+        $hits = is_array($code['matches'] ?? null) ? $code['matches'] : [];
+        $filesWithHits = (int)($code['files_with_hits'] ?? 0);
+        $calls = 0;
+        $samples = [];
+        foreach ($hits as $match) {
+            if (!is_array($match)) {
+                continue;
+            }
+            $tokens = is_array($match['tokens'] ?? null) ? $match['tokens'] : [];
+            $parts = [];
+            foreach ($tokens as $token => $count) {
+                $parts[] = $token . ' ×' . (int)$count;
+                $calls += (int)$count;
+            }
+            $samples[] = (string)($match['path'] ?? '') . ': ' . implode(', ', $parts);
+        }
+        $value = $filesWithHits === 0
+            ? 'вызовов нет, файлов: ' . (int)($code['scanned'] ?? 0)
+            : 'файлов: ' . $filesWithHits . ', вызовов: ' . $calls
+                . (!empty($code['truncated']) ? ' (список частичный)' : '');
+        $checks[] = [
+            'id' => 'code.suspicious',
+            'group' => 'Код проекта',
+            'label' => 'В local/ нет eval, base64_decode и gzinflate',
+            'value' => $value,
+            'ok' => $filesWithHits === 0,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'В local/ есть eval, base64_decode или gzinflate',
+                'object' => 'local/',
+                'evidence' => implode('; ', array_slice($samples, 0, 5)),
+                'recommendation' => 'Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».',
+                'recheck' => 'grep -RnE "\\b(eval|base64_decode|gzinflate)\\s*\\(" local/',
+            ],
+        ];
+    }
+
+    $init = is_array($tree['init'] ?? null) ? $tree['init'] : null;
+    if ($init === null) {
+        $checks[] = [
+            'id' => 'code.init_size',
+            'group' => 'Код проекта',
+            'label' => 'Размер init.php: данные получены',
+            'value' => 'нет данных: раздел tree.init отсутствует',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'снимок собран инструментами без раздела tree',
+        ];
+    } else {
+        $limit = 131072;
+        $parts = [];
+        $big = [];
+        foreach ($init as $file) {
+            if (!is_array($file) || empty($file['present'])) {
+                continue;
+            }
+            $bytes = (int)($file['bytes'] ?? 0);
+            $parts[] = (string)($file['file'] ?? '') . ' — ' . elv_report_size($bytes);
+            if ($bytes > $limit) {
+                $big[] = (string)($file['file'] ?? '');
+            }
+        }
+        $checks[] = [
+            'id' => 'code.init_size',
+            'group' => 'Код проекта',
+            'label' => 'init.php не разросся',
+            'value' => $parts === [] ? 'файлов init.php нет' : implode(', ', $parts),
+            'ok' => $big === [],
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'init.php слишком большой',
+                'object' => implode(', ', $big),
+                'evidence' => 'больше 128 КБ: ' . implode(', ', $big),
+                'recommendation' => 'Разнести логику из init.php по отдельным файлам и подключать их: в большом init.php трудно найти вставку, а его правка затрагивает весь сайт.',
+                'recheck' => 'wc -c local/php_interface/init.php bitrix/php_interface/init.php',
+            ],
+        ];
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-settings-php.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Настройки PHP»: bitrix/.settings.php и связи БД.
+ *
+ *   elv_report_checks_settings_php(array $ctx): array
+ */
+
+function elv_report_checks_settings_php(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+
+    if ($runtime !== null && is_array($runtime['settings_php'] ?? null)) {
+        $sp = $runtime['settings_php'];
+        $present = !empty($sp['present']);
+        $checks[] = [
+            'id' => 'settings_php.present',
+            'group' => 'Настройки PHP',
+            'label' => 'bitrix/.settings.php найден',
+            'value' => $present ? 'да' : 'нет',
+            'ok' => $present,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'Нет bitrix/.settings.php',
+                'object' => '/bitrix/.settings.php',
+                'evidence' => 'settings_php.present = false',
+                'recommendation' => 'Файл создаётся установщиком; без него часть настроек ядра берётся из dbconn.php или отсутствует.',
+                'recheck' => 'Открыть /bitrix/.settings.php',
+            ],
+        ];
+        $safe = is_array($sp['safe_values'] ?? null) ? $sp['safe_values'] : [];
+        $debug = !empty($safe['exception_handling.debug']);
+        $checks[] = [
+            'id' => 'settings_php.debug',
+            'group' => 'Настройки PHP',
+            'label' => 'Отладка исключений выключена',
+            'value' => $debug ? 'включена' : 'выключена',
+            'ok' => !$debug,
+            'severity' => 'critical',
+            'finding' => [
+                'title' => 'Включена отладка исключений',
+                'object' => 'bitrix/.settings.php → exception_handling.debug',
+                'evidence' => 'debug = true',
+                'recommendation' => 'Выключить debug на проде: он показывает пути, SQL и стек ошибок посетителю.',
+                'recheck' => 'Вызвать ошибку на тестовой странице',
+            ],
+        ];
+        $cookieSecure = !empty($safe['cookies.secure']);
+        $https = false;
+        foreach (($runtime['security']['checks'] ?? []) as $check) {
+            if (($check['key'] ?? '') === 'update_use_https') {
+                $https = !empty($check['ok']);
+            }
+        }
+        $checks[] = [
+            'id' => 'settings_php.cookies_secure',
+            'group' => 'Настройки PHP',
+            'label' => 'Cookie только по HTTPS',
+            'value' => $cookieSecure ? 'да' : 'нет',
+            'ok' => $cookieSecure || !$https,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'Cookie не помечены Secure при работе по HTTPS',
+                'object' => 'bitrix/.settings.php → cookies',
+                'evidence' => 'cookies.secure = false, update_use_https = Y',
+                'recommendation' => 'Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.',
+                'recheck' => 'Ответ сервера: Set-Cookie с Secure',
+            ],
+        ];
+        $remote = false;
+        foreach (($sp['connections'] ?? []) as $connection) {
+            if (($connection['host'] ?? '') === 'remote') {
+                $remote = true;
+            }
+        }
+        $checks[] = [
+            'id' => 'settings_php.db_local',
+            'group' => 'Настройки PHP',
+            'label' => 'БД на том же сервере',
+            'value' => $remote ? 'удалённая' : 'локальная',
+            'ok' => !$remote,
+            'severity' => 'info',
+            'finding' => [
+                'title' => 'База данных на отдельном сервере',
+                'object' => 'bitrix/.settings.php → connections',
+                'evidence' => 'host = remote',
+                'recommendation' => 'Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.',
+                'recheck' => 'Замер TTFB и время запросов',
+            ],
+        ];
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-agents.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Агенты»: включены ли и не падают ли.
+ *
+ *   elv_report_checks_agents(array $ctx): array
+ */
+
+function elv_report_checks_agents(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+
+    if ($runtime !== null && is_array($runtime['agents'] ?? null)) {
+        $agents = $runtime['agents'];
+        $total = (int)($agents['total'] ?? 0);
+        $active = (int)($agents['active'] ?? 0);
+        $inactive = max(0, $total - $active);
+        $checks[] = [
+            'id' => 'agents.inactive',
+            'group' => 'Агенты',
+            'label' => 'Все агенты включены',
+            'value' => $inactive === 0 ? 'да' : ($inactive . ' выключено из ' . $total),
+            'ok' => $inactive === 0,
+            'severity' => 'info',
+            'finding' => [
+                'title' => 'Часть агентов выключена',
+                'object' => 'b_agent',
+                'evidence' => 'активных ' . $active . ' из ' . $total,
+                'recommendation' => 'Проверить, что выключенные агенты не нужны: очистка кеша, почта, экспорт.',
+                'recheck' => 'Настройки → Агенты',
+            ],
+        ];
+        $retry = 0;
+        foreach (($agents['items'] ?? []) as $agent) {
+            if ((int)($agent['RETRY_COUNT'] ?? 0) > 0) {
+                $retry++;
+            }
+        }
+        $checks[] = [
+            'id' => 'agents.retry',
+            'group' => 'Агенты',
+            'label' => 'Агенты без ошибок выполнения',
+            'value' => $retry === 0 ? 'да' : ($retry . ' с RETRY_COUNT > 0'),
+            'ok' => $retry === 0,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'Агенты падают при выполнении',
+                'object' => 'b_agent',
+                'evidence' => 'RETRY_COUNT > 0 у ' . $retry . ' агентов',
+                'recommendation' => 'Посмотреть журнал и код агента: падение агента тихо ломает рассылки, очистку и экспорт.',
+                'recheck' => 'Настройки → Агенты → RETRY_COUNT',
+            ],
+        ];
+        $crontab = $runtime['cache']['agents_use_crontab'] ?? null;
+        $checks[] = [
+            'id' => 'agents.crontab',
+            'group' => 'Агенты',
+            'label' => 'Агенты выполняются по cron',
+            'value' => $crontab === null ? 'не задано' : (string)$crontab,
+            'ok' => $crontab === 'Y',
+            'severity' => 'info',
+            'finding' => [
+                'title' => 'Агенты работают на хитах',
+                'object' => 'Настройки → Агенты → «Выполнять по cron»',
+                'evidence' => 'agents_use_crontab = ' . ($crontab === null ? 'null' : (string)$crontab),
+                'recommendation' => 'Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.',
+                'recheck' => 'Настройки → Агенты',
+            ],
+        ];
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-events.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «События»: обработчики и их дубли.
+ *
+ *   elv_report_checks_events(array $ctx): array
+ */
+
+function elv_report_checks_events(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+
+    if ($runtime !== null && is_array($runtime['events'] ?? null)) {
+        $events = $runtime['events'];
+        $total = (int)($events['total'] ?? 0);
+        $checks[] = [
+            'id' => 'events.total',
+            'group' => 'События',
+            'label' => 'Обработчики событий зарегистрированы',
+            'value' => $total . ' шт.',
+            'ok' => $total > 0,
+            'severity' => 'info',
+            'finding' => [
+                'title' => 'Нет обработчиков событий',
+                'object' => 'b_module_to_module',
+                'evidence' => 'всего 0',
+                'recommendation' => 'Проверить, что модули установлены и штатные обработчики не удалены.',
+                'recheck' => 'Настройки → Обработчики событий',
+            ],
+        ];
+        $seen = [];
+        foreach (($events['items'] ?? []) as $event) {
+            $key = implode('|', [
+                (string)($event['FROM_MODULE_ID'] ?? ''),
+                (string)($event['MESSAGE_ID'] ?? ''),
+                (string)($event['TO_CLASS'] ?? ''),
+                (string)($event['TO_METHOD'] ?? ''),
+            ]);
+            $seen[$key] = ($seen[$key] ?? 0) + 1;
+        }
+        $dups = array_filter($seen, static fn(int $n): bool => $n > 1);
+        $checks[] = [
+            'id' => 'events.duplicates',
+            'group' => 'События',
+            'label' => 'Нет дублей обработчиков',
+            'value' => $dups === [] ? 'да' : (count($dups) . ' ключей'),
+            'ok' => $dups === [],
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'Один обработчик зарегистрирован несколько раз',
+                'object' => 'b_module_to_module',
+                'evidence' => count($dups) . ' повторяющихся ключей, например: ' . implode(', ', array_slice(array_keys($dups), 0, 3)),
+                'recommendation' => 'Убрать дубли: обработчик выполнится дважды (двойная запись, двойная почта).',
+                'recheck' => 'Настройки → Обработчики событий',
+            ],
+        ];
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-cache.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Кеш»: объединение CSS и JS.
+ *
+ *   elv_report_checks_cache(array $ctx): array
+ */
+
+function elv_report_checks_cache(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $checks = [];
+
+    if ($runtime !== null && is_array($runtime['cache'] ?? null)) {
+        foreach (['optimize_css_files' => 'CSS', 'optimize_js_files' => 'JS'] as $key => $label) {
+            $value = $runtime['cache'][$key] ?? null;
+            $checks[] = [
+                'id' => 'cache.' . $key,
+                'group' => 'Кеш',
+                'label' => 'Объединение ' . $label . ' включено',
+                'value' => $value === null ? 'не задано' : (string)$value,
+                'ok' => $value === 'Y',
+                'severity' => 'info',
+                'finding' => [
+                    'title' => 'Объединение ' . $label . ' выключено',
+                    'object' => 'Настройки → Кеш → ' . $key,
+                    'evidence' => $key . ' = ' . ($value === null ? 'null' : (string)$value),
+                    'recommendation' => 'Включить объединение файлов: меньше запросов, выше скорость.',
+                    'recheck' => 'Настройки → Кеш',
+                ],
+            ];
+        }
+    }
+
+    return $checks;
+}
+
+===== FILE: tools/bitrix/report/checks-template.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «Шаблон»: активный шаблон сайта есть в снимке.
+ *
+ *   elv_report_checks_template(array $ctx): array
+ *
+ * `active_template` считает `elv_report_build()`: то же значение уходит в
+ * сводку `findings.json`, поэтому второй раз разбирать `runtime.sites` здесь
+ * нельзя — два источника разойдутся.
+ */
+
+function elv_report_checks_template(array $ctx): array
+{
+    $activeTemplate = $ctx['active_template'] ?? null;
+    if (!is_string($activeTemplate) || $activeTemplate === '') {
+        $activeTemplate = null;
+    }
+    $dir = (string)($ctx['dir'] ?? '');
+    $templateDirs = [
+        $dir . '/code/local/templates/' . (string)$activeTemplate,
+        $dir . '/code/bitrix/templates/' . (string)$activeTemplate,
+    ];
+    $templateFound = false;
+    foreach ($templateDirs as $templateDir) {
+        if (is_dir($templateDir)) {
+            $templateFound = true;
+        }
+    }
+
+    return [[
+        'id' => 'template.active',
+        'group' => 'Шаблон',
+        'label' => 'Активный шаблон найден в снимке',
+        'value' => $activeTemplate === null ? 'не определён' : $activeTemplate,
+        'ok' => $activeTemplate !== null && ($templateFound || in_array($activeTemplate, ['.default', 'bitrix24', 'landing24'], true)),
+        'severity' => 'warning',
+        'finding' => [
+            'title' => 'Шаблон из БД не найден в коде',
+            'object' => 'local/templates/' . (string)$activeTemplate,
+            'evidence' => 'active_template = ' . (string)$activeTemplate . '; каталог в снимке отсутствует',
+            'recommendation' => 'Проверить, что шаблон не системный и действительно лежит в проекте; иначе сайт отдаёт другой шаблон.',
+            'recheck' => 'Настройки → Сайты → Шаблон',
+        ],
+    ]];
+}
+
+===== FILE: tools/bitrix/report/checks-db.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер проверок домена «База данных»: DDL, размеры, очередь писем и
+ * администраторы.
+ *
+ *   elv_report_checks_db(array $ctx): array
+ *
+ * DDL приходит текстом (`ddl`), агрегаты — из `runtime.db`. Снимок содержит
+ * только агрегаты, никаких логинов и строк пользователей: admin-проверка
+ * оперирует ID и датами входа.
+ */
+
+function elv_report_checks_db(array $ctx): array
+{
+    $runtime = $ctx['runtime'] ?? null;
+    $ddl = $ctx['ddl'] ?? null;
+    $counts = is_array($ctx['counts'] ?? null) ? $ctx['counts'] : [];
+    $checks = [];
+    $dbTables = (int)($counts['db_tables'] ?? 0);
+
+    if ($ddl === null) {
+        $checks[] = [
+            'id' => 'db.schema',
+            'group' => 'База данных',
+            'label' => 'DDL-схема снята',
+            'value' => 'нет: снимок собран с --skip-db',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+        ];
+    } else {
+        $checks[] = [
+            'id' => 'db.tables',
+            'group' => 'База данных',
+            'label' => 'Таблицы в DDL',
+            'value' => $dbTables . ' шт.',
+            'ok' => $dbTables > 0,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'В DDL нет таблиц',
+                'object' => 'db_schema.sql',
+                'evidence' => 'CREATE TABLE = ' . $dbTables,
+                'recommendation' => 'Переснять схему: без неё ИИ не увидит структуру проекта.',
+                'recheck' => 'Открыть db_schema.sql',
+            ],
+        ];
+        $myisam = [];
+        if (preg_match_all('/CREATE TABLE\s+`?([A-Za-z0-9_$]+)`?[^;]*?ENGINE\s*=\s*MyISAM/is', $ddl, $mm)) {
+            $myisam = array_values(array_unique($mm[1]));
+        }
+        $myisamCount = count($myisam);
+        $checks[] = [
+            'id' => 'db.engine_myisam',
+            'group' => 'База данных',
+            'label' => 'Таблицы на InnoDB',
+            'value' => $myisamCount === 0 ? 'все InnoDB' : 'MyISAM: ' . $myisamCount,
+            'ok' => $myisamCount === 0,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'Есть таблицы MyISAM',
+                'object' => 'db_schema.sql',
+                'evidence' => 'ENGINE=MyISAM: ' . $myisamCount
+                    . ($myisam === [] ? '' : ' (' . implode(', ', array_slice($myisam, 0, 5)) . ')'),
+                'recommendation' => 'Перевести таблицы на InnoDB: MyISAM не умеет транзакции, блокирует таблицу целиком и теряет данные после сбоя. Перед сменой проверить FULLTEXT-индексы.',
+                'recheck' => 'SHOW TABLE STATUS WHERE Engine = \'MyISAM\'',
+            ],
+        ];
+        $hasInsert = stripos($ddl, 'INSERT INTO') !== false;
+        $checks[] = [
+            'id' => 'db.no_data',
+            'group' => 'База данных',
+            'label' => 'В DDL нет данных',
+            'value' => $hasInsert ? 'есть INSERT INTO' : 'да',
+            'ok' => !$hasInsert,
+            'severity' => 'critical',
+            'finding' => [
+                'title' => 'В схеме БД есть INSERT INTO',
+                'object' => 'db_schema.sql',
+                'evidence' => 'найден INSERT INTO',
+                'recommendation' => 'Снять только структуру (--no-data). Данные в снимок не выгружаются.',
+                'recheck' => 'grep INSERT INTO db_schema.sql',
+            ],
+        ];
+    }
+
+    if ($runtime === null) {
+        return $checks;
+    }
+
+    // База данных по runtime: размеры, очередь писем и администраторы.
+    // В снимок попадают только агрегаты; запросы — SELECT.
+    $db = is_array($runtime['db'] ?? null) ? $runtime['db'] : [];
+
+    $size = is_array($db['size'] ?? null) ? $db['size'] : null;
+    if ($size === null) {
+        $checks[] = [
+            'id' => 'db.size',
+            'group' => 'База данных',
+            'label' => 'Размер базы: данные получены',
+            'value' => 'нет данных: раздел db.size отсутствует',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'снимок собран инструментами без раздела db',
+        ];
+    } elseif (empty($size['available'])) {
+        $checks[] = [
+            'id' => 'db.size',
+            'group' => 'База данных',
+            'label' => 'Размер базы: данные получены',
+            'value' => 'нет данных: information_schema недоступна',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => (string)($size['error'] ?? 'запрос к information_schema не выполнен'),
+        ];
+    } else {
+        $top = is_array($size['top'] ?? null) ? $size['top'] : [];
+        $largest = is_array($top[0] ?? null) ? $top[0] : null;
+        $value = elv_report_size((int)($size['total_bytes'] ?? 0))
+            . ', таблиц: ' . (int)($size['tables'] ?? 0)
+            . ', строк ≈ ' . number_format((int)($size['rows_approx'] ?? 0), 0, '.', ' ');
+        if ($largest !== null) {
+            $value .= '; крупнейшая ' . (string)($largest['name'] ?? '')
+                . ' — ' . elv_report_size((int)($largest['total_bytes'] ?? 0));
+        }
+        $checks[] = [
+            'id' => 'db.size',
+            'group' => 'База данных',
+            'label' => 'Размер базы известен',
+            'value' => $value,
+            'ok' => true,
+            'severity' => 'info',
+        ];
+    }
+
+    $queue = is_array($db['event_queue'] ?? null) ? $db['event_queue'] : null;
+    if ($queue === null) {
+        $checks[] = [
+            'id' => 'db.event_queue',
+            'group' => 'База данных',
+            'label' => 'Очередь событий: данные получены',
+            'value' => 'нет данных: раздел db.event_queue отсутствует',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'снимок собран инструментами без раздела db',
+        ];
+    } elseif (empty($queue['present'])) {
+        $checks[] = [
+            'id' => 'db.event_queue',
+            'group' => 'База данных',
+            'label' => 'Очередь событий: данные получены',
+            'value' => 'нет данных: таблицы b_event нет',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'таблица b_event отсутствует или недоступна',
+        ];
+    } else {
+        $total = (int)($queue['total'] ?? 0);
+        $pending = (int)($queue['pending'] ?? 0);
+        $stuck = (int)($queue['stuck'] ?? 0);
+        $hours = (int)($queue['older_than_hours'] ?? 24);
+        $oldest = $queue['oldest_pending'] ?? null;
+        $checks[] = [
+            'id' => 'db.event_queue',
+            'group' => 'База данных',
+            'label' => 'Очередь событий не зависла',
+            'value' => $stuck === 0
+                ? ('в ожидании ' . $pending . ' из ' . $total)
+                : ('зависло ' . $stuck . ' из ' . $pending . ', всего ' . $total),
+            'ok' => $stuck === 0,
+            'severity' => 'warning',
+            'finding' => [
+                'title' => 'Очередь событий зависла',
+                'object' => 'b_event',
+                'evidence' => 'SUCCESS_EXEC = N старше ' . $hours . ' ч: ' . $stuck
+                    . ($oldest === null ? '' : '; старейшее с ' . $oldest),
+                'recommendation' => 'Проверить агента отправки почты и настройки SMTP: необработанные события означают, что письма (заказы, восстановление пароля) не уходят. После починки запустить агента вручную.',
+                'recheck' => 'SELECT COUNT(*) FROM b_event WHERE SUCCESS_EXEC = \'N\'',
+            ],
+        ];
+    }
+
+    $admins = is_array($db['admins'] ?? null) ? $db['admins'] : null;
+    if ($admins === null) {
+        $checks[] = [
+            'id' => 'db.admins_login',
+            'group' => 'Безопасность',
+            'label' => 'Администраторы: данные получены',
+            'value' => 'нет данных: раздел db.admins отсутствует',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => 'снимок собран инструментами без раздела db',
+        ];
+    } elseif (empty($admins['available'])) {
+        $checks[] = [
+            'id' => 'db.admins_login',
+            'group' => 'Безопасность',
+            'label' => 'Администраторы: данные получены',
+            'value' => 'нет данных: b_user / b_user_group недоступны',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => (string)($admins['error'] ?? 'запрос к b_user не выполнен'),
+        ];
+    } else {
+        $adminCount = (int)($admins['admins'] ?? 0);
+        $never = is_array($admins['never_logged_in'] ?? null) ? $admins['never_logged_in'] : [];
+        $stale = is_array($admins['stale'] ?? null) ? $admins['stale'] : [];
+        $staleDays = (int)($admins['stale_days'] ?? 180);
+        $idList = static function (array $list, int $limit = 10): string {
+            $parts = [];
+            foreach (array_slice($list, 0, $limit) as $value) {
+                $parts[] = 'ID ' . (int)$value;
+            }
+            if (count($list) > $limit) {
+                $parts[] = '…';
+            }
+            return implode(', ', $parts);
+        };
+        $staleText = [];
+        foreach (array_slice($stale, 0, 10) as $item) {
+            if (is_array($item)) {
+                $staleText[] = 'ID ' . (int)($item['id'] ?? 0) . ' — ' . (int)($item['days'] ?? 0) . ' дн.';
+            }
+        }
+        $value = 'активных администраторов: ' . $adminCount;
+        if ($never !== []) {
+            $value .= '; без входа: ' . count($never);
+        }
+        if ($stale !== []) {
+            $value .= '; не заходили ' . $staleDays . '+ дней: ' . count($stale);
+        }
+        $evidence = [];
+        if ($never !== []) {
+            $evidence[] = 'ни разу не входили: ' . $idList($never);
+        }
+        if ($staleText !== []) {
+            $evidence[] = 'давно не входили: ' . implode(', ', $staleText);
+        }
+        if ($adminCount === 0) {
+            $evidence[] = 'в группе администраторов (ID 1) нет активных пользователей';
+        }
+        $adminSeverity = ($never !== [] || $adminCount === 0) ? 'warning' : 'info';
+        $adminTitle = $adminCount === 0
+            ? 'Нет активных администраторов'
+            : ($never !== [] ? 'Администратор без входа' : 'Администратор давно не входил');
+        $checks[] = [
+            'id' => 'db.admins_login',
+            'group' => 'Безопасность',
+            'label' => 'Администраторы входят в панель',
+            'value' => $value,
+            'ok' => $adminCount > 0 && $never === [] && $stale === [],
+            'severity' => $adminSeverity,
+            'finding' => [
+                'title' => $adminTitle,
+                'object' => 'b_user + b_user_group.GROUP_ID = 1',
+                'evidence' => implode('; ', $evidence),
+                'recommendation' => $adminCount === 0
+                    ? 'Назначить активного администратора: без него панель недоступна, а сброс пароля некому подтвердить.'
+                    : 'Отключить или понизить права учётным записям администраторов, которыми не пользуются: это лишний вход в панель. Если аккаунт нужен — проверить, что у него включена 2FA.',
+                'recheck' => 'Настройки → Пользователи → группа «Администраторы» → дата последнего входа',
+            ],
+        ];
+    }
+
+    return $checks;
 }
 
 ===== FILE: tools/bitrix/report/checks-snapshot.php =====
@@ -3522,13 +3860,53 @@ function elv_report_checks_external(array $ctx): array
     return elv_external_checks($external);
 }
 
+===== FILE: tools/bitrix/report/checks-manual.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Провайдер домена «Не проверялось»: ручные направления аудита.
+ *
+ *   elv_report_checks_manual(array $ctx): array
+ *
+ * Это не проверка конфигурации, а честная граница отчёта: сервер, тюнинг БД,
+ * бэкапы, интеграции и нагрузка остаются ручными. Пять записей со статусом
+ * `not_checked`; причина — что именно делает человек.
+ */
+
+function elv_report_checks_manual(array $ctx): array
+{
+    $checks = [];
+    foreach ([
+        ['server', 'Сервер и ОС', 'SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере'],
+        ['db', 'База данных', 'тюнинг MySQL, медленные запросы, репликация'],
+        ['backup', 'Резервные копии', 'наличие копий и проверка восстановления'],
+        ['integrations', 'Интеграции', 'обмен с 1С, платёжные шлюзы, доставки, Битрикс24'],
+        ['load', 'Нагрузка', 'поведение под RPS, Core Web Vitals'],
+    ] as [$skipId, $skipLabel, $skipReason]) {
+        $checks[] = [
+            'id' => 'not_checked.' . $skipId,
+            'group' => 'Не проверялось',
+            'label' => $skipLabel,
+            'value' => $skipReason,
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'not_checked',
+        ];
+    }
+
+    return $checks;
+}
+
 ==============================================================================
 04-collect.txt
 ==============================================================================
 
 # Сбор снимка: оркестратор, метаданные и настройки
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -6640,7 +7018,7 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
 
 # Внешний контур, веб-страница сбора и PDF
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: tools/bitrix/check-external.php =====
 
@@ -9261,7 +9639,7 @@ exit(0);
 
 # Сравнение прогонов и дымовой тест
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -10396,7 +10774,12 @@ smoke_check(
 // 3f. Провайдеры проверок: реестр, формат описаний, ошибки и сборка находок.
 $providers = elv_report_providers();
 $providerIds = array_keys($providers);
-$providersOk = $providerIds === ['snapshot', 'infrastructure', 'external'];
+$expectedProviders = [
+    'security', 'indexing', 'files', 'code', 'settings_php', 'agents', 'events',
+    'cache', 'template', 'db', 'security_extra', 'snapshot', 'infrastructure',
+    'external', 'manual',
+];
+$providersOk = $providerIds === $expectedProviders;
 foreach ($providers as $provider) {
     $providersOk = $providersOk
         && is_file($provider['file'])
@@ -10428,6 +10811,22 @@ smoke_check(
     'провайдеры: описания в общем формате',
     $formatOk,
     'snapshot: ' . count($snapshotChecks) . ', external: ' . count($externalChecks)
+);
+
+$securityChecks = elv_report_provider_checks('security', $providerCtx);
+$codeChecks = elv_report_provider_checks('code', $providerCtx);
+$manualChecks = elv_report_provider_checks('manual', $providerCtx);
+$domainsOk = count($securityChecks) === 2
+    && ($securityChecks[0]['id'] ?? '') === 'security.checks'
+    && ($securityChecks[0]['status'] ?? '') === 'no_data'
+    && array_column($codeChecks, 'id') === ['code.exposed', 'code.suspicious', 'code.init_size']
+    && count(array_filter($codeChecks, static fn (array $c): bool => ($c['status'] ?? '') === 'no_data')) === 3
+    && count($manualChecks) === 5
+    && count(array_filter($manualChecks, static fn (array $c): bool => ($c['status'] ?? '') === 'not_checked')) === 5;
+smoke_check(
+    'провайдеры: домены без данных дают no_data, ручные пункты на месте',
+    $domainsOk,
+    'security: ' . count($securityChecks) . ', code: ' . count($codeChecks) . ', manual: ' . count($manualChecks)
 );
 
 $unknownProvider = false;
@@ -10915,7 +11314,7 @@ exit($fail === 0 ? 0 : 1);
 
 # Гейт, зеркало и CI
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -11466,7 +11865,7 @@ jobs:
 
 # Документация: инструменты, правила, тест-план и чек-лист
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: tools/bitrix/README.md =====
 
@@ -11865,17 +12264,32 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 | Файл | Что даёт |
 |---|---|
 | `providers.php` | реестр провайдеров, загрузка, проверка формата описаний, применение к сборщику |
+| `checks-security.php` | 20 галок панели «Безопасность» и счётчики: антивирус, «Проверка системы», политика админов, 2FA |
+| `checks-indexing.php` | robots.txt и карта сайта |
+| `checks-files.php` | `.htaccess` в корне, `upload` и `bitrix`, PHP в медиакаталоге |
+| `checks-code.php` | живое дерево: служебные пути в корне, `eval`/`base64_decode` в `local/`, размер `init.php` |
+| `checks-settings-php.php` | `bitrix/.settings.php`: отладка, Secure-cookie, локальность БД |
+| `checks-agents.php` | агенты: выключенные, `RETRY_COUNT`, cron |
+| `checks-events.php` | обработчики событий и дубли |
+| `checks-cache.php` | объединение CSS и JS |
+| `checks-template.php` | активный шаблон есть в снимке |
+| `checks-db.php` | DDL, MyISAM, `INSERT INTO`, размер БД, очередь `b_event`, администраторы |
 | `checks-snapshot.php` | полнота снимка: файлы кода, настроечный слой, предупреждения сборки |
 | `checks-infrastructure.php` | PHP процесса сборки, PHP веб-процесса, возраст ядра |
 | `checks-external.php` | внешний контур: передаёт факты `elv_external_checks()` |
+| `checks-manual.php` | ручные направления: сервер, тюнинг БД, бэкапы, интеграции, нагрузка |
 
 Провайдер — функция `elv_report_checks_<домен>(array $ctx): array`, которая
 получает только факты снимка (`manifest`, `runtime`, `ddl`, `dir`, `external`,
-`counts`, `runtime_counts`) и возвращает описания проверок в общем формате:
-`id`, `group`, `label`, `value`, `ok`, `severity`, `finding`, `status`,
-`reason`. Ничего не пишет и не читает с диска; сеть и БД не трогает.
+`counts`, `runtime_counts`, `active_template`) и возвращает описания проверок
+в общем формате: `id`, `group`, `label`, `value`, `ok`, `severity`, `finding`,
+`status`, `reason`. Ничего не пишет и не читает с диска; сеть и БД не трогает.
 
-Добавить проверку в перенесённый домен — это правка файла провайдера, монолит
+Домен «Безопасность» печатается в двух местах отчёта (галки панели первыми,
+счётчики после базы), поэтому у него две функции и две строки в реестре —
+порядок проверок в `findings.json` не меняется.
+
+Добавить проверку в домен — это правка файла провайдера, монолит
 `make-report.php` не меняется. Новый домен: файл `checks-<домен>.php`, функция
 и строка в `elv_report_providers()`; в `elv_report_build()` добавляется один
 вызов `elv_report_apply_checks()` в том месте, где домен должен идти по
@@ -11883,9 +12297,8 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 
 Ошибки не прячутся: неизвестный домен, файл без функции, описание без `id` или
 с повтором `id`, недопустимый `status` — исключение, а не тихо пустой раздел
-отчёта. Перенесены пока три домена; остальные (безопасность, индексация,
-файлы, БД, администраторы и т. д.) живут в `make-report.php` и переезжают по
-мере правок — это открытый пункт `Что доделать.txt`, а не сделанное.
+отчёта. Перенесены все домены: в `make-report.php` остались сборка контекста,
+шаблонный расчёт активного шаблона, зависимости и сводка — проверок там нет.
 
 ### Реестр работ и акт приёмки
 
@@ -12054,7 +12467,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-123 проверки: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+124 проверки: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -12085,8 +12498,9 @@ php tools/bitrix/tests/smoke.php
 `external.json` (домен `external`, `critical` у путей, `warning` у
 сертификата) и без него; карточка находки — домен, рекомендация, последствие,
 трудозатраты,
-перепроверка; причина у `no_data` и `not_checked`; провайдеры проверок — реестр,
-файлы и функции, общий формат описаний, неизвестный домен (исключение), провал
+перепроверка; причина у `no_data` и `not_checked`; провайдеры проверок — реестр
+из 15 доменов, файлы и функции, общий формат описаний, домены без данных дают
+`no_data`, ручные пункты на месте, неизвестный домен (исключение), провал
 описания становится находкой; ручной чек-лист — поля,
 четыре слоя, уникальные id, оба статуса и наличие в `findings.json`;
 сравнение отчётов — новые, закрытые и оставшиеся находки, смена критичности,
@@ -12563,7 +12977,7 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Уровень | Чем | Что ловит | Где |
 |---|---|---|---|
 | Синтаксис | `php -l` каждого изменённого файла | опечатки, незакрытые скобки | локально |
-| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок | 123 проверки |
+| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок | 124 проверки |
 | Отчёт | `make-report.php` по эталонному снимку | регрессия проверок и оценки | 73 проверки, 47/100 |
 | Состав проекта | `scripts\gate.bat` | нет файла, разошлось зеркало, нет отчёта | exit 0 |
 | Веб-доступ | ручной прогон `elv-audit.php` на `php -S` | ключ, CSRF, лимит по IP, «прерван» | по чек-листу |
@@ -12658,7 +13072,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (123 smoke, 73 отчёт);
+- число проверок совпадает с ожидаемым (124 smoke, 73 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -12688,7 +13102,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - [ ] `php -l` изменённых файлов — 0 ошибок.
 - [ ] `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — «Все проверки
-      прошли: 123».
+      прошли: 124».
 - [ ] `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт, зеркало).
 - [ ] Отчёт по эталонному снимку собирается: 73 проверки, 47/100.
 - [ ] Реестр по эталонному снимку — 35 строк (17 + 18), сравнение снимка с
@@ -12715,7 +13129,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (123 smoke, 73 отчёт);
+- число проверок совпадает с ожидаемым (124 smoke, 73 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -12731,7 +13145,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 ```text
 Изменено: tools/bitrix/make-report.php:959
-Проверено: php -l — 0, smoke — 123/123, gate — exit 0, отчёт — 47/100
+Проверено: php -l — 0, smoke — 124/124, gate — exit 0, отчёт — 47/100
 Не проверено: spawn на Linux (P0-2), стенд 8080 (trial истёк)
 Следующий шаг: <одна строка>
 ```
@@ -12742,7 +13156,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 # История и планы: журнал, бэклог, changelog
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: CHANGELOG.md =====
 
@@ -12751,6 +13165,50 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 История изменений комплекта. Формат — Keep a Changelog; версия комплекта, а не
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
+
+## [0.5.0] — 2026-12-16
+
+Все домены проверок вынесены в провайдеры: `make-report.php` больше не
+содержит проверок, только сборку контекста, шаблонный расчёт активного
+шаблона, зависимости и сводку.
+
+### Добавлено
+
+- `tools/bitrix/report/checks-security.php` — 20 галок панели «Безопасность» и
+  счётчики: антивирус, «Проверка системы», политика админов, 2FA. Две функции
+  (`elv_report_checks_security`, `..._security_extra`), потому что домен
+  печатается в двух местах отчёта; порядок проверок сохранён.
+- `checks-indexing.php`, `checks-files.php`, `checks-code.php`,
+  `checks-settings-php.php`, `checks-agents.php`, `checks-events.php`,
+  `checks-cache.php`, `checks-template.php`, `checks-db.php`,
+  `checks-manual.php` — остальные домены; правила галок безопасности
+  (`elv_report_security_rules()`) переехали в `checks-security.php`.
+- Дымовой тест: 124 проверки (было 123) — 15 доменов в реестре вместо трёх,
+  домены без данных дают `no_data`, ручные пункты на месте.
+
+### Изменено
+
+- `make-report.php`: 1373 строки вместо 2640, проверок нет; активный шаблон
+  считается здесь и передаётся провайдеру в `$ctx['active_template']`, потому
+  что то же значение уходит в сводку `findings.json`.
+- `tools/bitrix/report/providers.php`: 15 записей в порядке печати доменов.
+- Убрано предупреждение `Undefined array key "tree"`: провайдер кода читает
+  раздел через `?? []` и честно отдаёт `no_data`, как и раньше по смыслу.
+- Документация: таблица провайдеров и счётчики в `tools/bitrix/README.md`,
+  правило в `AGENTS.md`, структура в `project-context.md`, 124 проверки в
+  тест-плане и чек-листе.
+
+### Проверено
+
+- `php -l` всех файлов `report/`, `make-report.php` и smoke — 0 ошибок;
+  smoke — 124/124; гейт — exit 0, 56 проверок, 0 провалов, зеркало 26 файлов.
+- Отчёт по эталонному снимку: 73 проверки, 47/100, 0 критичных; `findings.json`
+  и `report.html` совпадают с отчётом до переноса, кроме даты сборки.
+
+### Не проверено
+
+- Полный прогон `make-snapshot.php --url=` на стенде не повторялся: перенос
+  доменов не меняет сбор данных, но живого прогона в этом заходе не было.
 
 ## [0.4.0] — 2026-12-16
 
@@ -12997,8 +13455,8 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 Срез: 16.12.2026, после закрытия ручного чек-листа, негативных тестов
 P0-1, сравнения прогонов, реестра работ, констант `dbconn.php`, read-only SQL
 по базе, живого дерева вне снимка, версии PHP веб-процесса с возрастом ядра,
-внешнего контура, PDF отчёта, скрипта зеркала, CI и провайдеров проверок
-(всего 3 пункта: P0 — 1, P1 — 1, P2 — 1).
+внешнего контура, PDF отчёта, скрипта зеркала, CI и переноса всех доменов
+проверок в провайдеры (всего 2 пункта: P0 — 1, P1 — 1).
 Закрытое — в `Что сделано.txt`. Формат пункта — `docs\AGENTS-workflow.md` §2.
 
 ## P0 — блокеры проверки
@@ -13022,25 +13480,63 @@ P0-1, сравнения прогонов, реестра работ, конст
    Доказательство: отчёт по стенду с `sale`/`catalog`.
    Блокер: нужен стенд с модулями магазина.
 
-## P2 — архитектура и продукт
-
-3. Перенос остальных доменов проверок в провайдеры (P2)
-   Почему: реестр `tools\bitrix\report\providers.php` и три домена («Снимок»,
-   «Инфраструктура», «Внешний контур») уже вынесены из `make-report.php`;
-   остальные проверки (безопасность, индексация, файлы, база, администраторы,
-   код проекта) по-прежнему в монолите, и новая проверка там правит `build()`.
-   Готово, когда: все домены отчёта живут в `tools\bitrix\report\checks-*.php`,
-   а `make-report.php` только собирает контекст и применяет описания.
-   Доказательство: отчёт по эталонному снимку не изменился — 73 проверки,
-   47/100.
-   Блокер: нет.
-
 ===== FILE: Что сделано.txt =====
 
 # Что сделано — аудит сайтов на 1С-Битрикс
 
 Журнал, свежее сверху. Формат: дата, что было, что сделано, чем проверено,
 что **не** проверено.
+
+---
+
+## 16.12.2026 — все домены проверок в провайдерах
+
+**Было:** пункт 3 бэклога (P2): в провайдерах жили три домена («Снимок»,
+«Инфраструктура», «Внешний контур»), остальные проверки — безопасность,
+индексация, файлы, код проекта, настройки PHP, агенты, события, кеш, шаблон,
+база — оставались в `elv_report_build()`. Новая проверка любого из этих доменов
+правила монолит на 2640 строк.
+
+**Сделано:**
+
+- `tools\bitrix\report\checks-security.php` — 20 галок панели и счётчики
+  (антивирус, «Проверка системы», политика админов, 2FA). Две функции и две
+  строки в реестре: домен печатается в двух местах отчёта, поэтому порядок
+  проверок в `findings.json` сохранён. Сюда же переехали
+  `elv_report_security_rules()`.
+- Новые провайдеры: `checks-indexing.php` (robots, карта сайта),
+  `checks-files.php` (`.htaccess`, upload, PHP в медиакаталоге),
+  `checks-code.php` (служебные пути, `eval`/`base64_decode`, размер
+  `init.php`), `checks-settings-php.php`, `checks-agents.php`,
+  `checks-events.php`, `checks-cache.php`, `checks-template.php`,
+  `checks-db.php` (DDL, MyISAM, `INSERT INTO`, размер, очередь `b_event`,
+  администраторы), `checks-manual.php` (пять ручных направлений).
+- `make-report.php`: 1373 строки вместо 2640, проверок нет. Осталось то, что не
+  является проверкой домена: сборка `$ctx`, расчёт активного шаблона (то же
+  значение уходит в сводку `findings.json`, поэтому провайдер получает
+  `$ctx['active_template']`), зависимости модулей и оценка.
+- `report\providers.php`: 15 записей в порядке печати доменов; дымовой тест
+  сверяет этот порядок.
+- Убрано `Warning: Undefined array key "tree"`: провайдер кода читает раздел
+  через `?? []`, проверки по-прежнему отдают `no_data` с причиной.
+- Дымовой тест: 124 проверки (было 123) — 15 доменов в реестре, домены без
+  данных дают `no_data`, ручные пункты на месте.
+- Документация: таблица провайдеров в `tools\bitrix\README.md`, правило в
+  `AGENTS.md`, структура в `project-context.md`, 124 проверки в тест-плане и
+  чек-листе, версия 0.5.0 в `CHANGELOG.md`; пункт 3 убран из
+  `Что доделать.txt` (осталось 2 пункта: P0 и P1).
+
+**Проверено:** `php -l` всех файлов `report\`, `make-report.php` и smoke —
+0 ошибок; smoke — 124/124; гейт — exit 0, 56 проверок, 0 провалов, зеркало
+26 файлов (синхронизировано `scripts\mirror.php`, 14 файлов); отчёт по
+эталонному снимку пересобран и сравнён с отчётом до переноса: `findings.json`
+и `report.html` совпадают, кроме `generated_at` и строки «сформировано», —
+73 проверки, 47/100, 0 критичных, 17 находок.
+
+**Не проверено:** полный прогон `make-snapshot.php --url=` на стенде в этом
+заходе не повторялся (перенос доменов не меняет сбор данных); CI-прогон на
+GitHub на момент записи ещё не завершился — отмечу в отдельной записи, если
+он не зелёный.
 
 ---
 
@@ -13810,7 +14306,7 @@ PHP (`C:\laragon\bin\php\php-8.3.30`).
 
 # Эталонный снимок: манифест, находки и реестр работ
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/manifest.json =====
 

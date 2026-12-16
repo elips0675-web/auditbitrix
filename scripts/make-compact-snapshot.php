@@ -77,13 +77,24 @@ function compact_read(string $root, string $relative): string
 $groups = [
     [
         'file' => '02-report.txt',
-        'title' => 'Отчёт: сборка, реестр провайдеров и вынесенные домены проверок',
+        'title' => 'Отчёт: сборка, реестр провайдеров и проверки всех доменов',
         'files' => [
             'tools/bitrix/make-report.php',
             'tools/bitrix/report/providers.php',
+            'tools/bitrix/report/checks-security.php',
+            'tools/bitrix/report/checks-indexing.php',
+            'tools/bitrix/report/checks-files.php',
+            'tools/bitrix/report/checks-code.php',
+            'tools/bitrix/report/checks-settings-php.php',
+            'tools/bitrix/report/checks-agents.php',
+            'tools/bitrix/report/checks-events.php',
+            'tools/bitrix/report/checks-cache.php',
+            'tools/bitrix/report/checks-template.php',
+            'tools/bitrix/report/checks-db.php',
             'tools/bitrix/report/checks-snapshot.php',
             'tools/bitrix/report/checks-infrastructure.php',
             'tools/bitrix/report/checks-external.php',
+            'tools/bitrix/report/checks-manual.php',
         ],
     ],
     [

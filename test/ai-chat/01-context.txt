@@ -1,6 +1,6 @@
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 16.12.2026. Коммит: `6b756e6`.
+Срез: 16.12.2026. Коммит: `2ee798d`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -127,7 +127,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
 | Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 123 проверки |
+| Тесты | собственный дымовой тест на PHP, 124 проверки |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -140,9 +140,9 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\make-snapshot.php` | оркестратор: метаданные, DDL, код, архив, манифест |
 | `tools\bitrix\export-meta.php` | метаданные: ядро, модули, инфоблоки, HL-блоки, сайты, шаблоны |
 | `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события |
-| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
+| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: сборка контекста, порядок доменов, сводка и оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\report\providers.php` | реестр провайдеров проверок: загрузка, проверка формата, применение к сборщику |
-| `tools\bitrix\report\checks-*.php` | проверки доменов (`snapshot`, `infrastructure`, `external`); новый домен — новый файл |
+| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, снимок, инфраструктура, внешний контур, ручные пункты); новый домен — новый файл |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
 | `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
@@ -290,7 +290,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 123 проверки без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 124 проверки без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -303,7 +303,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (123 проверки, живой сайт не нужен)
+rem Только дымовой тест (124 проверки, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -371,11 +371,15 @@ D:\Аудит сайта bitrix\
 - **Формат.** PHP и JSON — UTF-8 без BOM; `.bat` — `chcp 65001`; переводы
   строк в PHP — `PHP_EOL`, в данных — как в исходном файле. CSV реестра — для
   Excel: UTF-8 BOM, разделитель «;», CRLF.
-- **Провайдеры проверок.** Проверки домена, уже вынесенного в
-  `tools\bitrix\report\`, добавляются в файле `checks-<домен>.php`, а не в
-  `elv_report_build()`; формат описания общий (`id`, `group`, `label`, `value`,
-  `ok`, `severity`, `finding`, `status`, `reason`). Новый домен — новый файл,
-  функция `elv_report_checks_<домен>()` и строка в реестре.
+- **Провайдеры проверок.** Все проверки отчёта живут в
+  `tools\bitrix\report\checks-*.php`; `make-report.php` собирает контекст,
+  считает активный шаблон и сводку, а проверок не содержит. Формат описания
+  общий (`id`, `group`, `label`, `value`, `ok`, `severity`, `finding`,
+  `status`, `reason`). Новый домен — новый файл, функция
+  `elv_report_checks_<домен>()` и строка в реестре; вызов
+  `elv_report_apply_checks()` ставится в том месте, где домен идёт по порядку.
+  Домен, который печатается в двух местах (как «Безопасность»), получает две
+  функции и две строки в реестре.
 - **Зеркало.** После правки `tools\bitrix` запускается `php scripts\mirror.php`:
   он копирует новые и изменённые файлы в `D:\info-main\00-Общее\tools\bitrix`,
   сверяет SHA-256 (`--check` — только проверка, `--prune` — удалить лишние).

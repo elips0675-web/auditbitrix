@@ -29,6 +29,61 @@ declare(strict_types=1);
 function elv_report_providers(): array
 {
     return [
+        'security' => [
+            'file' => __DIR__ . '/checks-security.php',
+            'function' => 'elv_report_checks_security',
+            'title' => 'Безопасность: галки панели',
+        ],
+        'indexing' => [
+            'file' => __DIR__ . '/checks-indexing.php',
+            'function' => 'elv_report_checks_indexing',
+            'title' => 'Индексация',
+        ],
+        'files' => [
+            'file' => __DIR__ . '/checks-files.php',
+            'function' => 'elv_report_checks_files',
+            'title' => 'Файлы и веб-сервер',
+        ],
+        'code' => [
+            'file' => __DIR__ . '/checks-code.php',
+            'function' => 'elv_report_checks_code',
+            'title' => 'Код проекта',
+        ],
+        'settings_php' => [
+            'file' => __DIR__ . '/checks-settings-php.php',
+            'function' => 'elv_report_checks_settings_php',
+            'title' => 'Настройки PHP',
+        ],
+        'agents' => [
+            'file' => __DIR__ . '/checks-agents.php',
+            'function' => 'elv_report_checks_agents',
+            'title' => 'Агенты',
+        ],
+        'events' => [
+            'file' => __DIR__ . '/checks-events.php',
+            'function' => 'elv_report_checks_events',
+            'title' => 'События',
+        ],
+        'cache' => [
+            'file' => __DIR__ . '/checks-cache.php',
+            'function' => 'elv_report_checks_cache',
+            'title' => 'Кеш',
+        ],
+        'template' => [
+            'file' => __DIR__ . '/checks-template.php',
+            'function' => 'elv_report_checks_template',
+            'title' => 'Шаблон',
+        ],
+        'db' => [
+            'file' => __DIR__ . '/checks-db.php',
+            'function' => 'elv_report_checks_db',
+            'title' => 'База данных',
+        ],
+        'security_extra' => [
+            'file' => __DIR__ . '/checks-security.php',
+            'function' => 'elv_report_checks_security_extra',
+            'title' => 'Безопасность: счётчики и политика',
+        ],
         'snapshot' => [
             'file' => __DIR__ . '/checks-snapshot.php',
             'function' => 'elv_report_checks_snapshot',
@@ -43,6 +98,11 @@ function elv_report_providers(): array
             'file' => __DIR__ . '/checks-external.php',
             'function' => 'elv_report_checks_external',
             'title' => 'Внешний контур',
+        ],
+        'manual' => [
+            'file' => __DIR__ . '/checks-manual.php',
+            'function' => 'elv_report_checks_manual',
+            'title' => 'Не проверялось',
         ],
     ];
 }
