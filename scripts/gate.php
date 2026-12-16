@@ -126,6 +126,7 @@ $required = [
     'scripts/gate.php',
     'scripts/gate.bat',
     'scripts/mirror.php',
+    'scripts/pack-web.php',
     '.github/workflows/gate.yml',
 ];
 foreach ($required as $relative) {
@@ -168,7 +169,92 @@ gate_check(
     'проверок не найдено в выводе'
 );
 
+// 3a. Счётчики в документах: один источник — вывод smoke, отчёт и бэклог.
+$docReadme = (string) @file_get_contents(gate_path($root, 'tools/bitrix/README.md'));
+$docPlan = (string) @file_get_contents(gate_path($root, 'docs/Тест-план.md'));
+$docContext = (string) @file_get_contents(gate_path($root, 'project-context.md'));
+$docAi = (string) @file_get_contents(gate_path($root, 'test/ai-chat/01-context.txt'));
+$docCompact = (string) @file_get_contents(gate_path($root, 'test/ai-chat/compact/01-context.txt'));
+$docTodo = (string) @file_get_contents(gate_path($root, 'Что доделать.txt'));
+
+gate_check(
+    'счётчики: README — smoke ' . $smokeChecks,
+    $smokeChecks > 0 && str_contains($docReadme, $smokeChecks . ' проверок smoke'),
+    'в tools/bitrix/README.md нет «' . $smokeChecks . ' проверок smoke»'
+);
+gate_check(
+    'счётчики: тест-план — smoke ' . $smokeChecks,
+    $smokeChecks > 0 && preg_match('/\|\s*' . $smokeChecks . '\s+проверок\s*\|/u', $docPlan) === 1,
+    'в docs/Тест-план.md нет строки «| ' . $smokeChecks . ' проверок |»'
+);
+gate_check(
+    'счётчики: project-context — smoke ' . $smokeChecks,
+    $smokeChecks > 0 && str_contains($docContext, $smokeChecks . ' проверок'),
+    'в project-context.md нет «' . $smokeChecks . ' проверок»'
+);
+
+$todoTotal = preg_match_all('/^\d+\.\s+\S/mu', $docTodo);
+$todoHeader = [];
+preg_match('/Всего\s+(\d+)\s+пунктов:\s*P0\s*—\s*(\d+),\s*P1\s*—\s*(\d+),\s*P2\s*—\s*(\d+)/u', $docTodo, $todoHeader);
+$todoPriority = [];
+foreach (['P0', 'P1', 'P2'] as $prefix) {
+    $todoPriority[$prefix] = 0;
+}
+$todoSections = preg_split('/^##\s+/mu', $docTodo) ?: [];
+foreach ($todoSections as $section) {
+    if (preg_match('/^(P[012])\b/u', $section, $pm) === 1) {
+        $todoPriority[$pm[1]] += preg_match_all('/^\d+\.\s+\S/mu', $section);
+    }
+}
+$todoHeaderOk = ($todoHeader[0] ?? '') !== ''
+    && (int) $todoHeader[1] === $todoTotal
+    && (int) $todoHeader[2] === $todoPriority['P0']
+    && (int) $todoHeader[3] === $todoPriority['P1']
+    && (int) $todoHeader[4] === $todoPriority['P2'];
+gate_check(
+    'счётчики: Что доделать — ' . $todoTotal . ' пунктов (P0 ' . $todoPriority['P0']
+        . ', P1 ' . $todoPriority['P1'] . ', P2 ' . $todoPriority['P2'] . ')',
+    $todoHeaderOk,
+    'шапка расходится с пунктами: ' . trim(implode(' ', array_slice($todoHeader, 0, 5)))
+);
+$aiOpenOk = preg_match('/открыто\s+(\d+)\s+пункт/u', $docAi, $aiOpen) === 1
+    && (int) $aiOpen[1] === $todoTotal;
+gate_check(
+    'счётчики: 01-context — открыто ' . $todoTotal,
+    $aiOpenOk,
+    'в test/ai-chat/01-context.txt число открытых пунктов не совпадает с бэклогом'
+);
+$compactOpenOk = preg_match('/##\s+Открытые пункты\s*\((\d+)\)/u', $docCompact, $compactOpen) === 1
+    && (int) $compactOpen[1] === $todoTotal;
+gate_check(
+    'счётчики: compact/01-context — открытые пункты ' . $todoTotal,
+    $compactOpenOk,
+    'в test/ai-chat/compact/01-context.txt число открытых пунктов не совпадает с бэклогом'
+);
+
+// 3b. Установочный набор: копируем минимум и подключаем в чистом процессе.
+$pack = rtrim(sys_get_temp_dir(), '/\\') . '/elv-gate-pack-' . bin2hex(random_bytes(4));
+$packOut = gate_run([PHP_BINARY, gate_path($root, 'scripts/pack-web.php'), '--out=' . $pack], $code);
+gate_check('набор для сайта: pack-web.php', $code === 0, $packOut);
+$probeFile = $pack . '/probe.php';
+@mkdir($pack, 0777, true);
+file_put_contents(
+    $probeFile,
+    '<?php require_once ' . var_export($pack . '/elv-audit/tools/make-snapshot.php', true) . ';'
+    . "\n" . 'require_once ' . var_export($pack . '/elv-audit/tools/make-report.php', true) . ';'
+    . "\n" . 'echo function_exists("elv_snapshot_main") && function_exists("elv_report_generate") ? "OK" : "NO";'
+);
+$probeOut = gate_run([PHP_BINARY, '-d', 'short_open_tag=1', $probeFile], $code);
+gate_check(
+    'набор для сайта: подключается без остального проекта',
+    $code === 0 && str_contains($probeOut, 'OK'),
+    trim(substr($probeOut, -400))
+);
+gate_rm($pack);
+
 // 4. Отчёт по эталонному снимку во временном каталоге.
+$reportChecks = 0;
+$reportScore = 0;
 if ($options['report']) {
     $snapshot = gate_path($root, 'snapshot-2026-12-15/bitrix-snapshot');
     if (!is_dir($snapshot)) {
@@ -196,10 +282,37 @@ if ($options['report']) {
         if (is_file($json)) {
             $data = json_decode((string) file_get_contents($json), true);
             $checks = is_array($data) ? (int) ($data['summary']['checks'] ?? 0) : 0;
+            $reportChecks = $checks;
+            $reportScore = is_array($data) ? (int) ($data['summary']['score'] ?? 0) : 0;
             gate_check('отчёт: проверки в summary — ' . $checks, $checks > 0, 'checks=0');
+            gate_check(
+                'отчёт: ai_summary заполнен',
+                is_array($data) && trim((string) ($data['ai_summary'] ?? '')) !== '',
+                'в findings.json нет ai_summary'
+            );
         }
         gate_rm($tmp);
     }
+}
+
+// 4b. Счётчики отчёта в документах — из только что собранного findings.json.
+if ($options['report'] && $reportChecks > 0) {
+    gate_check(
+        'счётчики: тест-план — отчёт ' . $reportChecks . ' проверок, ' . $reportScore . '/100',
+        str_contains($docPlan, $reportChecks . ' проверок, ' . $reportScore . '/100'),
+        'в docs/Тест-план.md нет «' . $reportChecks . ' проверок, ' . $reportScore . '/100»'
+    );
+    gate_check(
+        'счётчики: README — отчёт ' . $reportChecks . ' проверок',
+        str_contains($docReadme, 'проверок ' . $reportChecks),
+        'в tools/bitrix/README.md нет «проверок ' . $reportChecks . '»'
+    );
+    gate_check(
+        'счётчики: 01-context — отчёт ' . $reportChecks . ' проверок',
+        str_contains($docAi, $reportChecks . ' проверок')
+            && str_contains($docCompact, $reportChecks . ' проверок'),
+        'в 01-context/compact нет «' . $reportChecks . ' проверок»'
+    );
 }
 
 // 5. Зеркало: SHA-256 совпадает с копией в базе знаний.

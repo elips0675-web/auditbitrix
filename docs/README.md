@@ -35,7 +35,7 @@
 
 | Путь | Что это |
 |---|---|
-| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: 47/100, 73 проверки, 0 критичных |
+| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты собирают по нему 87 проверок, 47/100 |
 | `snapshot-2026-12-15\bitrix-snapshot\data\findings.json` | Машинный результат проверок |
 | `snapshot-2026-12-15\bitrix-snapshot\registry.csv`, `registry.md` | Реестр работ: 35 строк (17 находок + 18 ручных пунктов) |
 | `snapshot-2026-12-15\bitrix-snapshot\report.pdf` | Печать `report.html` через `make-pdf.php` (Chrome/Edge), 20 страниц |

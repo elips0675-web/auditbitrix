@@ -106,6 +106,20 @@ function elv_report_checks_shop(array $ctx): array
     $orders = is_array($shop['orders'] ?? null) ? $shop['orders'] : [];
     $ordersTable = !empty($orders['table']);
     $ordersTotal = (int)($orders['total'] ?? 0);
+    if (!$ordersTable) {
+        $checks[] = [
+            'id' => 'shop.orders_data',
+            'group' => 'Магазин',
+            'label' => 'Таблица заказов прочитана',
+            'value' => 'нет данных: таблица b_sale_order не найдена',
+            'ok' => false,
+            'severity' => 'info',
+            'status' => 'no_data',
+            'reason' => $hasSale
+                ? 'модуль sale установлен, но таблицы b_sale_order нет в схеме: нестандартное имя или таблицы ещё не созданы'
+                : 'модуль sale не установлен',
+        ];
+    }
     if ($ordersTable) {
         if ($ordersTotal === 0) {
             $checks[] = [
@@ -149,7 +163,9 @@ function elv_report_checks_shop(array $ctx): array
             'finding' => [
                 'title' => 'Заказы висят неоплаченными',
                 'object' => 'b_sale_order',
-                'evidence' => "PAYED = 'N', CANCELED = 'N', DATE_INSERT старше " . $unpaidDays . ' дней: ' . $unpaid,
+                'evidence' => "PAYED = 'N', CANCELED = 'N'"
+                    . (($orders['status_filter'] ?? true) ? ", статус не F (завершённые исключены)" : '')
+                    . ", DATE_INSERT старше " . $unpaidDays . ' дней: ' . $unpaid,
                 'recommendation' => 'Разобрать зависшие заказы: напомнить об оплате, отменить или перевести на счёт. Иначе склад резервирует товар, а выручка не приходит.',
                 'recheck' => 'Магазин → Заказы → фильтр «Не оплачен»',
             ],

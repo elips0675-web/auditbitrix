@@ -11,18 +11,22 @@ permissions:
 
 jobs:
   gate:
-    name: PHP 8.3, smoke и гейт
+    name: PHP ${{ matrix.php }}, smoke и гейт
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.1', '8.3', '8.4']
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: PHP 8.3
+      - name: PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           extensions: mbstring, curl, phar, openssl
           coverage: none
           tools: none
@@ -41,3 +45,151 @@ jobs:
       - name: Гейт
         # Зеркало базы знаний живёт только на рабочей машине, в CI его нет.
         run: php scripts/gate.php --no-mirror
+
+  tls-live:
+    name: Живой TLS (самоподписанный сертификат)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, curl, phar, openssl
+          coverage: none
+          tools: none
+
+      - name: Живой тест TLS
+        run: |
+          set -e
+          openssl req -x509 -newkey rsa:2048 -nodes -days 5 \
+            -keyout /tmp/k.pem -out /tmp/c.pem -subj "/CN=localhost" 2>/dev/null
+          openssl s_server -accept 8443 -cert /tmp/c.pem -key /tmp/k.pem -www \
+            >/tmp/s_server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if (echo > /dev/tcp/127.0.0.1/8443) 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          php tools/bitrix/check-external.php --url=https://localhost:8443/ \
+            --out=/tmp/external.json --timeout=5 --samples=1
+          php -r '
+            $d = json_decode(file_get_contents("/tmp/external.json"), true);
+            $t = $d["tls"] ?? [];
+            if (empty($t["ok"])) {
+                fwrite(STDERR, "tls.ok=false: " . json_encode($t, JSON_UNESCAPED_UNICODE) . "\n");
+                exit(1);
+            }
+            if (!isset($t["days_left"]) || $t["days_left"] > 5 || $t["days_left"] < 3) {
+                fwrite(STDERR, "days_left: " . json_encode($t, JSON_UNESCAPED_UNICODE) . "\n");
+                exit(1);
+            }
+            if (!empty($t["verified"])) {
+                fwrite(STDERR, "ожидали verified=false для самоподписанного\n");
+                exit(1);
+            }
+            echo "TLS OK, protocol=" . (string)($t["protocol"] ?? "?")
+                . ", days_left=" . $t["days_left"] . "\n";'
+
+  web-linux:
+    name: Веб-страница на Linux (proc_open)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, curl, phar, openssl
+          coverage: none
+          tools: none
+
+      - name: Снимок и отчёт из браузера на Linux
+        run: |
+          set -e
+          SITE=/tmp/elv-site
+          rm -rf "$SITE" /tmp/elv-audit-data
+          mkdir -p "$SITE/bitrix" "$SITE/local/php_interface" "$SITE/local/cache"
+          printf '<?php // main\n' > "$SITE/index.php"
+          printf '<?php // init\n' > "$SITE/local/php_interface/init.php"
+          printf '<?php // routes\n' > "$SITE/urlrewrite.php"
+          printf '<?php // rights\n' > "$SITE/.access.php"
+          php scripts/pack-web.php --out="$SITE"
+          sed -i "s/CHANGE_ME/e2e-test-key-123456/" "$SITE/elv-audit.php"
+
+          php -S 127.0.0.1:8099 -t "$SITE" >/tmp/php-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+
+          # Прямой веб-вызов инструмента — 404, а не данные.
+          for tool in export-meta.php export-runtime.php make-snapshot.php make-report.php check-external.php; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8099/elv-audit/tools/$tool")
+            if [ "$code" != "404" ]; then
+              echo "FAIL: $tool ответил $code вместо 404" >&2
+              exit 1
+            fi
+          done
+
+          # Вход по ключу с CSRF-токеном.
+          TOKEN=$(grep -o 'name="token" value="[^"]*"' /tmp/page.html | head -n 1 | sed 's/.*value="//;s/"//')
+          test -n "$TOKEN"
+          curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt \
+            -d "action=login" -d "token=$TOKEN" --data-urlencode "key=e2e-test-key-123456" \
+            http://127.0.0.1:8099/elv-audit.php -o /tmp/login.html
+          curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt \
+            http://127.0.0.1:8099/elv-audit.php -o /tmp/page2.html
+          grep -q 'name="do" value="snapshot"' /tmp/page2.html
+          TOKEN2=$(grep -o 'name="token" value="[^"]*"' /tmp/page2.html | head -n 1 | sed 's/.*value="//;s/"//')
+
+          # Снимок без БД, метаданных и runtime — в Linux-веб-процессе с proc_open.
+          curl -fsS --max-time 180 -c /tmp/cookies.txt -b /tmp/cookies.txt \
+            -d "do=snapshot" -d "token=$TOKEN2" \
+            -d "skip_db=1" -d "skip_meta=1" -d "skip_runtime=1" \
+            http://127.0.0.1:8099/elv-audit.php -o /tmp/snapshot.html
+          grep -q 'report.html' /tmp/snapshot.html
+
+          RUN_DIR=$(find /tmp/elv-audit-data/runs -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          test -n "$RUN_DIR"
+          test -s "$RUN_DIR/report.html"
+          test -s "$RUN_DIR/findings.json"
+          php -r '
+            $dir = $argv[1];
+            $meta = json_decode(file_get_contents($dir . "/meta.json"), true);
+            if (($meta["state"] ?? "") !== "done") {
+                fwrite(STDERR, "meta.state: " . json_encode($meta, JSON_UNESCAPED_UNICODE) . "\n");
+                exit(1);
+            }
+            if (($meta["runner"] ?? "") !== "spawn") {
+                fwrite(STDERR, "ожидали spawn (proc_open), получили: " . (string)($meta["runner"] ?? "") . "\n");
+                exit(1);
+            }
+            $f = json_decode(file_get_contents($dir . "/findings.json"), true);
+            if (empty($f["summary"]["checks"])) {
+                fwrite(STDERR, "в findings.json нет проверок\n");
+                exit(1);
+            }
+            echo "WEB OK: runner=spawn, checks=" . $f["summary"]["checks"] . "\n";' "$RUN_DIR"
+
+          # Скачивание отчёта после входа.
+          RUN_NAME=$(basename "$RUN_DIR")
+          curl -fsS -b /tmp/cookies.txt \
+            "http://127.0.0.1:8099/elv-audit.php?do=download&run=$RUN_NAME&file=report.html" \
+            -o /tmp/report.html
+          grep -q '<!doctype html>' /tmp/report.html
+
+      - name: Лог PHP-сервера при падении
+        if: failure()
+        run: cat /tmp/php-server.log /tmp/snapshot.html 2>/dev/null || true

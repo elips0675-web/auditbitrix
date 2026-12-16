@@ -5,6 +5,102 @@
 
 ---
 
+## 16.12.2026 — 14 пунктов внешних оценок: установка, веб-доступ, TLS, внешний контур, покрытие, CI
+
+**Было:** внешние оценки (`D:\Анализ info\161226\Анализ аудит сайта bitrix`, 5
+файлов, срез `ab12aa4`) дали 19 пунктов бэклога: неполная установка на сайт
+(P0), непроверенный Linux spawn (P0), разбор TLS в PHP 8 (P0), прямой
+веб-вызов инструментов (P0), ложные вердикты внешнего контура, TTFB с
+подключением, CSP как `warning`, неоплаченные заказы со статусом `F`,
+плейсхолдеры секретов по имени ключа, CSV-инъекция, жёсткие имена таблиц
+магазина, оценка без покрытия, расхождение счётчиков документов, CI только на
+PHP 8.3 и P2-пункты по инварианту `check()`, покрытию, WAF/CDN и AI-слою.
+
+**Сделано:**
+
+- Установка на сайт: `scripts/pack-web.php` собирает `elv-audit.php` + пять
+  инструментов + `report/*.php` в `elv-audit/tools/`; `elv-audit.php` проверяет
+  полноту набора и называет недостающие файлы; README описывает полный набор;
+  гейт собирает `pack-web.php` и подключает `make-snapshot.php`/`make-report.php`
+  в чистом процессе. В `meta.json` пишется `runner` (`spawn`/`inline`).
+- Веб-доступ: во всех шести инструментах (`export-meta.php`,
+  `export-runtime.php`, `make-report.php`, `check-external.php`,
+  `compare-reports.php`, `make-snapshot.php`) прямой вызов при `PHP_SAPI !==
+  'cli'` отдаёт 404; сравнение путей через `realpath(...) === realpath(__FILE__)`;
+  `elv-audit.php` называет недостающие файлы набора.
+- TLS: `elv_external_tls()` принимает `OpenSSLCertificate`, строку или ресурс;
+  при отказе разбора причина пишется в `reason`; протокол при `null` помечается
+  «версия не определена».
+- Внешний контур: точные вердикты путей (VCS по формату `HEAD`/`config`/
+  `entries`/`requires`, HTML не утечка; PHP — только не-HTML ответ с PHP-тега;
+  `.env` — непустой ответ с `KEY=VALUE`); массовые 403 без `exposed` →
+  `warning` «возможна блокировка WAF/CDN» (`paths.waf_suspected`); TTFB =
+  `STARTTRANSFER_TIME − PRETRANSFER_TIME`, отдельно `connect_ms`; стримовый
+  fallback помечен; `Content-Security-Policy` и `Referrer-Policy` — мягкие
+  (`info`), HSTS/nosniff/фреймы — `warning`; новые факты `static` (сжатие и
+  кеш статики), `seo` (`title`/`description`/`h1`/`canonical`/`alt`) и
+  `sitemap` (GET `/sitemap.xml`); проверки `http.static`, `http.seo`,
+  `http.sitemap`; всего восемь проверок `http.*`.
+- Магазин: `orders_unpaid` исключает завершённые заказы (статус `F`);
+  `elv_runtime_column_exists()` проверяет таблицу и колонку по фактической
+  схеме (`SHOW COLUMNS`), запасное имя журнала `b_sale_exchange_log_1c`,
+  при нестандартной схеме — `shop.orders_data` с причиной.
+- Секреты и реестр: плейсхолдеры в сканере проверяются по значению, имя ключа
+  не участвует; CSV-значения реестра, начинающиеся с `=`, `+`, `-`, `@`,
+  табуляции или CR, экранируются префиксом `'`.
+- Покрытие и AI: `summary.coverage` (`checked`/`total`/`no_data`/`not_checked`/
+  `not_applicable`), `domains` с проверками, баллами и статусами по доменам,
+  `ai_summary` в `findings.json` и `manifest.json`, вывод покрытия, доменов и
+  выжимки в `report.html`; `urlrewrite.php` и `.access.php` входят в снимок
+  (публичные файлы без секретов).
+- Покрытие по универсальному ТЗ: `runtime.db.variables` (16 переменных MySQL
+  по белому списку, `db.innodb_buffer`, `db.slow_log`), `runtime.tree.hygiene`
+  (права 777, дампы в корне, размеры кеша, свободное место — `tree.world_writable`,
+  `tree.dumps`, `tree.cache_size`, `tree.disk_free`), веб-настройки PHP
+  (`opcache`, `display_errors`, `session` — `php.opcache`, `php.display_errors`,
+  `php.session`; из CLI честно `no_data`), `runtime.core.hashes` (SHA-256 шести
+  ключевых файлов ядра — `core.hashes`).
+- Инвариант `ElvReportBuilder::check()`: `warning`/`critical` без карточки
+  находки бросает исключение, `info` без находки допустим.
+- CI: `.github/workflows/gate.yml` — матрица PHP 8.0, 8.1, 8.3, 8.4; задача
+  `tls-live` (`openssl s_server`, самоподписанный сертификат на 5 дней,
+  `days_left` 3–5, `verified=false`); задача `web-linux` (Ubuntu, `pack-web.php`,
+  `php -S`, 404 на прямой вызов инструментов, вход по ключу с CSRF, снимок с
+  `skip_db/skip_meta/skip_runtime`, `meta.state=done`, `meta.runner=spawn`,
+  `findings.json`, скачивание `report.html`).
+- Гейт: сверка счётчиков документов с одним источником — smoke (README, тест-план,
+  `project-context`), отчёт `87 проверок, 47/100` (README, тест-план, оба
+  `01-context`), пункты бэклога и шапка `Что доделать.txt` (P0/P1/P2), число
+  открытых пунктов в `test/ai-chat/01-context.txt` и `compact/01-context.txt`;
+  проверка непустого `ai_summary` в `findings.json` и набора «для сайта».
+- Документация: `tools\bitrix\README.md`, `README.md`, `docs\Тест-план.md`,
+  `project-context.md`, `ЧИТАЙ.md`, `templates\verify-checklist.md`,
+  `CHANGELOG.md` (0.6.1), `Что доделать.txt` (3 открытых пункта: 1×P0,
+  2×P1), `test\ai-chat\01-context.txt`, `test\ai-chat\compact\01-context.txt`;
+  снимки AI-чата пересобраны скриптами `make-test-snapshot.php` и
+  `make-compact-snapshot.php`.
+- Дымовой тест: 170 проверок (было 128).
+
+**Проверено:** `php -l` всех PHP-файлов инструментов и скриптов — 0 ошибок;
+smoke — 170/170; `scripts\mirror.php` — зеркало синхронизировано; гейт с
+зеркалом — exit 0, 70 проверок, 0 провалов; отчёт по эталонному снимку
+текущими инструментами — 87 проверок, 47/100, 36 в норме, 0 критичных,
+9 `warning`, 8 `info`, покрытие 55 из 87 (`no_data` 26, `not_checked` 5,
+`not_applicable` 1), 15 доменов, `ai_summary` заполнен; `pack-web.php` —
+чистое подключение набора; на диске эталонный снимок не перезаписывался
+(`report.html`/`findings.json` — прежние, 73 проверки).
+
+**Не проверено:** CI на GitHub (матрица 8.0/8.1/8.3/8.4, `tls-live`,
+`web-linux`) — workflow написан, коммит не запушен, success-прогона нет;
+Linux-сценарии `proc_open` вживую (включая таймаут, `kill -9 php-fpm`, большой
+архив) — локальный Docker-прогон не выполнялся; живой HTTPS-сайт — только
+`tls-live` после push; магазин на стенде с `sale`/`catalog` — стенда нет;
+повторный `check-external.php` на стенде 8081 после правки TTFB не запускался
+(стенд не трогали, логика проверена фикстурами); пересборка эталонного
+снимка — только с подтверждением владельца.
+
+---
+
 ## 16.12.2026 — проверки магазина `sale`/`catalog` на фикстурах
 
 **Было:** пункт 2 бэклога (P1): проверок магазина не было вовсе, а модулей

@@ -11,8 +11,11 @@
 
 Публикация: https://github.com/elips0675-web/auditbitrix, ветка `main`.
 CI — `.github/workflows/gate.yml`: `php -l`, smoke и гейт на push и pull
-request; зеркало базы знаний живёт только на рабочей машине, поэтому в CI гейт
-идёт с `--no-mirror`.
+request на матрице PHP 8.0, 8.1, 8.3, 8.4; зеркало базы знаний живёт только на
+рабочей машине, поэтому в CI гейт идёт с `--no-mirror`. Отдельные задачи
+`tls-live` (живой TLS на `openssl s_server` с самоподписанным сертификатом) и
+`web-linux` (веб-страница `elv-audit.php` на Linux с `proc_open`) написаны и
+ожидают push-прогона на GitHub.
 
 ## Вход
 
@@ -31,23 +34,24 @@ request; зеркало базы знаний живёт только на ра�
 |---|---|
 | `tools\bitrix\make-snapshot.php` | сборка снимка: код, DDL, метаданные, runtime, архив, отчёт |
 | `tools\bitrix\export-meta.php` | метаданные: ядро, модули, инфоблоки, HL-блоки, сайты, шаблоны |
-| `tools\bitrix\export-runtime.php` | настройки: опции, галки безопасности, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события |
-| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
+| `tools\bitrix\export-runtime.php` | настройки: опции, галки безопасности, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события, магазин, `SHOW VARIABLES`, гигиена дерева, веб-настройки PHP, хеши ядра |
+| `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, покрытие, домены, `ai_summary`, оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\report\` | провайдеры проверок: реестр `providers.php` и `checks-*.php` по доменам |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов: новые, закрытые и оставшиеся находки, оценка, проверки |
-| `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
+| `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json` |
 | `tools\bitrix\make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge |
-| `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера |
+| `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` в `meta.json` |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows-сервере без командной строки |
-| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, живое дерево, реестр, сравнение |
+| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, живое дерево, магазин, внешний контур, реестр, сравнение, guard'ы CLI |
 | `tools\bitrix\README.md` | полная документация: опции, состав архива, формат данных, проверки |
 | `scripts\gate.php`, `gate.bat` | гейт: состав, `php -l`, smoke, отчёт, сверка зеркала |
 | `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия и SHA-256, `--check` без записи |
+| `scripts\pack-web.php` | сборка установочного набора для сайта: `elv-audit.php` + инструменты + `report/*.php` в `elv-audit/tools/` |
 | `scripts\make-test-snapshot.php` | снимок кода и документации для AI-чата в `test\ai-chat` (тематические `.txt` + `ALL-IN-ONE.txt`) |
 | `scripts\make-compact-snapshot.php` | компактная версия того же снимка в `test\ai-chat\compact` (пять файлов, 433 КБ) |
 | `docs\` | карта документации, workflow, грабли, бриф, тест-план, архив |
 | `templates\verify-checklist.md` | чек-лист проверки до/после правки |
-| `snapshot-2026-12-15\bitrix-snapshot` | эталонный снимок стенда 04 (Битрикс 26.150.0): 47/100, 73 проверки, 0 критичных |
+| `snapshot-2026-12-15\bitrix-snapshot` | эталонный снимок стенда 04 (Битрикс 26.150.0): на диске 47/100, 73 проверки, 0 критичных; текущие инструменты собирают по нему 87 проверок, 47/100 (сам файл не перезаписывался) |
 | `Что доделать.txt` | открытые пункты P0–P2 |
 | `Что сделано.txt` | журнал: что сделано, чем проверено, что не проверено |
 
@@ -65,7 +69,8 @@ php tools\bitrix\make-snapshot.php --docroot="D:\bitrix doker\www" --out=%TEMP%\
 php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot
 ```
 
-Внешний контур отдельно: TLS, редирект, заголовки, служебные пути, TTFB.
+Внешний контур отдельно: TLS, редирект, заголовки, служебные пути, TTFB,
+статика, SEO и sitemap.
 
 ```bat
 php tools\bitrix\check-external.php --url=https://site.example/ ^
@@ -114,14 +119,25 @@ scripts\gate.bat
 - **Индексация** — `robots.txt` по группам User-agent (закрыт ли сайт для
   `*`/Yandex/Google, а не для случайного BadBot), админка, карта сайта.
 - **Файлы и веб-сервер** — корневой и `upload/.htaccess`, PHP в `upload/`,
-  `Options -Indexes`, HTTPS-редирект, `LimitRequestBody`.
-- **Настройки PHP** — `.settings.php`, отладка, cookie, локальная/удалённая БД.
+  `Options -Indexes`, HTTPS-редирект, `LimitRequestBody`; гигиена дерева —
+  права 777, дампы в корне, размеры кеша, свободное место.
+- **Настройки PHP** — `.settings.php`, отладка, cookie, локальная/удалённая БД;
+  для веб-сбора — OPcache, `display_errors`, cookie сессии.
 - **Агенты и события** — выключенные, падающие, режим cron, дубли обработчиков.
 - **Кеш, шаблон, БД** — объединение CSS/JS, `.default` как норма, таблицы в
-  DDL, отсутствие `INSERT INTO`.
-- **Внешний контур** — сертификат TLS и срок, редирект HTTP→HTTPS,
-  защитные заголовки, коды 12 служебных путей (`.git`, `.env`, `init.php`, …)
-  и TTFB; снимается отдельным скриптом по URL.
+  DDL, отсутствие `INSERT INTO`, размеры БД, очередь `b_event`, администраторы
+  без входа, переменные MySQL (буфер InnoDB, slow log), хеши ядра.
+- **Магазин** — модули `sale`/`catalog`, заказы и неоплаченные, платёжные
+  системы, доставка, товары и цены, журнал обмена с 1С; без магазина —
+  `not_applicable`, а не «чисто».
+- **Внешний контур** — 8 проверок по URL: сертификат TLS и срок, редирект
+  HTTP→HTTPS, защитные заголовки, коды 12 служебных путей (`.git`, `.env`,
+  `init.php`, …) с пометкой возможной блокировки WAF/CDN, TTFB без времени
+  подключения, сжатие/кеш статики, SEO-теги главной и доступность sitemap.
+- **Покрытие и выжимка** — рядом с оценкой видно, сколько проверок покрыто
+  (`pass`/`warning`/`critical`), сколько `no_data`/`not_checked`/
+  `not_applicable`, баллы и покрытие по доменам, а `ai_summary` даёт краткий
+  текст фактов для ИИ-разбора.
 - **Ручной чек-лист и блок «Не проверялось»** — 18 пунктов по четырём слоям
   (инфраструктура, ядро и код, интеграции, безопасность и данные): что
   смотреть, где, норма, причина и отметка; плюс короткий список того, что
@@ -161,6 +177,6 @@ JSON, `SCRIPT_NAME` вместо `PHP_SELF`.
 Инструмент — срез конфигурации, а не полный аудит. Сервер, тюнинг БД, бэкапы,
 интеграции и нагрузка остаются ручными: отчёт печатает их в
 разделе «Ручной чек-лист» и кратко в блоке «Не проверялось». Внешний контур
-(TLS, заголовки, TTFB) автоматизирован, но требует сборки с `--url=`: без него
-пять проверок `http.*` дают `no_data`. Подробнее —
-`tools\bitrix\README.md`, раздел «Ограничения».
+(TLS, заголовки, служебные пути, TTFB, статика, SEO, sitemap) автоматизирован,
+но требует сборки с `--url=`: без него восемь проверок `http.*` дают `no_data`.
+Подробнее — `tools\bitrix\README.md`, раздел «Ограничения».

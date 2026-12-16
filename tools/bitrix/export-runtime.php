@@ -307,6 +307,28 @@ function elv_runtime_count(\CDatabase $DB, string $table, string $where = ''): ?
 }
 
 /**
+ * Есть ли колонка у таблицы. Схема разных версий sale/catalog отличается,
+ * поэтому перед запросом проверяется фактический состав таблицы, а не
+ * предполагается по имени.
+ */
+function elv_runtime_column_exists(\CDatabase $DB, string $table, string $column): bool
+{
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $table) || !preg_match('/^[A-Za-z0-9_]+$/', $column)) {
+        return false;
+    }
+    try {
+        $rs = $DB->Query("SHOW COLUMNS FROM " . $table . " LIKE '" . $column . "'");
+        if ($rs && $rs->Fetch()) {
+            return true;
+        }
+    } catch (Throwable $e) {
+        return false;
+    }
+
+    return false;
+}
+
+/**
  * Политика безопасности группы: только требования, без пользователей.
  *
  * @return array<string,mixed>|null
@@ -700,13 +722,96 @@ function elv_runtime_dbconn(string $docroot): array
 function elv_runtime_php_process(): array
 {
     $sapi = (string)PHP_SAPI;
-
-    return [
+    $isWeb = !in_array($sapi, ['cli', 'phpdbg'], true);
+    $out = [
         'sapi' => $sapi,
         'version' => PHP_VERSION,
         'version_id' => PHP_VERSION_ID,
-        'is_web' => !in_array($sapi, ['cli', 'phpdbg'], true),
+        'is_web' => $isWeb,
     ];
+    if (!$isWeb) {
+        // Веб-настройки из CLI недостоверны: php.ini, OPcache и сессии у
+        // веб-процесса могут быть другими. Отчёт честно покажет no_data.
+        return $out;
+    }
+    $toBool = static function (string $name): bool {
+        return filter_var((string)ini_get($name), FILTER_VALIDATE_BOOLEAN);
+    };
+    $opcacheLoaded = function_exists('opcache_get_status') || extension_loaded('Zend OPcache');
+    $opcache = [
+        'available' => $opcacheLoaded,
+        'enabled' => $toBool('opcache.enable'),
+        'memory_used_bytes' => null,
+        'memory_free_bytes' => null,
+        'wasted_percentage' => null,
+        'hit_rate' => null,
+    ];
+    if (function_exists('opcache_get_status')) {
+        $status = @opcache_get_status(false);
+        if (is_array($status)) {
+            if (!empty($status['opcache_enabled'])) {
+                $opcache['enabled'] = true;
+            }
+            $memory = is_array($status['memory_usage'] ?? null) ? $status['memory_usage'] : [];
+            if (isset($memory['used_memory'])) {
+                $opcache['memory_used_bytes'] = (int)$memory['used_memory'];
+            }
+            if (isset($memory['free_memory'])) {
+                $opcache['memory_free_bytes'] = (int)$memory['free_memory'];
+            }
+            if (isset($memory['current_wasted_percentage'])) {
+                $opcache['wasted_percentage'] = round((float)$memory['current_wasted_percentage'], 1);
+            }
+            $stats = is_array($status['opcache_statistics'] ?? null) ? $status['opcache_statistics'] : [];
+            if (isset($stats['hit_rate'])) {
+                $opcache['hit_rate'] = round((float)$stats['hit_rate'], 1);
+            }
+        }
+    }
+    $out['opcache'] = $opcache;
+    $out['display_errors'] = (string)ini_get('display_errors');
+    $out['session'] = [
+        'save_path' => (string)ini_get('session.save_path'),
+        'cookie_httponly' => $toBool('session.cookie_httponly'),
+        'cookie_secure' => $toBool('session.cookie_secure'),
+        'use_only_cookies' => $toBool('session.use_only_cookies'),
+        'use_strict_mode' => $toBool('session.use_strict_mode'),
+    ];
+
+    return $out;
+}
+
+/**
+ * SHA-256 ключевых файлов ядра: по ним видно подмену/изменение ядра и
+ * можно сравнить два снимка или с эталоном того же релиза.
+ *
+ * @return array{files:array<string,string>,collected:int,missing:list<string>}
+ */
+function elv_runtime_core_hashes(string $docroot): array
+{
+    $relative = [
+        'bitrix/modules/main/classes/general/version.php',
+        'bitrix/modules/main/include.php',
+        'bitrix/modules/main/classes/general/main.php',
+        'bitrix/modules/main/tools.php',
+        'bitrix/modules/main/classes/general/module.php',
+        'bitrix/php_interface/dbconn.php',
+    ];
+    $files = [];
+    $missing = [];
+    foreach ($relative as $rel) {
+        $path = $docroot . '/' . $rel;
+        if (is_file($path) && is_readable($path)) {
+            $hash = @hash_file('sha256', $path);
+            if (is_string($hash) && $hash !== '') {
+                $files[$rel] = $hash;
+                continue;
+            }
+        }
+        $missing[] = $rel;
+    }
+
+    return ['files' => $files, 'collected' => count($files), 'missing' => $missing];
 }
 
 /**
@@ -1038,6 +1143,196 @@ function elv_runtime_event_queue(\CDatabase $DB, int $olderThanHours = 24): arra
 }
 
 /**
+ * Переменные MySQL, важные для производительности (только SHOW VARIABLES):
+ * буферы InnoDB/MyISAM, slow log, лимиты соединений. Значения не содержат
+ * секретов и логинов.
+ *
+ * @return array{available:bool,variables:array<string,string>,innodb_buffer_pool_bytes:?int,key_buffer_bytes:?int,slow_query_log:?bool,long_query_time:?float,max_connections:?int,sql_mode:string,error:?string}
+ */
+function elv_runtime_db_variables(\CDatabase $DB): array
+{
+    $wanted = [
+        'version' => true,
+        'innodb_buffer_pool_size' => true,
+        'key_buffer_size' => true,
+        'max_connections' => true,
+        'slow_query_log' => true,
+        'long_query_time' => true,
+        'tmp_table_size' => true,
+        'max_heap_table_size' => true,
+        'sort_buffer_size' => true,
+        'join_buffer_size' => true,
+        'max_allowed_packet' => true,
+        'sql_mode' => true,
+        'character_set_server' => true,
+        'collation_server' => true,
+        'query_cache_type' => true,
+        'wait_timeout' => true,
+    ];
+    $out = [
+        'available' => false,
+        'variables' => [],
+        'innodb_buffer_pool_bytes' => null,
+        'key_buffer_bytes' => null,
+        'slow_query_log' => null,
+        'long_query_time' => null,
+        'max_connections' => null,
+        'sql_mode' => '',
+        'error' => null,
+    ];
+    try {
+        $rs = $DB->Query('SHOW VARIABLES');
+        if (!$rs) {
+            throw new RuntimeException('SHOW VARIABLES не выполнен');
+        }
+        while ($row = $rs->Fetch()) {
+            $name = strtolower((string)($row['Variable_name'] ?? ($row['variable_name'] ?? '')));
+            if ($name !== '' && isset($wanted[$name])) {
+                $out['variables'][$name] = (string)($row['Value'] ?? ($row['value'] ?? ''));
+            }
+        }
+        $out['available'] = true;
+        $vars = $out['variables'];
+        if (isset($vars['innodb_buffer_pool_size']) && is_numeric($vars['innodb_buffer_pool_size'])) {
+            $out['innodb_buffer_pool_bytes'] = (int)$vars['innodb_buffer_pool_size'];
+        }
+        if (isset($vars['key_buffer_size']) && is_numeric($vars['key_buffer_size'])) {
+            $out['key_buffer_bytes'] = (int)$vars['key_buffer_size'];
+        }
+        if (isset($vars['slow_query_log'])) {
+            $out['slow_query_log'] = in_array(strtolower($vars['slow_query_log']), ['on', '1', 'true'], true);
+        }
+        if (isset($vars['long_query_time']) && is_numeric($vars['long_query_time'])) {
+            $out['long_query_time'] = (float)$vars['long_query_time'];
+        }
+        if (isset($vars['max_connections']) && is_numeric($vars['max_connections'])) {
+            $out['max_connections'] = (int)$vars['max_connections'];
+        }
+        $out['sql_mode'] = (string)($vars['sql_mode'] ?? '');
+    } catch (Throwable $e) {
+        $out['error'] = $e->getMessage();
+    }
+
+    return $out;
+}
+
+/**
+ * Гигиена живого дерева вне снимка: права 777, дампы/архивы в корне,
+ * размеры кешей и свободное место на диске.
+ *
+ * @return array{world_writable:list<string>,world_writable_truncated:bool,dumps:list<array{name:string,bytes:int}>,dumps_truncated:bool,cache:array<string,array{bytes:int,files:int,truncated:bool}>,cache_total_bytes:int,disk_free_bytes:?int,disk_total_bytes:?int,disk_free_percent:?float}
+ */
+function elv_runtime_tree_hygiene(string $docroot, int $maxCacheFiles = 50000): array
+{
+    $out = [
+        'world_writable' => [],
+        'world_writable_truncated' => false,
+        'dumps' => [],
+        'dumps_truncated' => false,
+        'cache' => [],
+        'cache_total_bytes' => 0,
+        'disk_free_bytes' => null,
+        'disk_total_bytes' => null,
+        'disk_free_percent' => null,
+    ];
+    // 1. Права с битом записи для всех (0002): корень, upload, local, bitrix —
+    //    первый уровень; глубже сканировать слишком дорого для большого сайта.
+    $scanDirs = ['', 'upload', 'local', 'bitrix'];
+    foreach ($scanDirs as $dir) {
+        $base = $dir === '' ? $docroot : $docroot . '/' . $dir;
+        if (!is_dir($base)) {
+            continue;
+        }
+        $entries = @scandir($base);
+        if (!is_array($entries)) {
+            continue;
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $base . '/' . $entry;
+            $perms = @fileperms($path);
+            if ($perms !== false && ($perms & 0002) !== 0) {
+                $out['world_writable'][] = ($dir === '' ? '' : $dir . '/') . $entry;
+                if (count($out['world_writable']) >= 50) {
+                    $out['world_writable_truncated'] = true;
+                    break 2;
+                }
+            }
+        }
+    }
+    // 2. Дампы и архивы в корне сайта (веб-доступны, если не закрыты правилами).
+    $dumpPattern = '/\.(?:sql|sql\.gz|sql\.bz2|dump|bak|zip|tar|tar\.gz|tgz|rar|7z|gz)$/i';
+    $entries = @scandir($docroot);
+    if (is_array($entries)) {
+        foreach ($entries as $entry) {
+            $path = $docroot . '/' . $entry;
+            if ($entry === '.' || $entry === '..' || !is_file($path)) {
+                continue;
+            }
+            if (preg_match($dumpPattern, $entry) === 1) {
+                $out['dumps'][] = ['name' => $entry, 'bytes' => (int)@filesize($path)];
+                if (count($out['dumps']) >= 100) {
+                    $out['dumps_truncated'] = true;
+                    break;
+                }
+            }
+        }
+    }
+    // 3. Размеры штатных каталогов кеша.
+    $cacheDirs = [
+        'bitrix/cache',
+        'bitrix/managed_cache',
+        'bitrix/stack_cache',
+        'local/cache',
+        'local/managed_cache',
+    ];
+    $budget = max(1, $maxCacheFiles);
+    foreach ($cacheDirs as $rel) {
+        $path = $docroot . '/' . $rel;
+        if (!is_dir($path)) {
+            continue;
+        }
+        $info = ['bytes' => 0, 'files' => 0, 'truncated' => false];
+        try {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($iterator as $file) {
+                if ($budget <= 0) {
+                    $info['truncated'] = true;
+                    break;
+                }
+                $info['files']++;
+                $budget--;
+                if ($file->isFile()) {
+                    $info['bytes'] += (int)$file->getSize();
+                }
+            }
+        } catch (Throwable $e) {
+            $info['truncated'] = true;
+        }
+        $out['cache'][$rel] = $info;
+        $out['cache_total_bytes'] += $info['bytes'];
+    }
+    // 4. Свободное место на диске.
+    $free = @disk_free_space($docroot);
+    $total = @disk_total_space($docroot);
+    if (is_float($free) || is_int($free)) {
+        $out['disk_free_bytes'] = (int)$free;
+    }
+    if (is_float($total) || is_int($total)) {
+        $out['disk_total_bytes'] = (int)$total;
+    }
+    if ($out['disk_free_bytes'] !== null && $out['disk_total_bytes'] !== null && $out['disk_total_bytes'] > 0) {
+        $out['disk_free_percent'] = round($out['disk_free_bytes'] / $out['disk_total_bytes'] * 100, 1);
+    }
+
+    return $out;
+}
+
+/**
  * Администраторы (группа 1): кто ни разу не входил и кто не заходил давно.
  *
  * Логины и e-mail не выгружаются — только ID и давность входа в днях.
@@ -1108,13 +1403,17 @@ function elv_runtime_shop(\CDatabase $DB, int $unpaidDays = 7, int $exchangeStal
     ];
 
     // 1. Заказы: сколько, когда последний, сколько висит неоплаченными.
+    //    Завершённый заказ с PAYED='N' — норма для оплаты при получении,
+    //    поэтому статус F исключается, если колонка STATUS_ID есть в схеме.
     if (elv_runtime_count($DB, 'b_sale_order') !== null) {
         $out['orders']['table'] = true;
+        $hasStatus = elv_runtime_column_exists($DB, 'b_sale_order', 'STATUS_ID');
         try {
             $rs = $DB->Query(
                 'SELECT COUNT(*) AS TOTAL, MAX(DATE_INSERT) AS LAST_DATE, '
                 . "COALESCE(SUM(CASE WHEN DATE_INSERT >= DATE_SUB(NOW(), INTERVAL 30 DAY) THEN 1 ELSE 0 END), 0) AS LAST_30, "
                 . "COALESCE(SUM(CASE WHEN PAYED = 'N' AND CANCELED = 'N' "
+                . ($hasStatus ? "AND (STATUS_ID IS NULL OR STATUS_ID <> 'F') " : '')
                 . "AND DATE_INSERT < DATE_SUB(NOW(), INTERVAL " . max(1, $unpaidDays) . " DAY) THEN 1 ELSE 0 END), 0) AS UNPAID, "
                 . "COALESCE(SUM(CASE WHEN CANCELED = 'Y' THEN 1 ELSE 0 END), 0) AS CANCELED "
                 . 'FROM b_sale_order'
@@ -1125,6 +1424,7 @@ function elv_runtime_shop(\CDatabase $DB, int $unpaidDays = 7, int $exchangeStal
                 $out['orders']['last_30_days'] = (int)($row['LAST_30'] ?? 0);
                 $out['orders']['unpaid'] = (int)($row['UNPAID'] ?? 0);
                 $out['orders']['canceled'] = (int)($row['CANCELED'] ?? 0);
+                $out['orders']['status_filter'] = $hasStatus;
             }
         } catch (Throwable $e) {
             $out['orders']['error'] = $e->getMessage();
@@ -1135,14 +1435,20 @@ function elv_runtime_shop(\CDatabase $DB, int $unpaidDays = 7, int $exchangeStal
     if (elv_runtime_count($DB, 'b_sale_pay_system') !== null) {
         $out['pay_systems']['table'] = true;
         try {
+            $hasActive = elv_runtime_column_exists($DB, 'b_sale_pay_system', 'ACTIVE');
             $rs = $DB->Query(
                 "SELECT COUNT(*) AS TOTAL, "
-                . "COALESCE(SUM(CASE WHEN ACTIVE = 'Y' THEN 1 ELSE 0 END), 0) AS ACTIVE "
+                . ($hasActive
+                    ? "COALESCE(SUM(CASE WHEN ACTIVE = 'Y' THEN 1 ELSE 0 END), 0) AS ACTIVE "
+                    : 'NULL AS ACTIVE ')
                 . 'FROM b_sale_pay_system'
             );
             if ($rs && ($row = $rs->Fetch())) {
                 $out['pay_systems']['total'] = (int)($row['TOTAL'] ?? 0);
-                $out['pay_systems']['active'] = (int)($row['ACTIVE'] ?? 0);
+                $out['pay_systems']['active'] = $hasActive ? (int)($row['ACTIVE'] ?? 0) : 0;
+            }
+            if (!$hasActive) {
+                $out['pay_systems']['error'] = 'колонка ACTIVE отсутствует в схеме';
             }
         } catch (Throwable $e) {
             $out['pay_systems']['error'] = $e->getMessage();
@@ -1156,14 +1462,20 @@ function elv_runtime_shop(\CDatabase $DB, int $unpaidDays = 7, int $exchangeStal
         }
         $out['delivery']['table'] = $deliveryTable;
         try {
+            $hasActive = elv_runtime_column_exists($DB, $deliveryTable, 'ACTIVE');
             $rs = $DB->Query(
                 'SELECT COUNT(*) AS TOTAL, '
-                . "COALESCE(SUM(CASE WHEN ACTIVE = 'Y' THEN 1 ELSE 0 END), 0) AS ACTIVE "
+                . ($hasActive
+                    ? "COALESCE(SUM(CASE WHEN ACTIVE = 'Y' THEN 1 ELSE 0 END), 0) AS ACTIVE "
+                    : 'NULL AS ACTIVE ')
                 . 'FROM ' . $deliveryTable
             );
             if ($rs && ($row = $rs->Fetch())) {
                 $out['delivery']['total'] = (int)($row['TOTAL'] ?? 0);
-                $out['delivery']['active'] = (int)($row['ACTIVE'] ?? 0);
+                $out['delivery']['active'] = $hasActive ? (int)($row['ACTIVE'] ?? 0) : 0;
+            }
+            if (!$hasActive) {
+                $out['delivery']['error'] = 'колонка ACTIVE отсутствует в схеме';
             }
         } catch (Throwable $e) {
             $out['delivery']['error'] = $e->getMessage();
@@ -1186,10 +1498,23 @@ function elv_runtime_shop(\CDatabase $DB, int $unpaidDays = 7, int $exchangeStal
 
     // 5. Обмен с 1С: журнал сделок sale. Нет таблицы — обмен не логируется,
     // это не дефект, поэтому в отчёте будет not_applicable, а не warning.
-    if (elv_runtime_count($DB, 'b_sale_exchange_log') !== null) {
+    foreach (['b_sale_exchange_log', 'b_sale_exchange_log_1c'] as $exchangeTable) {
+        if (elv_runtime_count($DB, $exchangeTable) === null) {
+            continue;
+        }
         $out['exchange']['table'] = true;
+        $out['exchange']['name'] = $exchangeTable;
         try {
-            $rs = $DB->Query('SELECT COUNT(*) AS CNT, MAX(TIMESTAMP_X) AS LAST_DATE FROM b_sale_exchange_log');
+            $dateColumn = elv_runtime_column_exists($DB, $exchangeTable, 'TIMESTAMP_X')
+                ? 'TIMESTAMP_X'
+                : (elv_runtime_column_exists($DB, $exchangeTable, 'DATE_INSERT') ? 'DATE_INSERT' : null);
+            if ($dateColumn === null) {
+                $out['exchange']['error'] = 'нет колонки даты последней записи (TIMESTAMP_X/DATE_INSERT)';
+                break;
+            }
+            $rs = $DB->Query(
+                'SELECT COUNT(*) AS CNT, MAX(' . $dateColumn . ') AS LAST_DATE FROM ' . $exchangeTable
+            );
             if ($rs && ($row = $rs->Fetch())) {
                 $out['exchange']['rows'] = (int)($row['CNT'] ?? 0);
                 $out['exchange']['last_date'] = ($row['LAST_DATE'] ?? null) === null ? null : (string)$row['LAST_DATE'];
@@ -1197,6 +1522,7 @@ function elv_runtime_shop(\CDatabase $DB, int $unpaidDays = 7, int $exchangeStal
         } catch (Throwable $e) {
             $out['exchange']['error'] = $e->getMessage();
         }
+        break;
     }
 
     return $out;
@@ -1562,9 +1888,11 @@ function elv_bitrix_export_runtime(string $docroot): array
         'exposed' => elv_runtime_exposed_paths($docroot),
         'code' => elv_runtime_code_scan($docroot),
         'init' => elv_runtime_init_files($docroot),
+        'hygiene' => elv_runtime_tree_hygiene($docroot),
     ];
     $result['php'] = elv_runtime_php_process();
     $result['core'] = elv_runtime_core($docroot);
+    $result['core']['hashes'] = elv_runtime_core_hashes($docroot);
     $result['settings_php'] = elv_runtime_settings_php($docroot);
     $result['dbconn'] = elv_runtime_dbconn($docroot);
 
@@ -1573,6 +1901,7 @@ function elv_bitrix_export_runtime(string $docroot): array
         'size' => elv_runtime_db_size($DB),
         'event_queue' => elv_runtime_event_queue($DB),
         'admins' => elv_runtime_admins($DB),
+        'variables' => elv_runtime_db_variables($DB),
     ];
 
     // 6c. Магазин: заказы, оплата, доставка, каталог и журнал обмена с 1С.
@@ -1690,6 +2019,10 @@ function elv_bitrix_export_runtime_cli(array $argv): int
     return 0;
 }
 
-if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     exit(elv_bitrix_export_runtime_cli($argv ?? []));
 }

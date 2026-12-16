@@ -349,6 +349,10 @@ function elv_bitrix_export_args(array $argv): array
 
 // Точка входа: выполняется только при прямом запуске, не при include.
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     $args = elv_bitrix_export_args($argv ?? []);
     $docroot = $args['docroot'] ?: ($_SERVER['DOCUMENT_ROOT'] ?? getcwd());
     try {

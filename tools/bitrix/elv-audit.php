@@ -6,7 +6,8 @@ declare(strict_types=1);
  * elv-audit.php — снимок и отчёт по сайту 1С-Битрикс «одной кнопкой» из браузера.
  *
  * Кладётся в корень сайта, рядом с index.php. Инструменты — в elv-audit/tools/
- * (make-snapshot.php, make-report.php, export-meta.php, export-runtime.php).
+ * (make-snapshot.php, make-report.php, check-external.php, export-meta.php,
+ * export-runtime.php и report/ с провайдерами проверок).
  *
  * Что делает страница:
  *   «Сделать снимок» — запускает make-snapshot.php, показывает журнал, кладёт
@@ -372,15 +373,17 @@ function elv_audit_inline(string $script, array $args): int
 }
 
 /** Общий запуск: сначала отдельным процессом, иначе внутри страницы. */
-function elv_audit_run_tool(string $script, array $args, string $cwd): int
+function elv_audit_run_tool(string $script, array $args, string $cwd, ?string &$runner = null): int
 {
     $php = elv_audit_php_cli();
     if ($php !== null) {
         $code = elv_audit_spawn($php, $script, $args, $cwd);
         if ($code !== null) {
+            $runner = 'spawn';
             return $code;
         }
     }
+    $runner = 'inline';
     return elv_audit_inline($script, $args);
 }
 
@@ -519,11 +522,36 @@ $toolCandidates[] = $siteRoot . '/tools/bitrix';
 $toolCandidates[] = elv_audit_norm(dirname($siteRoot)) . '/elv-audit/tools';
 $toolCandidates[] = elv_audit_norm(dirname($siteRoot)) . '/tools/bitrix';
 $toolCandidates[] = __DIR__ . '/elv-audit/tools';
+$requiredTools = [
+    'make-snapshot.php',
+    'make-report.php',
+    'check-external.php',
+    'export-meta.php',
+    'export-runtime.php',
+    'report/providers.php',
+];
+$toolsMissing = [];
 foreach ($toolCandidates as $candidate) {
     $candidate = elv_audit_norm($candidate);
-    if (is_file($candidate . '/make-snapshot.php') && is_file($candidate . '/make-report.php')) {
+    if (!is_file($candidate . '/make-snapshot.php')) {
+        continue;
+    }
+    $missing = [];
+    foreach ($requiredTools as $required) {
+        if (!is_file($candidate . '/' . $required)) {
+            $missing[] = $required;
+        }
+    }
+    if (is_dir($candidate . '/report') && (glob($candidate . '/report/checks-*.php') ?: []) === []) {
+        $missing[] = 'report/checks-*.php';
+    }
+    if ($missing === []) {
         $toolsDir = $candidate;
+        $toolsMissing = [];
         break;
+    }
+    if ($toolsMissing === []) {
+        $toolsMissing = $missing;
     }
 }
 
@@ -732,7 +760,9 @@ if ($logged && $method === 'POST' && in_array($postDo, ['snapshot', 'report'], t
     if (!hash_equals($csrf, (string)($_POST['token'] ?? ''))) {
         $error = 'Страница устарела. Обновите её и повторите.';
     } elseif ($toolsDir === '') {
-        $error = 'Не найдены инструменты. Положите make-snapshot.php и make-report.php в elv-audit/tools/.';
+        $error = $toolsMissing !== []
+            ? 'В elv-audit/tools/ не хватает файлов: ' . implode(', ', $toolsMissing) . '.'
+            : 'Не найдены инструменты. Скопируйте каталог tools/bitrix в elv-audit/tools/.';
     } elseif ($runsDir === '' || !is_dir($runsDir) || !is_writable($runsDir)) {
         $error = 'Папка результатов недоступна для записи.';
     } else {
@@ -891,6 +921,7 @@ if ($action !== null) {
         @flush();
 
         $exitCode = 1;
+        $runner = null;
         try {
             if ($kind === 'snapshot') {
                 $args = [
@@ -922,7 +953,7 @@ if ($action !== null) {
                         $args[] = $flag;
                     }
                 }
-                $exitCode = elv_audit_run_tool($toolsDir . '/make-snapshot.php', $args, $toolsDir);
+                $exitCode = elv_audit_run_tool($toolsDir . '/make-snapshot.php', $args, $toolsDir, $runner);
                 if ($exitCode === 0) {
                     elv_audit_finalize_snapshot($runPath);
                 }
@@ -931,7 +962,8 @@ if ($action !== null) {
                 $exitCode = elv_audit_run_tool(
                     $toolsDir . '/make-report.php',
                     ['--snapshot=' . $payload],
-                    $toolsDir
+                    $toolsDir,
+                    $runner
                 );
                 foreach (['report.html' => 'report.html', 'findings.json' => 'data/findings.json'] as $to => $from) {
                     if (is_file($payload . '/' . $from)) {
@@ -948,6 +980,9 @@ if ($action !== null) {
 
         $meta = elv_audit_json($runPath . '/meta.json') ?? $meta;
         $findings = elv_audit_json($runPath . '/findings.json');
+        if ($runner !== null) {
+            $meta['runner'] = $runner;
+        }
         $meta['state'] = $exitCode === 0 ? 'done' : 'failed';
         $meta['code'] = $exitCode;
         $meta['finished'] = date('c');

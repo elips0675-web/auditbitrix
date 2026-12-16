@@ -457,5 +457,9 @@ function elv_compare_main(array $argv): int
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     exit(elv_compare_main($argv ?? []));
 }

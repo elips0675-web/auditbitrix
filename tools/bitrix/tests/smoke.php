@@ -90,6 +90,9 @@ file_put_contents($site . '/local/tmp/x.tmp', 'tmp');
 file_put_contents($site . '/upload/big.php', 'php');
 file_put_contents($site . '/.env', 'SECRET=1');
 file_put_contents($site . '/index.php', 'public');
+file_put_contents($site . '/urlrewrite.php', "<?php // маршруты\n");
+file_put_contents($site . '/.access.php', "<?php // права root\n");
+file_put_contents($site . '/local/.access.php', "<?php // права local\n");
 file_put_contents($site . '/elv-audit.php', "<?php const ELV_AUDIT_KEY = 'smoke-test-key';\n");
 file_put_contents($site . '/elv-audit/tools/make-snapshot.php', 'tool');
 
@@ -101,7 +104,6 @@ $code = elv_snapshot_main([
     '--skip-db',
     '--skip-meta',
     '--skip-runtime',
-    '--no-report',
 ]);
 smoke_check('снимок собран', $code === 0 && is_file($archive), 'код ' . $code);
 
@@ -123,6 +125,9 @@ smoke_check('.env не попал', !str_contains($joined, '/.env'));
 smoke_check('upload не попал', !str_contains($joined, '/upload/'));
 smoke_check('elv-audit.php не попал', !str_contains($joined, '/elv-audit.php'));
 smoke_check('elv-audit/ не попал', !str_contains($joined, '/elv-audit/'));
+smoke_check('urlrewrite.php попал в снимок', str_contains($joined, '/code/public/urlrewrite.php'));
+smoke_check('.access.php попал в снимок', str_contains($joined, '/code/public/.access.php'));
+smoke_check('local/.access.php попал в снимок', str_contains($joined, '/code/local/.access.php'));
 
 // 2b. Живое дерево upload: PHP-файлы считаются, чистый каталог даёт 0.
 $uploadScan = elv_runtime_upload_php($site);
@@ -277,6 +282,15 @@ smoke_check(
     ($coreInfo['date'] ?? '') === '2025-01-01' && (int)($coreInfo['age_days'] ?? 0) > 180,
     json_encode($coreInfo, JSON_UNESCAPED_UNICODE)
 );
+$coreHashes = elv_runtime_core_hashes($coreSite);
+smoke_check(
+    'ядро: хеши ключевых файлов сняты, отсутствующие перечислены',
+    ($coreHashes['collected'] ?? -1) === 1
+        && ($coreHashes['files']['bitrix/modules/main/classes/general/version.php'] ?? '')
+            === hash_file('sha256', $coreSite . '/bitrix/modules/main/classes/general/version.php')
+        && count($coreHashes['missing'] ?? []) === 5,
+    json_encode($coreHashes, JSON_UNESCAPED_UNICODE)
+);
 $coreMissing = elv_runtime_core($root . '/missing-site');
 smoke_check(
     'ядро: файла нет — date=null',
@@ -320,6 +334,22 @@ if (is_dir($snapshotDir)) {
     smoke_check('блок «Не проверялось»: 5 пунктов', $notChecked === 5, 'найдено ' . $notChecked);
     smoke_check('нет находки про отсутствие runtime', !$falseSecurityFinding);
     smoke_check('checks_ok не считает no_data нормой', (int)($findings['summary']['checks_ok'] ?? 0) === 2, 'checks_ok=' . (int)($findings['summary']['checks_ok'] ?? 0));
+    $aiSummary = trim((string)($findings['ai_summary'] ?? ''));
+    smoke_check(
+        'отчёт: ai_summary — версия, покрытие и оценка',
+        $aiSummary !== ''
+            && str_contains($aiSummary, 'Оценка')
+            && str_contains($aiSummary, 'Покрытие')
+            && str_contains($aiSummary, 'файлов'),
+        mb_substr($aiSummary, 0, 160)
+    );
+    $manifest = json_decode((string)file_get_contents($snapshotDir . '/manifest.json'), true);
+    smoke_check(
+        'manifest.json: ai_summary из отчёта',
+        trim((string)($manifest['ai_summary'] ?? '')) !== ''
+            && (string)($manifest['ai_summary'] ?? '') === $aiSummary,
+        mb_substr((string)($manifest['ai_summary'] ?? ''), 0, 100)
+    );
 } else {
     smoke_check('снимок распакован', false);
 }
@@ -433,6 +463,17 @@ $cleanDb['db'] = [
     'size' => ['available' => true, 'tables' => 1, 'rows_approx' => 0, 'data_bytes' => 0, 'index_bytes' => 0, 'total_bytes' => 0, 'top' => []],
     'event_queue' => ['present' => true, 'total' => 0, 'pending' => 0, 'stuck' => 0, 'older_than_hours' => 24, 'oldest_pending' => null],
     'admins' => ['available' => true, 'admins' => 2, 'never_logged_in' => [], 'stale' => [], 'stale_days' => 180],
+    'variables' => [
+        'available' => true,
+        'variables' => ['innodb_buffer_pool_size' => '268435456', 'slow_query_log' => 'ON'],
+        'innodb_buffer_pool_bytes' => 256 * 1024 * 1024,
+        'key_buffer_bytes' => 16 * 1024 * 1024,
+        'slow_query_log' => true,
+        'long_query_time' => 2.0,
+        'max_connections' => 100,
+        'sql_mode' => 'STRICT_TRANS_TABLES',
+        'error' => null,
+    ],
 ];
 file_put_contents($checksSnap . '/data/runtime.json', json_encode($cleanDb, JSON_UNESCAPED_UNICODE));
 $cleanDbReport = elv_report_generate($checksSnap, null, ['no_html' => true]);
@@ -449,6 +490,29 @@ smoke_check(
     'отчёт db.admins_login: все входили — pass',
     ($cleanDbById['db.admins_login']['status'] ?? '') === 'pass',
     (string)($cleanDbById['db.admins_login']['status'] ?? '')
+);
+smoke_check(
+    'отчёт db.innodb_buffer/db.slow_log: настроено — pass',
+    ($cleanDbById['db.innodb_buffer']['status'] ?? '') === 'pass'
+        && ($cleanDbById['db.slow_log']['status'] ?? '') === 'pass'
+        && str_contains((string)($cleanDbById['db.innodb_buffer']['value'] ?? ''), 'InnoDB buffer pool'),
+    (string)($cleanDbById['db.innodb_buffer']['value'] ?? '') . ' / '
+        . (string)($cleanDbById['db.slow_log']['status'] ?? '')
+);
+$badDbVars = $cleanDb;
+$badDbVars['db']['variables']['innodb_buffer_pool_bytes'] = 8 * 1024 * 1024;
+$badDbVars['db']['variables']['slow_query_log'] = false;
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($badDbVars, JSON_UNESCAPED_UNICODE));
+$badDbById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $badDbById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт db.innodb_buffer/db.slow_log: мало буфера и slow log выкл — warning',
+    ($badDbById['db.innodb_buffer']['status'] ?? '') === 'warning'
+        && ($badDbById['db.slow_log']['status'] ?? '') === 'warning',
+    (string)($badDbById['db.innodb_buffer']['status'] ?? '') . ' / '
+        . (string)($badDbById['db.slow_log']['status'] ?? '')
 );
 
 // Снимок без раздела db: честный no_data, а не «норма».
@@ -469,6 +533,14 @@ smoke_check(
     'отчёт db.*: без раздела db — три no_data с причиной',
     $missingNoData === [],
     $missingNoData === [] ? '' : 'не no_data: ' . implode(', ', $missingNoData)
+);
+smoke_check(
+    'отчёт db.innodb_buffer/db.slow_log: без раздела db — no_data с причиной',
+    ($oldDbById['db.innodb_buffer']['status'] ?? '') === 'no_data'
+        && ($oldDbById['db.slow_log']['status'] ?? '') === 'no_data'
+        && trim((string)($oldDbById['db.slow_log']['reason'] ?? '')) !== '',
+    (string)($oldDbById['db.innodb_buffer']['status'] ?? '') . ' / '
+        . (string)($oldDbById['db.slow_log']['status'] ?? '')
 );
 smoke_check(
     'размер: 0 байт и 1.5 КБ',
@@ -588,10 +660,101 @@ smoke_check(
     count($treeNoData) === 3,
     'не no_data: ' . implode(', ', array_diff(['code.exposed', 'code.suspicious', 'code.init_size'], $treeNoData))
 );
+smoke_check(
+    'отчёт tree.*: без tree.hygiene — четыре no_data с причиной',
+    ($oldTreeById['tree.world_writable']['status'] ?? '') === 'no_data'
+        && ($oldTreeById['tree.dumps']['status'] ?? '') === 'no_data'
+        && ($oldTreeById['tree.cache_size']['status'] ?? '') === 'no_data'
+        && ($oldTreeById['tree.disk_free']['status'] ?? '') === 'no_data'
+        && trim((string)($oldTreeById['tree.world_writable']['reason'] ?? '')) !== '',
+    (string)($oldTreeById['tree.world_writable']['status'] ?? '') . ' / '
+        . (string)($oldTreeById['tree.disk_free']['status'] ?? '')
+);
+
+// Гигиена живого дерева: сборщик и проверки.
+$hygieneSite = $root . '/hygiene-site';
+@mkdir($hygieneSite . '/upload', 0777, true);
+@mkdir($hygieneSite . '/local/cache', 0777, true);
+file_put_contents($hygieneSite . '/dump.sql', 'CREATE TABLE x (id int);');
+file_put_contents($hygieneSite . '/backup.zip', 'zip');
+file_put_contents($hygieneSite . '/local/cache/a.php', str_repeat('x', 2048));
+$hygieneFacts = elv_runtime_tree_hygiene($hygieneSite);
+$hygieneDumpNames = array_column($hygieneFacts['dumps'] ?? [], 'name');
+smoke_check(
+    'гигиена дерева: дампы в корне и размер кеша найдены',
+    in_array('dump.sql', $hygieneDumpNames, true)
+        && in_array('backup.zip', $hygieneDumpNames, true)
+        && (int)($hygieneFacts['cache']['local/cache']['bytes'] ?? 0) === 2048
+        && (int)($hygieneFacts['cache_total_bytes'] ?? 0) === 2048
+        && ($hygieneFacts['disk_free_bytes'] ?? null) !== null,
+    json_encode([
+        'dumps' => $hygieneDumpNames,
+        'cache' => $hygieneFacts['cache'] ?? [],
+        'free' => $hygieneFacts['disk_free_bytes'] ?? null,
+    ], JSON_UNESCAPED_UNICODE)
+);
+$hygieneBad = $cleanTree;
+$hygieneBad['tree']['hygiene'] = [
+    'world_writable' => ['upload/tmp'],
+    'world_writable_truncated' => false,
+    'dumps' => [['name' => 'dump.sql', 'bytes' => 100]],
+    'dumps_truncated' => false,
+    'cache' => ['local/cache' => ['bytes' => 4096, 'files' => 1, 'truncated' => false]],
+    'cache_total_bytes' => 4096,
+    'disk_free_bytes' => 100 * 1024 * 1024,
+    'disk_total_bytes' => 100 * 1024 * 1024 * 100,
+    'disk_free_percent' => 1.0,
+];
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($hygieneBad, JSON_UNESCAPED_UNICODE));
+$hygieneBadById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $hygieneBadById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт tree.world_writable/tree.dumps/tree.disk_free: проблемы — warning',
+    ($hygieneBadById['tree.world_writable']['status'] ?? '') === 'warning'
+        && ($hygieneBadById['tree.dumps']['status'] ?? '') === 'warning'
+        && ($hygieneBadById['tree.disk_free']['status'] ?? '') === 'warning',
+    (string)($hygieneBadById['tree.world_writable']['status'] ?? '') . ' / '
+        . (string)($hygieneBadById['tree.dumps']['status'] ?? '') . ' / '
+        . (string)($hygieneBadById['tree.disk_free']['status'] ?? '')
+);
+$hygieneGood = $hygieneBad;
+$hygieneGood['tree']['hygiene']['world_writable'] = [];
+$hygieneGood['tree']['hygiene']['dumps'] = [];
+$hygieneGood['tree']['hygiene']['disk_free_bytes'] = 50 * 1024 * 1024 * 1024;
+$hygieneGood['tree']['hygiene']['disk_free_percent'] = 50.0;
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($hygieneGood, JSON_UNESCAPED_UNICODE));
+$hygieneGoodById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $hygieneGoodById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт tree.*: чистое дерево — pass/pass/pass/pass',
+    ($hygieneGoodById['tree.world_writable']['status'] ?? '') === 'pass'
+        && ($hygieneGoodById['tree.dumps']['status'] ?? '') === 'pass'
+        && ($hygieneGoodById['tree.cache_size']['status'] ?? '') === 'pass'
+        && ($hygieneGoodById['tree.disk_free']['status'] ?? '') === 'pass',
+    (string)($hygieneGoodById['tree.world_writable']['status'] ?? '') . ' / '
+        . (string)($hygieneGoodById['tree.dumps']['status'] ?? '') . ' / '
+        . (string)($hygieneGoodById['tree.cache_size']['status'] ?? '') . ' / '
+        . (string)($hygieneGoodById['tree.disk_free']['status'] ?? '')
+);
 
 // 3e. Отчёт: версия PHP веб-процесса и возраст ядра.
 $procRuntime = $runtimeBase;
-$procRuntime['php'] = ['sapi' => 'fpm-fcgi', 'version' => '8.3.36', 'version_id' => 80336, 'is_web' => true];
+$procRuntime['php'] = [
+    'sapi' => 'fpm-fcgi', 'version' => '8.3.36', 'version_id' => 80336, 'is_web' => true,
+    'opcache' => [
+        'available' => true, 'enabled' => true, 'memory_used_bytes' => 2097152,
+        'memory_free_bytes' => 8388608, 'wasted_percentage' => 1.5, 'hit_rate' => 99.2,
+    ],
+    'display_errors' => 'Off',
+    'session' => [
+        'save_path' => '', 'cookie_httponly' => true, 'cookie_secure' => true,
+        'use_only_cookies' => true, 'use_strict_mode' => true,
+    ],
+];
 $procRuntime['core'] = ['version' => '26.150.0', 'date' => '2025-01-01', 'age_days' => 300, 'source' => 'SM_VERSION_DATE'];
 file_put_contents($checksSnap . '/data/runtime.json', json_encode($procRuntime, JSON_UNESCAPED_UNICODE));
 $procById = [];
@@ -603,6 +766,46 @@ smoke_check(
     ($procById['php.web_version']['status'] ?? '') === 'pass'
         && str_contains((string)($procById['php.web_version']['value'] ?? ''), 'fpm-fcgi'),
     (string)($procById['php.web_version']['value'] ?? '')
+);
+smoke_check(
+    'отчёт php.opcache/display_errors/session: веб-настройки в норме — pass',
+    ($procById['php.opcache']['status'] ?? '') === 'pass'
+        && ($procById['php.display_errors']['status'] ?? '') === 'pass'
+        && ($procById['php.session']['status'] ?? '') === 'pass',
+    (string)($procById['php.opcache']['status'] ?? '') . ' / '
+        . (string)($procById['php.display_errors']['status'] ?? '') . ' / '
+        . (string)($procById['php.session']['status'] ?? '')
+);
+$coreHashesRuntime = $procRuntime;
+$coreHashesRuntime['core']['hashes'] = $coreHashes;
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($coreHashesRuntime, JSON_UNESCAPED_UNICODE));
+$coreHashById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $coreHashById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт core.hashes: хеши сняты — info/pass',
+    ($coreHashById['core.hashes']['status'] ?? '') === 'pass'
+        && str_contains((string)($coreHashById['core.hashes']['value'] ?? ''), 'файлов с хешем: 1'),
+    (string)($coreHashById['core.hashes']['value'] ?? '')
+);
+$badWebPhp = $procRuntime;
+$badWebPhp['php']['display_errors'] = '1';
+$badWebPhp['php']['opcache']['enabled'] = false;
+$badWebPhp['php']['session']['cookie_httponly'] = false;
+file_put_contents($checksSnap . '/data/runtime.json', json_encode($badWebPhp, JSON_UNESCAPED_UNICODE));
+$badWebById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $badWebById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт php.opcache/display_errors/session: плохие веб-настройки — warning',
+    ($badWebById['php.opcache']['status'] ?? '') === 'warning'
+        && ($badWebById['php.display_errors']['status'] ?? '') === 'warning'
+        && ($badWebById['php.session']['status'] ?? '') === 'warning',
+    (string)($badWebById['php.opcache']['status'] ?? '') . ' / '
+        . (string)($badWebById['php.display_errors']['status'] ?? '') . ' / '
+        . (string)($badWebById['php.session']['status'] ?? '')
 );
 smoke_check(
     'отчёт core.age: 300 дней — warning',
@@ -623,6 +826,16 @@ smoke_check(
     ($cliById['php.web_version']['status'] ?? '') === 'no_data'
         && trim((string)($cliById['php.web_version']['reason'] ?? '')) !== '',
     (string)($cliById['php.web_version']['reason'] ?? '')
+);
+smoke_check(
+    'отчёт php.opcache/display_errors/session: CLI — три no_data с причиной',
+    ($cliById['php.opcache']['status'] ?? '') === 'no_data'
+        && ($cliById['php.display_errors']['status'] ?? '') === 'no_data'
+        && ($cliById['php.session']['status'] ?? '') === 'no_data'
+        && trim((string)($cliById['php.session']['reason'] ?? '')) !== '',
+    (string)($cliById['php.opcache']['status'] ?? '') . ' / '
+        . (string)($cliById['php.display_errors']['status'] ?? '') . ' / '
+        . (string)($cliById['php.session']['status'] ?? '')
 );
 
 // Старый PHP в вебе и свежее ядро: warning у версии, pass у возраста.
@@ -661,6 +874,15 @@ smoke_check(
     count($noProc) === 2,
     'не no_data: ' . implode(', ', array_diff(['php.web_version', 'core.age'], $noProc))
 );
+smoke_check(
+    'отчёт php.*/core.hashes: без разделов — no_data с причиной',
+    ($noProcById['php.opcache']['status'] ?? '') === 'no_data'
+        && ($noProcById['php.display_errors']['status'] ?? '') === 'no_data'
+        && ($noProcById['php.session']['status'] ?? '') === 'no_data'
+        && ($noProcById['core.hashes']['status'] ?? '') === 'no_data',
+    'opcache=' . (string)($noProcById['php.opcache']['status'] ?? '')
+        . ', core.hashes=' . (string)($noProcById['core.hashes']['status'] ?? '')
+);
 
 // 3f. Провайдеры проверок: реестр, формат описаний, ошибки и сборка находок.
 $providers = elv_report_providers();
@@ -696,8 +918,8 @@ $snapshotChecks = elv_report_provider_checks('snapshot', $providerCtx);
 $externalChecks = elv_report_provider_checks('external', $providerCtx);
 $formatOk = count($snapshotChecks) === 2
     && array_column($snapshotChecks, 'id') === ['snapshot.files', 'snapshot.runtime']
-    && count($externalChecks) === 5
-    && count(array_filter($externalChecks, static fn (array $c): bool => str_starts_with((string)$c['id'], 'http.'))) === 5;
+    && count($externalChecks) === 8
+    && count(array_filter($externalChecks, static fn (array $c): bool => str_starts_with((string)$c['id'], 'http.'))) === 8;
 smoke_check(
     'провайдеры: описания в общем формате',
     $formatOk,
@@ -846,6 +1068,26 @@ smoke_check(
     'проверок: ' . count($shopNoData)
 );
 
+$shopNoOrdersCtx = $shopCtx;
+$shopNoOrdersCtx['runtime'] = ['shop' => [
+    'orders' => ['table' => false, 'total' => 0],
+    'pay_systems' => ['table' => false, 'total' => 0, 'active' => 0],
+    'delivery' => ['table' => null, 'total' => 0, 'active' => 0],
+    'catalog' => ['products' => null, 'priced' => null],
+    'exchange' => ['table' => false, 'rows' => 0, 'last_date' => null, 'stale_days' => 7],
+]];
+$shopNoOrders = [];
+foreach (elv_report_provider_checks('shop', $shopNoOrdersCtx) as $check) {
+    $shopNoOrders[(string)$check['id']] = $check;
+}
+smoke_check(
+    'провайдеры: sale есть, таблицы заказов нет — shop.orders_data no_data',
+    ($shopNoOrders['shop.orders_data']['status'] ?? '') === 'no_data'
+        && str_contains((string)($shopNoOrders['shop.orders_data']['reason'] ?? ''), 'b_sale_order')
+        && !isset($shopNoOrders['shop.orders']),
+    (string)($shopNoOrders['shop.orders_data']['reason'] ?? '')
+);
+
 $providerBuilder = new ElvReportBuilder();
 elv_report_apply_checks($providerBuilder, [[
     'id' => 'snapshot.files',
@@ -895,21 +1137,29 @@ smoke_check(
 
 $baseline404 = ['status' => 404, 'body' => 'not found'];
 $verdictCases = [
-    ['vcs', 200, "ref: refs/heads/main\n", 'exposed'],
-    ['secret', 200, "APP_KEY=secret\n", 'exposed'],
-    ['secret', 403, 'Forbidden', 'blocked'],
-    ['php', 200, '<?php echo 1;', 'exposed'],
-    ['php', 200, '', 'neutral'],
-    ['dir', 200, '<h1>Index of /upload</h1>', 'listing'],
-    ['dir', 403, '', 'blocked'],
+    ['vcs', '/.git/HEAD', 200, "ref: refs/heads/main\n", 'exposed'],
+    ['vcs', '/.git/config', 200, "[core]\n\trepositoryformatversion = 0\n", 'exposed'],
+    ['vcs', '/.svn/entries', 200, "12\n\ndir\n", 'exposed'],
+    ['vcs', '/.hg/requires', 200, "revlogv1\nstore\n", 'exposed'],
+    ['vcs', '/.git/HEAD', 200, "<!doctype html><html><body>directory</body></html>", 'unknown'],
+    ['vcs', '/probe', 200, "ref: refs/heads/main\n", 'unknown'],
+    ['vcs', '/.git/HEAD', 200, "spa", 'unknown'],
+    ['secret', '/.env', 200, "APP_KEY=secret\n", 'exposed'],
+    ['secret', '/.env', 200, 'просто текст без присваиваний', 'unknown'],
+    ['secret', '/.env', 403, 'Forbidden', 'blocked'],
+    ['php', '/bitrix/php_interface/dbconn.php', 200, '<?php echo 1;', 'exposed'],
+    ['php', '/bitrix/php_interface/dbconn.php', 200, '<html><body>ok</body></html>', 'executes'],
+    ['php', '/bitrix/php_interface/dbconn.php', 200, '', 'neutral'],
+    ['dir', '/upload/', 200, '<h1>Index of /upload</h1>', 'listing'],
+    ['dir', '/upload/', 403, '', 'blocked'],
 ];
-foreach ($verdictCases as [$type, $status, $body, $expected]) {
+foreach ($verdictCases as [$type, $path, $status, $body, $expected]) {
     $verdict = elv_external_path_verdict(
-        ['path' => '/probe', 'type' => $type],
+        ['path' => $path, 'type' => $type],
         ['status' => $status, 'body' => $body, 'bytes' => strlen($body), 'headers' => []],
         $baseline404
     );
-    smoke_check('внешний слой: ' . $type . ' ' . $status . ' → ' . $expected, $verdict === $expected, $verdict);
+    smoke_check('внешний слой: ' . $type . ' ' . $path . ' ' . $status . ' → ' . $expected, $verdict === $expected, $verdict);
 }
 smoke_check(
     'внешний слой: софт-404 распознан',
@@ -972,6 +1222,34 @@ smoke_check(
         && str_contains((string)$badById['http.tls']['finding']['title'], 'истекает'),
     (string)($badById['http.tls']['finding']['title'] ?? '')
 );
+$ttfbConnectFacts = $badFacts;
+$ttfbConnectFacts['ttfb']['connect_median_ms'] = 50;
+$ttfbConnectById = [];
+foreach (elv_external_checks($ttfbConnectFacts) as $check) {
+    $ttfbConnectById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: TTFB и подключение разделены',
+    str_contains((string)($ttfbConnectById['http.ttfb']['value'] ?? ''), 'подключение 50'),
+    (string)($ttfbConnectById['http.ttfb']['value'] ?? '')
+);
+
+$tlsReasonFacts = $badFacts;
+$tlsReasonFacts['tls'] = [
+    'attempted' => true, 'ok' => false, 'protocol' => 'версия не определена',
+    'cipher' => null, 'verified' => false,
+    'error' => 'сертификат не получен из контекста потока',
+];
+$tlsReasonById = [];
+foreach (elv_external_checks($tlsReasonFacts) as $check) {
+    $tlsReasonById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: причина отказа TLS в no_data и reason',
+    ($tlsReasonById['http.tls']['status'] ?? '') === 'no_data'
+        && str_contains((string)($tlsReasonById['http.tls']['reason'] ?? ''), 'сертификат не получен из контекста потока'),
+    (string)($tlsReasonById['http.tls']['reason'] ?? '')
+);
 
 $goodFacts = $badFacts;
 $goodFacts['tls']['days_left'] = 120;
@@ -986,19 +1264,50 @@ $goodFacts['paths'] = [
     'inconclusive' => false,
 ];
 $goodFacts['ttfb'] = ['samples' => [180, 200, 210], 'median_ms' => 200, 'p90_ms' => 210];
+$goodFacts['static'] = [
+    'attempted' => true, 'url' => 'https://example.com/local/assets/app.css', 'type' => 'css',
+    'status' => 200, 'compressed' => true, 'content_encoding' => 'br',
+    'cache_control' => 'public, max-age=31536000', 'expires' => '', 'cache_ttl' => 31536000,
+    'cacheable' => true,
+];
+$goodFacts['seo'] = [
+    'attempted' => true, 'title' => 'Example — главная', 'title_length' => 18,
+    'has_description' => true, 'description_length' => 80,
+    'has_canonical' => true, 'canonical' => 'https://example.com/', 'canonical_host' => 'example.com',
+    'canonical_host_match' => true, 'h1_count' => 1, 'images' => 3, 'images_without_alt' => 0,
+];
+$goodFacts['sitemap'] = [
+    'attempted' => true, 'url' => 'https://example.com/sitemap.xml', 'status' => 200,
+    'content_type' => 'application/xml', 'is_index' => false, 'urls' => 12, 'error' => null,
+];
 $goodPass = [];
 foreach (elv_external_checks($goodFacts) as $check) {
     if (($check['ok'] ?? false) === true) {
         $goodPass[] = (string)$check['id'];
     }
 }
+$expectedPassIds = [
+    'http.tls', 'http.redirect', 'http.headers', 'http.paths', 'http.ttfb',
+    'http.static', 'http.seo', 'http.sitemap',
+];
 smoke_check(
-    'внешний слой: хорошие факты — пять pass',
-    count($goodPass) === 5,
-    'не pass: ' . implode(', ', array_diff(
-        ['http.tls', 'http.redirect', 'http.headers', 'http.paths', 'http.ttfb'],
-        $goodPass
-    ))
+    'внешний слой: хорошие факты — восемь pass',
+    count($goodPass) === 8,
+    'не pass: ' . implode(', ', array_diff($expectedPassIds, $goodPass))
+);
+
+$cspOnlyFacts = $goodFacts;
+$cspOnlyFacts['headers']['missing'] = ['Content-Security-Policy', 'Referrer-Policy'];
+$cspOnlyById = [];
+foreach (elv_external_checks($cspOnlyFacts) as $check) {
+    $cspOnlyById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: CSP и Referrer-Policy — мягкая проверка (info, без находки)',
+    ($cspOnlyById['http.headers']['ok'] ?? false) === true
+        && ($cspOnlyById['http.headers']['severity'] ?? null) === 'info'
+        && ($cspOnlyById['http.headers']['finding'] ?? null) === null,
+    (string)($cspOnlyById['http.headers']['status'] ?? '') . ' / ' . (string)($cspOnlyById['http.headers']['severity'] ?? '')
 );
 
 $httpFacts = $goodFacts;
@@ -1016,6 +1325,35 @@ smoke_check(
         && ($httpById['http.redirect']['status'] ?? '') === 'not_applicable'
         && ($httpById['http.headers']['ok'] ?? false) === true,
     (string)($httpById['http.tls']['status'] ?? '') . ', ' . (string)($httpById['http.redirect']['status'] ?? '')
+);
+
+$wafFacts = $goodFacts;
+$wafItems = [];
+foreach (['/.git/HEAD', '/.env', '/bitrix/tools/', '/upload/', '/1c/'] as $path) {
+    $wafItems[] = ['path' => $path, 'type' => 'vcs', 'status' => 403, 'bytes' => 0, 'verdict' => 'blocked'];
+}
+$wafFacts['paths'] = [
+    'checked' => count($wafItems),
+    'items' => $wafItems,
+    'exposed' => [],
+    'baseline' => ['path' => '/probe/', 'status' => 403, 'bytes' => 10],
+    'inconclusive' => false,
+];
+$wafById = [];
+foreach (elv_external_checks($wafFacts) as $check) {
+    $wafById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: массовые 403 — предупреждение WAF/CDN, не critical',
+    ($wafById['http.paths']['ok'] ?? true) === false
+        && ($wafById['http.paths']['severity'] ?? '') === 'warning'
+        && str_contains((string)($wafById['http.paths']['finding']['title'] ?? ''), 'WAF/CDN'),
+    (string)($wafById['http.paths']['severity'] ?? '') . ' / ' . (string)($wafById['http.paths']['finding']['title'] ?? '')
+);
+smoke_check(
+    'внешний слой: exposed на фоне 403 остаётся critical',
+    ($badById['http.paths']['severity'] ?? '') === 'critical',
+    (string)($badById['http.paths']['severity'] ?? '')
 );
 
 $softFacts = $goodFacts;
@@ -1049,7 +1387,65 @@ foreach ($noExternal as $check) {
         $noExternalNoData++;
     }
 }
-smoke_check('внешний слой: без external.json — пять no_data', $noExternalNoData === 5, 'no_data=' . $noExternalNoData);
+smoke_check('внешний слой: без external.json — восемь no_data', $noExternalNoData === 8, 'no_data=' . $noExternalNoData);
+
+$parsedSeo = elv_external_parse_html_facts(
+    '<html><head><title> Привет </title><meta name="description" content="Описание">'
+    . '<link rel="canonical" href="https://example.com/"></head>'
+    . '<body><h1>Заголовок</h1><img src="/a.jpg" alt=""><img src="/b.jpg"></body></html>',
+    'example.com'
+);
+smoke_check(
+    'внешний слой: разбор SEO главной',
+    ($parsedSeo['title'] ?? '') === 'Привет'
+        && ($parsedSeo['has_description'] ?? false) === true
+        && ($parsedSeo['canonical_host_match'] ?? false) === true
+        && ($parsedSeo['h1_count'] ?? 0) === 1
+        && ($parsedSeo['images_without_alt'] ?? -1) === 1,
+    json_encode($parsedSeo, JSON_UNESCAPED_UNICODE)
+);
+
+$badStaticFacts = $goodFacts;
+$badStaticFacts['static']['compressed'] = false;
+$badStaticFacts['static']['cacheable'] = false;
+$badSeoFacts = $goodFacts;
+$badSeoFacts['seo']['h1_count'] = 2;
+$badSeoFacts['seo']['canonical_host_match'] = false;
+$badSitemapFacts = $goodFacts;
+$badSitemapFacts['sitemap']['status'] = 404;
+$badSitemapFacts['sitemap']['urls'] = 0;
+$newBadById = [];
+foreach (elv_external_checks($badStaticFacts + ['x' => 1]) as $check) {
+    $newBadById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: статика без сжатия и кэша — warning',
+    ($newBadById['http.static']['severity'] ?? '') === 'warning'
+        && ($newBadById['http.static']['ok'] ?? true) === false
+        && is_array($newBadById['http.static']['finding'] ?? null),
+    (string)($newBadById['http.static']['severity'] ?? '')
+);
+$badSeoById = [];
+foreach (elv_external_checks($badSeoFacts) as $check) {
+    $badSeoById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: неполная SEO-разметка — warning',
+    ($badSeoById['http.seo']['severity'] ?? '') === 'warning'
+        && ($badSeoById['http.seo']['ok'] ?? true) === false
+        && str_contains((string)($badSeoById['http.seo']['value'] ?? ''), 'canonical'),
+    (string)($badSeoById['http.seo']['value'] ?? '')
+);
+$badSitemapById = [];
+foreach (elv_external_checks($badSitemapFacts) as $check) {
+    $badSitemapById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: sitemap 404 — warning',
+    ($badSitemapById['http.sitemap']['severity'] ?? '') === 'warning'
+        && ($badSitemapById['http.sitemap']['ok'] ?? true) === false,
+    (string)($badSitemapById['http.sitemap']['severity'] ?? '')
+);
 
 $externalFindings = elv_external_findings($badFacts);
 smoke_check(
@@ -1084,15 +1480,34 @@ foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] a
     $noExtById[(string)$check['id']] = $check;
 }
 $noExtNoData = 0;
-foreach (['http.tls', 'http.redirect', 'http.headers', 'http.paths', 'http.ttfb'] as $id) {
+foreach ([
+    'http.tls', 'http.redirect', 'http.headers', 'http.paths', 'http.ttfb',
+    'http.static', 'http.seo', 'http.sitemap',
+] as $id) {
     if (($noExtById[$id]['status'] ?? '') === 'no_data') {
         $noExtNoData++;
     }
 }
 smoke_check(
-    'отчёт http.*: без external.json — пять no_data',
-    $noExtNoData === 5,
+    'отчёт http.*: без external.json — восемь no_data',
+    $noExtNoData === 8,
     'no_data=' . $noExtNoData
+);
+$coverage = is_array($checkReport['summary']['coverage'] ?? null) ? $checkReport['summary']['coverage'] : [];
+$domainRows = is_array($checkReport['domains'] ?? null) ? $checkReport['domains'] : [];
+$domainChecks = array_sum(array_map(static fn(array $row): int => (int)($row['checks'] ?? 0), $domainRows));
+smoke_check(
+    'отчёт: покрытие и домены в summary',
+    count(array_filter(
+        ['checked', 'total', 'no_data', 'not_checked', 'not_applicable'],
+        static fn(string $key): bool => array_key_exists($key, $coverage)
+    )) === 5
+        && (int)($coverage['total'] ?? -1) === count($checkReport['checks'])
+        && (int)($coverage['checked'] ?? 0) + (int)($coverage['no_data'] ?? 0)
+            + (int)($coverage['not_checked'] ?? 0) + (int)($coverage['not_applicable'] ?? 0) === count($checkReport['checks'])
+        && $domainRows !== []
+        && $domainChecks === count($checkReport['checks']),
+    json_encode($coverage, JSON_UNESCAPED_UNICODE) . '; доменов ' . count($domainRows)
 );
 
 // 4. Карточка находки: домен, рекомендация, последствие, трудозатраты, перепроверка.
@@ -1119,6 +1534,18 @@ smoke_check('no_data: причина указана', trim((string)($noData['rea
 $b->check('smoke.not_checked', 'Не проверялось', 'Тест без проверки', 'нет SSH', false, 'info', null, 'not_checked', 'нет доступа к серверу');
 $notChecked = $b->checks[array_key_last($b->checks)];
 smoke_check('not_checked: причина из аргумента', ($notChecked['reason'] ?? '') === 'нет доступа к серверу', (string)($notChecked['reason'] ?? ''));
+foreach (['warning', 'critical'] as $badSeverity) {
+    $invariantCaught = false;
+    try {
+        $b->check('smoke.invariant', 'Безопасность', 'Тест', 'плохо', false, $badSeverity, null);
+    } catch (InvalidArgumentException) {
+        $invariantCaught = true;
+    }
+    smoke_check(
+        'инвариант check(): ' . $badSeverity . ' без finding отвергается',
+        $invariantCaught
+    );
+}
 
 // 5. Ручной чек-лист: слои, поля, статусы, уникальность, раздел в отчёте.
 $layers = elv_report_manual_layers();
@@ -1284,6 +1711,29 @@ smoke_check(
         && str_contains($csv, 'принят'),
     'строк ' . count($csvLines) . ', BOM ' . (str_starts_with($csv, "\xEF\xBB\xBF") ? 'да' : 'нет')
 );
+$injectRow = [
+    'n' => 1,
+    'section_label' => 'x',
+    'id' => 'inj',
+    'title' => '=SUM(A1:A2)',
+    'where' => '+cmd',
+    'group' => '-1+1',
+    'severity_label' => '@eval',
+    'recommendation' => 'normal',
+    'effect' => '',
+    'effort' => '',
+    'recheck' => '',
+    'status_label' => 'открыт',
+];
+$injectCsv = elv_report_registry_csv([$injectRow]);
+smoke_check(
+    'реестр CSV: формулы экранированы апострофом',
+    str_contains($injectCsv, "'=SUM(A1:A2)")
+        && str_contains($injectCsv, "'+cmd")
+        && str_contains($injectCsv, "'-1+1")
+        && str_contains($injectCsv, "'@eval"),
+    'строка: ' . trim(explode("\r\n", trim($injectCsv))[1] ?? '')
+);
 $md = elv_report_registry_md($statusPage, $checkReport);
 smoke_check(
     'реестр Markdown: два раздела и статусы',
@@ -1311,6 +1761,40 @@ try {
 } catch (RuntimeException) {
     smoke_check('реестр: битый --statuses отвергается', true);
 }
+
+// 8. Защита инструментов от запуска по HTTP и секреты-заглушки.
+$guardMissing = [];
+foreach ([
+    'export-meta.php', 'export-runtime.php', 'make-snapshot.php',
+    'make-report.php', 'check-external.php', 'compare-reports.php',
+] as $toolFile) {
+    $toolSource = (string)file_get_contents(__DIR__ . '/../' . $toolFile);
+    if (!str_contains($toolSource, "PHP_SAPI !== 'cli'")
+        || !str_contains($toolSource, 'http_response_code(404)')
+    ) {
+        $guardMissing[] = $toolFile;
+    }
+}
+smoke_check(
+    'инструменты: HTTP-запуск закрыт 404 во всех шести',
+    $guardMissing === [],
+    implode(', ', $guardMissing)
+);
+
+$secretDir = $root . '/secret-scan';
+@mkdir($secretDir, 0777, true);
+file_put_contents(
+    $secretDir . '/config.php',
+    "<?php\n\$password = \"Prod-test-2026!\";\n\$apiKey = 'your_api_key_here';\n\$mock = 'test';\n"
+);
+$secretFindings = elv_snapshot_scan_secrets($secretDir);
+smoke_check(
+    'секреты: Prod-test-2026! не заглушка, your_api_key_here — заглушка',
+    count($secretFindings) === 1
+        && ($secretFindings[0]['rule'] ?? '') === 'generic-assignment'
+        && ($secretFindings[0]['line'] ?? 0) === 2,
+    json_encode($secretFindings, JSON_UNESCAPED_UNICODE)
+);
 
 smoke_rm($root);
 

@@ -4,6 +4,113 @@
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
 
+## [0.6.1] — 2026-12-16
+
+Исправления по внешним оценкам (`D:\Анализ info\161226\Анализ аудит сайта
+bitrix`): установка на сайт, веб-доступ, TLS в PHP 8, ложные срабатывания
+внешнего контура, схема магазина, покрытие и выжимка для ИИ, CI-матрица и
+живые проверки TLS и Linux-страницы.
+
+### Добавлено
+
+- `scripts/pack-web.php` — собирает установочный набор для сайта
+  (`elv-audit.php` + пять инструментов + `report/*.php` в `elv-audit/tools/`);
+  `elv-audit.php` проверяет полноту набора и называет недостающие файлы; гейт
+  подключает собранный набор в чистом процессе.
+- Внешний контур: факты `static` (сжатие и кеш первого CSS/JS/картинки), `seo`
+  (`title`, `description`, `h1`, `canonical`, изображения без `alt`) и
+  `sitemap` (GET `/sitemap.xml`); проверки `http.static`, `http.seo`,
+  `http.sitemap`; всего восемь проверок `http.*`.
+- `runtime.db.variables` — 16 переменных MySQL по белому списку (`SHOW
+  VARIABLES`); проверки `db.innodb_buffer` и `db.slow_log`.
+- `runtime.tree.hygiene` — права 777 в корне, `upload`, `local`, `bitrix`;
+  дампы и архивы в корне; размеры и число файлов кеша; свободное место и
+  процент на диске; проверки `tree.world_writable`, `tree.dumps`,
+  `tree.cache_size`, `tree.disk_free`.
+- `runtime.php` для веб-сбора: `opcache` (доступность, память, hit rate),
+  `display_errors`, `session` (save_path, cookie-флаги); проверки
+  `php.opcache`, `php.display_errors`, `php.session`. Из CLI поля не
+  собираются и честно дают `no_data`.
+- `runtime.core.hashes` — SHA-256 шести ключевых файлов ядра; проверка
+  `core.hashes`.
+- Покрытие и выжимка: `summary.coverage` (`checked`, `total`, `no_data`,
+  `not_checked`, `not_applicable`), `domains` с проверками и баллами по
+  доменам, `ai_summary` в `findings.json` и `manifest.json`; вывод покрытия,
+  доменов и выжимки в `report.html`.
+- CI `.github/workflows/gate.yml`: матрица PHP 8.0, 8.1, 8.3, 8.4; задача
+  `tls-live` (`openssl s_server` с самоподписанным сертификатом на 5 дней,
+  `days_left` 3–5, `verified=false`); задача `web-linux` (`pack-web.php`,
+  `php -S`, 404 на прямой вызов инструментов, вход по CSRF, снимок с
+  `skip_db/skip_meta/skip_runtime`, `meta.state=done`, `meta.runner=spawn`,
+  скачивание `report.html`).
+- `meta.runner` в `meta.json` прогона `elv-audit.php`: `spawn` или `inline`.
+- Дымовой тест: 170 проверок (было 128).
+
+### Изменено
+
+- Прямой веб-вызов всех шести инструментов (`export-meta.php`,
+  `export-runtime.php`, `make-report.php`, `check-external.php`,
+  `compare-reports.php`, `make-snapshot.php`) отдаёт 404: `PHP_SAPI !== 'cli'`
+  в блоке прямого запуска, сравнение путей через `realpath(...) ===
+  realpath(__FILE__)`.
+- TLS в PHP 8: сертификат принимается как `OpenSSLCertificate`, строка или
+  ресурс; при отказе разбора причина пишется в `reason`; протокол при `null`
+  помечается «версия не определена».
+- Вердикты внешних путей: VCS проверяются по формату (`ref:`/40 hex, `[core]`,
+  формат `entries`, маркеры `requires`), HTML не считается утечкой; PHP — только
+  не-HTML ответ, начинающийся с PHP-тега; `.env` — непустой ответ с `KEY=VALUE`.
+  Массовые 403 без единого `exposed` дают `warning` «возможна блокировка
+  WAF/CDN» (`paths.waf_suspected`).
+- TTFB считается как `STARTTRANSFER_TIME − PRETRANSFER_TIME` (ожидание
+  сервера), подключение — отдельно `connect_ms`; стримовый fallback помечен
+  «включая подключение».
+- `Content-Security-Policy` и `Referrer-Policy` — мягкие заголовки (`info`);
+  `warning` остаётся для HSTS, `nosniff` и защиты от фреймов.
+- Магазин: `orders_unpaid` исключает завершённые заказы (статус `F`); наличие
+  таблиц и колонок проверяется по фактической схеме (`SHOW COLUMNS`), для
+  журнала обмена есть запасное имя `b_sale_exchange_log_1c`, при нестандартной
+  схеме — `shop.orders_data` с причиной, а не падение.
+- Сканер секретов: плейсхолдеры проверяются по значению, имя ключа не
+  участвует (`Prod-test-2026!` — находка, `your_password_here` — нет).
+- Реестр работ: CSV-значения, начинающиеся с `=`, `+`, `-`, `@`, табуляции или
+  CR, экранируются префиксом `'`.
+- `ElvReportBuilder::check()` бросает исключение при `warning`/`critical` без
+  карточки находки; `info` без находки остаётся допустимым.
+- `urlrewrite.php` и `.access.php` входят в снимок как публичные файлы (без
+  секретов).
+- Гейт: счётчики документов сверяются с одним источником (smoke, отчёт,
+  пункты бэклога, оба `01-context`), `ai_summary` в `findings.json` не пуст,
+  набор `pack-web` подключается в чистом процессе.
+- Документация: `tools/bitrix/README.md`, `README.md`, `docs/Тест-план.md`,
+  `project-context.md`, `ЧИТАЙ.md`, `templates/verify-checklist.md`,
+  `Что доделать.txt`, `test/ai-chat/01-context.txt` и
+  `test/ai-chat/compact/01-context.txt` приведены к 170 проверкам smoke и
+  87 проверкам отчёта.
+
+### Проверено
+
+- `php -l` изменённых файлов — 0 ошибок; smoke — 170/170; гейт (с зеркалом) —
+  exit 0, 70 проверок, 0 провалов; отчёт по эталонному снимку — 87 проверок,
+  47/100, 36 в норме, 0 критичных, 9 `warning`, 8 `info`, покрытие 55 из 87
+  (`no_data` 26, `not_checked` 5, `not_applicable` 1), 15 доменов,
+  `ai_summary` заполнен.
+- Эталонный снимок на диске не перезаписывался (`report.html` и
+  `findings.json` — прежние, 73 проверки); пересборка — только с
+  подтверждением владельца.
+
+### Не проверено
+
+- Прогон CI на GitHub: матрица PHP 8.0/8.1/8.3/8.4, `tls-live` и `web-linux`
+  написаны, но коммит не запушен — success на них ещё не получен.
+- Linux-сценарии с `proc_open` вживую (таймауты, большие архивы, обрыв FPM):
+  локально Docker-прогон не выполнялся, задача `web-linux` ожидает push.
+- Живой HTTPS-сайт: TLS-ветка проверена фикстурами; живой прогон — только
+  `tls-live` в CI, который ещё не запускался.
+- Магазин на стенде с `sale`/`catalog`: такого стенда нет, проверки — на
+  фикстурах.
+- Повторный прогон `check-external.php` на стенде 8081 после правки TTFB не
+  выполнялся (стенд не трогали); логика проверена фикстурами.
+
 ## [0.6.0] — 2026-12-16
 
 Домен «Магазин»: проверки `sale`/`catalog` и обмена с 1С на агрегатах

@@ -180,5 +180,138 @@ function elv_report_checks_files(array $ctx): array
         ];
     }
 
+    // Гигиена живого дерева: права 777, дампы/архивы в корне, кеш, диск.
+    $hygiene = is_array($runtime['tree']['hygiene'] ?? null) ? $runtime['tree']['hygiene'] : null;
+    if ($hygiene === null) {
+        foreach ([
+            ['tree.world_writable', 'В корне и штатных каталогах нет прав 777'],
+            ['tree.dumps', 'В корне сайта нет дампов и архивов'],
+            ['tree.cache_size', 'Размеры каталогов кеша'],
+            ['tree.disk_free', 'На диске достаточно свободного места'],
+        ] as [$id, $label]) {
+            $checks[] = [
+                'id' => $id,
+                'group' => 'Файлы и веб-сервер',
+                'label' => $label,
+                'value' => 'нет данных: раздел tree.hygiene отсутствует',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)',
+            ];
+        }
+    } else {
+        $worldWritable = is_array($hygiene['world_writable'] ?? null) ? $hygiene['world_writable'] : [];
+        $wwTruncated = !empty($hygiene['world_writable_truncated']);
+        $checks[] = [
+            'id' => 'tree.world_writable',
+            'group' => 'Файлы и веб-сервер',
+            'label' => 'В корне и штатных каталогах нет прав 777',
+            'value' => $worldWritable === []
+                ? 'не найдено'
+                : count($worldWritable) . ' шт.' . ($wwTruncated ? ' (список частичный)' : '')
+                    . ': ' . implode(', ', array_slice($worldWritable, 0, 5)),
+            'ok' => $worldWritable === [],
+            'severity' => 'warning',
+            'finding' => $worldWritable === [] ? null : [
+                'title' => 'Есть файлы или каталоги с правом записи для всех',
+                'object' => (string)($worldWritable[0] ?? ''),
+                'evidence' => 'world-writable: ' . implode(', ', array_slice($worldWritable, 0, 10)),
+                'recommendation' => 'Исправить права (chmod 755 для каталогов, 644 для файлов) и убрать запись для others: иначе любой процесс или пользователь может подменить файл сайта.',
+                'recheck' => 'find . -maxdepth 2 -perm -0002 -ls',
+            ],
+        ];
+
+        $dumps = is_array($hygiene['dumps'] ?? null) ? $hygiene['dumps'] : [];
+        $dumpNames = [];
+        foreach ($dumps as $dump) {
+            if (is_array($dump)) {
+                $dumpNames[] = (string)($dump['name'] ?? '');
+            }
+        }
+        $checks[] = [
+            'id' => 'tree.dumps',
+            'group' => 'Файлы и веб-сервер',
+            'label' => 'В корне сайта нет дампов и архивов',
+            'value' => $dumps === []
+                ? 'не найдено'
+                : count($dumps) . ' шт.: ' . implode(', ', array_slice($dumpNames, 0, 5)),
+            'ok' => $dumps === [],
+            'severity' => 'warning',
+            'finding' => $dumps === [] ? null : [
+                'title' => 'В веб-корне лежат дампы или архивы',
+                'object' => (string)($dumpNames[0] ?? ''),
+                'evidence' => 'файлы в корне: ' . implode(', ', array_slice($dumpNames, 0, 10)),
+                'recommendation' => 'Перенести дампы и архивы за пределы веб-корня или удалить: дамп базы в корне сайта доступен по прямому адресу и содержит данные пользователей.',
+                'recheck' => 'ls -la DOCUMENT_ROOT | grep -Ei "\\.(sql|zip|tar|gz|rar|7z|bak)$"',
+            ],
+        ];
+
+        $cache = is_array($hygiene['cache'] ?? null) ? $hygiene['cache'] : [];
+        if ($cache === []) {
+            $checks[] = [
+                'id' => 'tree.cache_size',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Размеры каталогов кеша',
+                'value' => 'нет данных: штатные каталоги кеша не найдены',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'каталоги bitrix/cache, local/cache и другие отсутствуют в docroot',
+            ];
+        } else {
+            $cacheParts = [];
+            foreach ($cache as $dir => $info) {
+                if (!is_array($info)) {
+                    continue;
+                }
+                $cacheParts[] = (string)$dir . ' ' . elv_report_size((int)($info['bytes'] ?? 0))
+                    . ' (' . (int)($info['files'] ?? 0) . ' файлов'
+                    . (!empty($info['truncated']) ? ', обход ограничен' : '') . ')';
+            }
+            $checks[] = [
+                'id' => 'tree.cache_size',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'Размеры каталогов кеша',
+                'value' => elv_report_size((int)($hygiene['cache_total_bytes'] ?? 0))
+                    . ' всего: ' . implode(', ', array_slice($cacheParts, 0, 4)),
+                'ok' => true,
+                'severity' => 'info',
+            ];
+        }
+
+        $free = $hygiene['disk_free_bytes'] ?? null;
+        $percent = $hygiene['disk_free_percent'] ?? null;
+        if ($free === null || $percent === null) {
+            $checks[] = [
+                'id' => 'tree.disk_free',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'На диске достаточно свободного места',
+                'value' => 'нет данных: disk_free_space() не вернул значение',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'функция disk_free_space() недоступна или вернула false',
+            ];
+        } else {
+            $ok = (float)$percent >= 10.0 && (int)$free >= 512 * 1024 * 1024;
+            $checks[] = [
+                'id' => 'tree.disk_free',
+                'group' => 'Файлы и веб-сервер',
+                'label' => 'На диске достаточно свободного места',
+                'value' => 'свободно ' . elv_report_size((int)$free) . ' (' . (float)$percent . '%)',
+                'ok' => $ok,
+                'severity' => 'warning',
+                'finding' => $ok ? null : [
+                    'title' => 'На диске заканчивается место',
+                    'object' => 'DOCUMENT_ROOT',
+                    'evidence' => 'свободно ' . elv_report_size((int)$free) . ' (' . (float)$percent . '%)',
+                    'recommendation' => 'Освободить место или расширить диск: при заполнении диска перестают работать загрузка файлов, кеш и резервные копии.',
+                    'recheck' => 'df -h',
+                ],
+            ];
+        }
+    }
+
     return $checks;
 }

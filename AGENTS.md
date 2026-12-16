@@ -26,7 +26,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 128 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 170 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -36,10 +36,10 @@ PHP не в PATH: в этом окружении —
 означает этот бинарник.
 
 ```bat
-rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, сверка зеркала
+rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (128 проверок, живой сайт не нужен)
+rem Только дымовой тест (170 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -79,7 +79,7 @@ D:\Аудит сайта bitrix\
 ├─ Что сделано.txt       # журнал: что, где, чем проверено, что нет
 ├─ docs\                 # карта, workflow, грабли, бриф, тест-план, архив
 ├─ templates\            # чек-лист проверки
-├─ scripts\              # gate.php + gate.bat
+├─ scripts\              # gate.php + gate.bat, mirror.php, pack-web.php, снимки AI-чата
 ├─ tools\bitrix\         # инструменты и tests\smoke.php
 └─ snapshot-2026-12-15\  # эталонный снимок (данные, не код)
 ```
@@ -91,8 +91,10 @@ D:\Аудит сайта bitrix\
 - **Библиотечный режим.** `export-meta.php`, `export-runtime.php`,
   `make-snapshot.php`, `make-report.php`, `compare-reports.php`,
   `check-external.php` подключаются и
-  не завершают процесс на `require`. CLI-вход — в конце файла:
-  `if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) exit(...)`.
+  не завершают процесс на `require`. Прямой вход — в конце файла под
+  `realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)`;
+  первая строка блока — `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`,
+  затем CLI-запуск (в вебе — только библиотечный путь из `elv-audit.php`).
 - **Ошибка сборки.** В CLI — `elv_snapshot_fail()` завершает с кодом; в вебе —
   бросает `RuntimeException`, чтобы страница показала сообщение, а не пустой
   ответ.

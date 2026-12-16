@@ -86,8 +86,124 @@ function elv_report_checks_db(array $ctx): array
         ];
     }
 
+    $variablesChecks = static function (?array $vars, string $missingReason): array {
+        $out = [];
+        $ids = [
+            ['db.innodb_buffer', 'Буфер InnoDB настроен'],
+            ['db.slow_log', 'Медленные запросы логируются'],
+        ];
+        if ($vars === null) {
+            foreach ($ids as [$id, $label]) {
+                $out[] = [
+                    'id' => $id,
+                    'group' => 'База данных',
+                    'label' => $label,
+                    'value' => 'нет данных: ' . $missingReason,
+                    'ok' => false,
+                    'severity' => 'info',
+                    'status' => 'no_data',
+                    'reason' => $missingReason,
+                ];
+            }
+
+            return $out;
+        }
+        if (empty($vars['available'])) {
+            $reason = (string)($vars['error'] ?? 'SHOW VARIABLES не выполнен');
+            foreach ($ids as [$id, $label]) {
+                $out[] = [
+                    'id' => $id,
+                    'group' => 'База данных',
+                    'label' => $label,
+                    'value' => 'нет данных: SHOW VARIABLES недоступен',
+                    'ok' => false,
+                    'severity' => 'info',
+                    'status' => 'no_data',
+                    'reason' => $reason,
+                ];
+            }
+
+            return $out;
+        }
+        $pool = isset($vars['innodb_buffer_pool_bytes']) && $vars['innodb_buffer_pool_bytes'] !== null
+            ? (int)$vars['innodb_buffer_pool_bytes']
+            : null;
+        $key = isset($vars['key_buffer_bytes']) && $vars['key_buffer_bytes'] !== null
+            ? (int)$vars['key_buffer_bytes']
+            : null;
+        if ($pool === null) {
+            $reason = 'переменная innodb_buffer_pool_size не найдена в SHOW VARIABLES';
+            $out[] = [
+                'id' => 'db.innodb_buffer',
+                'group' => 'База данных',
+                'label' => 'Буфер InnoDB настроен',
+                'value' => 'нет данных: ' . $reason,
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => $reason,
+            ];
+        } else {
+            $ok = $pool >= 64 * 1024 * 1024;
+            $value = 'InnoDB buffer pool ' . elv_report_size($pool)
+                . ($key !== null ? ', key_buffer ' . elv_report_size($key) : '');
+            $out[] = [
+                'id' => 'db.innodb_buffer',
+                'group' => 'База данных',
+                'label' => 'Буфер InnoDB не меньше 64 МБ',
+                'value' => $value,
+                'ok' => $ok,
+                'severity' => 'warning',
+                'finding' => $ok ? null : [
+                    'title' => 'Маленький InnoDB buffer pool',
+                    'object' => 'MySQL innodb_buffer_pool_size',
+                    'evidence' => 'innodb_buffer_pool_size = ' . $pool . ' байт (' . elv_report_size($pool) . ')'
+                        . ($key !== null ? ', key_buffer_size = ' . elv_report_size($key) : ''),
+                    'recommendation' => 'Увеличить innodb_buffer_pool_size до 64–256 МБ (и выше для крупной базы) в my.cnf: иначе рабочие таблицы InnoDB читаются с диска на каждый запрос.',
+                    'recheck' => "SHOW VARIABLES LIKE 'innodb_buffer_pool_size'",
+                ],
+            ];
+        }
+        if (!array_key_exists('slow_query_log', $vars) || $vars['slow_query_log'] === null) {
+            $reason = 'переменная slow_query_log не найдена в SHOW VARIABLES';
+            $out[] = [
+                'id' => 'db.slow_log',
+                'group' => 'База данных',
+                'label' => 'Медленные запросы логируются',
+                'value' => 'нет данных: ' . $reason,
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => $reason,
+            ];
+        } else {
+            $on = !empty($vars['slow_query_log']);
+            $lqt = $vars['long_query_time'] ?? null;
+            $value = 'slow_query_log = ' . ($on ? 'ON' : 'OFF')
+                . ($lqt !== null ? ', long_query_time = ' . (float)$lqt . ' с' : '');
+            $out[] = [
+                'id' => 'db.slow_log',
+                'group' => 'База данных',
+                'label' => 'Медленные запросы логируются',
+                'value' => $value,
+                'ok' => $on,
+                'severity' => 'warning',
+                'finding' => $on ? null : [
+                    'title' => 'Slow query log выключен',
+                    'object' => 'MySQL slow_query_log',
+                    'evidence' => 'slow_query_log = OFF'
+                        . ($lqt !== null ? ', long_query_time = ' . (float)$lqt : ''),
+                    'recommendation' => 'Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.',
+                    'recheck' => "SHOW VARIABLES LIKE 'slow_query_log'",
+                ],
+            ];
+        }
+
+        return $out;
+    };
+
     if ($runtime === null) {
-        return $checks;
+        return array_merge($checks, $variablesChecks(null, 'снимок собран без runtime.json'));
     }
 
     // База данных по runtime: размеры, очередь писем и администраторы.
@@ -269,6 +385,12 @@ function elv_report_checks_db(array $ctx): array
             ],
         ];
     }
+
+    $dbVariables = is_array($db['variables'] ?? null) ? $db['variables'] : null;
+    $checks = array_merge($checks, $variablesChecks(
+        $dbVariables,
+        'раздел db.variables отсутствует (обновите export-runtime.php)'
+    ));
 
     return $checks;
 }

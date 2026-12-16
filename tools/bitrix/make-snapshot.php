@@ -544,7 +544,20 @@ function elv_snapshot_scan_secrets(string $staging): array
         'openai-key' => '/\bsk-[A-Za-z0-9_-]{20,}/',
         'generic-assignment' => '/(?i)\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["\']([^"\']{12,})["\']/',
     ];
-    $placeholders = '/(?i)(your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|xxx|\*\*\*|<|\.\.\.|todo|none|null)/';
+    // Плейсхолдер проверяется по значению целиком, а не подстрокой: иначе
+    // реальный пароль вида Prod-test-2026! считается заглушкой из-за слова test.
+    $placeholders = '/^(?:your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|todo|none|null|xxx|password|secret)(?:[_\-\s].*)?$/i';
+    $isPlaceholder = static function (string $value) use ($placeholders): bool {
+        $value = trim($value);
+        if ($value === '') {
+            return true;
+        }
+
+        return preg_match($placeholders, $value) === 1
+            || str_contains($value, '***')
+            || str_contains($value, '...')
+            || preg_match('/^<[^>]*>$/', $value) === 1;
+    };
     $binaryExt = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'pdf', 'zip', 'gz', 'phar'];
     $findings = [];
 
@@ -590,11 +603,8 @@ function elv_snapshot_scan_secrets(string $staging): array
                     continue;
                 }
                 foreach ($matches as $match) {
-                    $value = $match[1] ?? '';
-                    if ($value !== '' && preg_match($placeholders, $value)) {
-                        continue;
-                    }
-                    if (preg_match($placeholders, $match[0])) {
+                    $value = $match[1] ?? $match[0];
+                    if ($isPlaceholder((string)$value)) {
                         continue;
                     }
                     $findings[] = ['path' => $rel, 'line' => $number + 1, 'rule' => $rule];
@@ -1043,6 +1053,9 @@ function elv_snapshot_main(array $argv): int
                     'checks' => $reportSummary['checks'],
                     'checks_ok' => $reportSummary['checks_ok'],
                 ];
+                if (trim((string)($report['ai_summary'] ?? '')) !== '') {
+                    $manifest['ai_summary'] = (string)$report['ai_summary'];
+                }
                 elv_snapshot_info(
                     '   отчёт: report.html, оценка ' . $reportSummary['score'] . '/100'
                     . ' (критично ' . $reportSummary['critical'] . ', внимание ' . $reportSummary['warning'] . ')'
@@ -1141,5 +1154,9 @@ function elv_snapshot_rmtree(string $dir): void
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     exit(elv_snapshot_main($argv ?? []));
 }

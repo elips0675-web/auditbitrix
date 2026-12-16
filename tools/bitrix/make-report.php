@@ -127,6 +127,14 @@ final class ElvReportBuilder
         string $reason = ''
     ): void {
         $display = is_bool($value) ? ($value ? 'да' : 'нет') : (is_scalar($value) ? (string)$value : '');
+        // Инвариант: warning/critical без карточки находки не штрафует оценку и
+        // теряется в отчёте. Такие проверки должны передавать finding; факты
+        // без находки допустимы только как info/status.
+        if (!$ok && $finding === null && in_array($severity, ['warning', 'critical'], true)) {
+            throw new InvalidArgumentException(
+                'Проверка ' . $id . ': severity ' . $severity . ' без finding недопустима'
+            );
+        }
         if ($status === '') {
             $status = $ok ? 'pass' : ($finding === null ? 'info' : $severity);
         }
@@ -656,6 +664,11 @@ function elv_report_registry_csv(array $rows): string
 {
     $escape = static function (string $value): string {
         $value = str_replace(["\r\n", "\r"], "\n", $value);
+        // CSV-инъекция: значения из снимка (пути, строки robots) с такими
+        // начальными символами Excel выполнит как формулу.
+        if ($value !== '' && strpbrk($value[0], "=+-@\t") !== false) {
+            $value = "'" . $value;
+        }
         if (strpbrk($value, ";\n\"") !== false) {
             return '"' . str_replace('"', '""', $value) . '"';
         }
@@ -937,13 +950,59 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     }
     $score = max(0, 100 - $penalty);
     $checksOk = 0;
+    $coverage = ['checked' => 0, 'total' => count($b->checks), 'no_data' => 0, 'not_checked' => 0, 'not_applicable' => 0];
+    $domains = [];
     foreach ($b->checks as $check) {
-        if (($check['status'] ?? '') === 'pass') {
+        $status = (string)($check['status'] ?? '');
+        $groupLabel = (string)($check['group'] ?? '');
+        [$domainKey, $domainLabel] = elv_report_domain($groupLabel);
+        if (!isset($domains[$domainKey])) {
+            $domains[$domainKey] = [
+                'domain' => $domainKey,
+                'label' => $domainLabel,
+                'checks' => 0,
+                'checked' => 0,
+                'no_data' => 0,
+                'not_checked' => 0,
+                'not_applicable' => 0,
+                'critical' => 0,
+                'warning' => 0,
+                'info' => 0,
+                'score' => 100,
+            ];
+        }
+        $domains[$domainKey]['checks']++;
+        if ($status === 'pass') {
             $checksOk++;
         }
+        if (in_array($status, ['no_data', 'not_checked', 'not_applicable'], true)) {
+            $coverage[$status]++;
+            $domains[$domainKey][$status]++;
+        } else {
+            $coverage['checked']++;
+            $domains[$domainKey]['checked']++;
+        }
     }
+    foreach ($b->findings as $finding) {
+        $domainKey = (string)($finding['domain'] ?? '');
+        if (!isset($domains[$domainKey])) {
+            continue;
+        }
+        $severity = (string)$finding['severity'];
+        if (isset($domains[$domainKey][$severity]) && in_array($severity, ['critical', 'warning', 'info'], true)) {
+            $domains[$domainKey][$severity]++;
+        }
+    }
+    foreach ($domains as &$domainRow) {
+        $domainPenalty = 0;
+        foreach (ELV_REPORT_PENALTY as $severity => $weight) {
+            $domainPenalty += ($domainRow[$severity] ?? 0) * $weight;
+        }
+        $domainRow['score'] = max(0, 100 - $domainPenalty);
+    }
+    unset($domainRow);
 
-    return [
+    $report = [
         'format' => ELV_REPORT_FORMAT,
         'generated_at' => gmdate('c'),
         'snapshot' => [
@@ -967,7 +1026,9 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'info' => $summary['info'] ?? 0,
             'checks' => count($b->checks),
             'checks_ok' => $checksOk,
+            'coverage' => $coverage,
         ],
+        'domains' => array_values($domains),
         'checks' => $b->checks,
         'findings' => $b->findings,
         'manual' => [
@@ -976,7 +1037,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         ],
         'dependencies' => $dependencies,
         'notes' => [
-            'Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного.',
+            'Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного. no_data и not_checked штраф не дают, поэтому оценку смотрите вместе с покрытием: сколько проверок реально выполнено.',
             'Индекс зависимостей: число связей модуля в снимке — агенты + события (входящие и исходящие) + опции. Чем больше, тем дороже ошибка в модуле.',
             'Время NEXT_EXEC агентов хранится в часовом поясе сервера, поэтому просрочка по нему не считается: проверяются только RETRY_COUNT и режим cron.',
             'Отчёт ничего не исправляет и не пишет в БД: автофикс не входит в снимок.',
@@ -984,6 +1045,60 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.',
         ],
     ];
+    $report['ai_summary'] = elv_report_ai_summary($report);
+
+    return $report;
+}
+
+/**
+ * Короткая выжимка отчёта для ИИ-аналитика: 1–2 абзаца фактов (версия,
+ * шаблон, счётчики, покрытие, главные находки). Собирается из готового
+ * отчёта, а не пишется руками; попадает в findings.json и manifest.json.
+ *
+ * @param array<string,mixed> $report
+ */
+function elv_report_ai_summary(array $report): string
+{
+    $snap = is_array($report['snapshot'] ?? null) ? $report['snapshot'] : [];
+    $sum = is_array($report['summary'] ?? null) ? $report['summary'] : [];
+    $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+    $findings = is_array($report['findings'] ?? null) ? $report['findings'] : [];
+    $version = trim((string)($snap['bitrix_version'] ?? ''));
+    $php = trim((string)($snap['php_version'] ?? ''));
+    $template = trim((string)($snap['active_template'] ?? ''));
+    $first = 'Сайт на 1С-Битрикс' . ($version !== '' ? ' ' . $version : ' (версия не определена)')
+        . ($php !== '' ? ', PHP ' . $php : '')
+        . ($template !== '' ? ', активный шаблон ' . $template : '')
+        . '. В снимке: файлов ' . (int)($snap['files'] ?? 0)
+        . ', таблиц БД ' . (int)($snap['db_tables'] ?? 0)
+        . '. Оценка ' . (int)($sum['score'] ?? 0) . '/100: критично '
+        . (int)($sum['critical'] ?? 0) . ', внимание ' . (int)($sum['warning'] ?? 0)
+        . ', к сведению ' . (int)($sum['info'] ?? 0) . '. Покрытие: проверено '
+        . (int)($cov['checked'] ?? 0) . ' из ' . (int)($cov['total'] ?? ($sum['checks'] ?? 0)) . ' проверок'
+        . ((int)($cov['no_data'] ?? 0) > 0 || (int)($cov['not_checked'] ?? 0) > 0
+            ? ', нет данных ' . (int)($cov['no_data'] ?? 0)
+                . ', не проверялось ' . (int)($cov['not_checked'] ?? 0)
+            : '')
+        . '.';
+
+    $top = [];
+    foreach ($findings as $finding) {
+        $severity = (string)($finding['severity'] ?? '');
+        if (!in_array($severity, ['critical', 'warning'], true)) {
+            continue;
+        }
+        $top[] = ($severity === 'critical' ? 'критично' : 'внимание') . ': '
+            . (string)($finding['title'] ?? '');
+        if (count($top) >= 5) {
+            break;
+        }
+    }
+    $second = $top !== []
+        ? 'Главные находки (' . count($top) . ' из ' . (int)(($sum['critical'] ?? 0) + ($sum['warning'] ?? 0)) . '): '
+            . implode('; ', $top) . '.'
+        : 'Критичных находок и предупреждений нет.';
+
+    return $first . "\n\n" . $second;
 }
 
 /**
@@ -1102,6 +1217,18 @@ CSS;
 
     $out[] = '<nav class="toc"><a href="#summary">Сводка</a><a href="#findings">Находки</a><a href="#manual">Ручной чек-лист</a><a href="#checks">Что проверялось</a><a href="#deps">Зависимости</a><a href="#passport">Паспорт снимка</a></nav>';
 
+    // Выжимка для ИИ: 1–2 абзаца фактов из отчёта.
+    $aiSummary = trim((string)($report['ai_summary'] ?? ''));
+    if ($aiSummary !== '') {
+        $out[] = '<section id="ai-summary"><h2>Кратко для ИИ</h2>';
+        foreach (preg_split('/\n\s*\n/', $aiSummary) ?: [] as $paragraph) {
+            if (trim($paragraph) !== '') {
+                $out[] = '<p class="formula">' . $h($paragraph) . '</p>';
+            }
+        }
+        $out[] = '</section>';
+    }
+
     // Сводка.
     $out[] = '<section id="summary"><h2>Сводка</h2><div class="summary">';
     $out[] = '<div class="score"><b>' . $score . '</b><small>из 100</small></div>';
@@ -1112,8 +1239,28 @@ CSS;
     $out[] = '<li class="w">внимание: <b>' . (int)$sum['warning'] . '</b></li>';
     $out[] = '<li class="i">к сведению: <b>' . (int)$sum['info'] . '</b></li>';
     $out[] = '<li class="o">проверок в норме: <b>' . (int)$sum['checks_ok'] . '</b> из ' . (int)$sum['checks'] . '</li>';
+    $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+    if ($cov !== []) {
+        $out[] = '<li class="o">покрытие: проверено <b>' . (int)($cov['checked'] ?? 0) . '</b> из '
+            . (int)($cov['total'] ?? 0) . ', нет данных: ' . (int)($cov['no_data'] ?? 0)
+            . ', не проверялось: ' . (int)($cov['not_checked'] ?? 0)
+            . ', не применимо: ' . (int)($cov['not_applicable'] ?? 0) . '</li>';
+    }
     $out[] = '</ul>';
-    $out[] = '<p class="formula">' . $h($report['notes'][0]) . '</p></section>';
+    $out[] = '<p class="formula">' . $h($report['notes'][0]) . '</p>';
+    $domainRows = is_array($report['domains'] ?? null) ? $report['domains'] : [];
+    if ($domainRows !== []) {
+        $out[] = '<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th>'
+            . '<th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Балл</th></tr></thead><tbody>';
+        foreach ($domainRows as $row) {
+            $out[] = '<tr><td>' . $h((string)$row['label']) . '</td><td>' . (int)$row['checks'] . '</td><td>'
+                . (int)$row['checked'] . '</td><td>' . (int)$row['no_data'] . '</td><td>'
+                . (int)$row['not_checked'] . '</td><td>' . (int)$row['not_applicable'] . '</td><td>'
+                . (int)$row['score'] . '</td></tr>';
+        }
+        $out[] = '</tbody></table>';
+    }
+    $out[] = '</section>';
 
     // Находки.
     $out[] = '<section id="findings"><h2>Находки</h2>';
@@ -1428,5 +1575,9 @@ function elv_report_main(array $argv): int
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
     exit(elv_report_main($argv ?? []));
 }
