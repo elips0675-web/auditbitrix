@@ -1,0 +1,43 @@
+name: gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: PHP 8.3, smoke и гейт
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, curl, phar, openssl
+          coverage: none
+          tools: none
+
+      - name: Версии
+        run: php -v && tar --version | head -n 1
+
+      - name: Синтаксис PHP
+        run: |
+          set -e
+          find tools/bitrix scripts -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Дымовой тест
+        run: php -d short_open_tag=1 tools/bitrix/tests/smoke.php
+
+      - name: Гейт
+        # Зеркало базы знаний живёт только на рабочей машине, в CI его нет.
+        run: php scripts/gate.php --no-mirror

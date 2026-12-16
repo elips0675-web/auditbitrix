@@ -2296,11 +2296,11 @@ CSS;
     $out = [];
     $out[] = '<!doctype html><html lang="ru"><head><meta charset="utf-8">';
     $out[] = '<meta name="viewport" content="width=device-width, initial-scale=1">';
-    $out[] = '<title>Аудит проекта 1С-Битрикс — отчёт по снимку</title>';
+    $out[] = '<title>Срез конфигурации 1С-Битрикс — отчёт по снимку</title>';
     $out[] = '<style>' . $css . '</style></head><body><div class="wrap">';
     $out[] = '<header class="page-head">';
-    $out[] = '<p class="eyebrow">Снимок проекта · технический отчёт</p>';
-    $out[] = '<h1>Аудит сайта на 1С-Битрикс</h1>';
+    $out[] = '<p class="eyebrow">Снимок проекта · срез конфигурации и карта проекта</p>';
+    $out[] = '<h1>Срез конфигурации сайта на 1С-Битрикс</h1>';
     $out[] = '<p class="lede">' . $h($snap['docroot'] ?: 'DOCUMENT_ROOT не указан') . ' · сформировано ' . $h(elv_report_date((string)$report['generated_at'])) . '</p>';
     $out[] = '<ul class="chips">';
     foreach ($chips as $chip) {

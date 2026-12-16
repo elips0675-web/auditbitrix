@@ -57,6 +57,9 @@ php tools\bitrix\make-snapshot.php --docroot="D:\bitrix doker\www" --out=%TEMP%\
 
 rem Синтаксис одного файла
 php -l tools\bitrix\make-report.php
+
+rem Зеркало инструментов: копия и сверка SHA-256 (--check — без записи)
+php scripts\mirror.php
 ```
 
 Правило: после правки — самый узкий гейт (`php -l`), перед закрытием пункта —
@@ -104,9 +107,10 @@ D:\Аудит сайта bitrix\
 - **Формат.** PHP и JSON — UTF-8 без BOM; `.bat` — `chcp 65001`; переводы
   строк в PHP — `PHP_EOL`, в данных — как в исходном файле. CSV реестра — для
   Excel: UTF-8 BOM, разделитель «;», CRLF.
-- **Зеркало.** После правки `tools\bitrix` файлы копируются в
-  `D:\info-main\00-Общее\tools\bitrix`; `scripts\gate.bat` сверяет SHA-256 и
-  падает при расхождении.
+- **Зеркало.** После правки `tools\bitrix` запускается `php scripts\mirror.php`:
+  он копирует новые и изменённые файлы в `D:\info-main\00-Общее\tools\bitrix`,
+  сверяет SHA-256 (`--check` — только проверка, `--prune` — удалить лишние).
+  `scripts\gate.bat` после этого падает при любом расхождении.
 - **Комментарии** — почему, а не что. Большие файлы открывать диапазоном
   строк, а не целиком.
 

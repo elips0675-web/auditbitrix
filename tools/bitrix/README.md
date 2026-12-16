@@ -4,7 +4,7 @@ owner: команда Info
 updated: 2026-12-16
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
-artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
+artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
 proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт — 47/100 на снимке 15.12.2026; 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде, регрессия отчёта 73 проверки; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event` и администраторы без входа читаются только `SELECT`; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/` и размер `init.php`; процесс сбора (SAPI, версия PHP) и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`) и реестр на 35 строк; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning` (медиана 2478 мс), TLS и редирект — `not_applicable` для HTTP; 119 проверок smoke
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
@@ -26,6 +26,7 @@ proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26
 | `make-report.php` | читает готовый снимок и делает `data/findings.json` (проверки, находки, зависимости) и `report.html` — самодостаточный отчёт для человека; по флагам выгружает реестр работ в CSV и Markdown |
 | `compare-reports.php` | сравнивает два отчёта «до/после»: новые, закрытые и оставшиеся находки, смену критичности, дельту оценки и проверок по доменам; пишет HTML и JSON |
 | `check-external.php` | внешний контур по URL: сертификат TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей (`.git`, `.env`, `init.php`, …) и TTFB; пишет `data/external.json`, отчёт подхватывает его сам |
+| `make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge: находит браузер сам или `--browser=`, проверяет сигнатуру и размер файла |
 | `snapshot-report.bat` | одна кнопка для Windows: снимок + отчёт + распаковка + открытие `report.html`; путь к сайту запоминает |
 
 Оба коллектора и сборщик — только CLI. Веб-запрос получает 404, поэтому даже
@@ -434,6 +435,31 @@ php /tmp/bitrix-tools/compare-reports.php \
 `appeared`, `disappeared`, `status_changed`, — новая проверка может означать
 смену версии инструментов, а не правку сайта. В HTML и JSON также попадают
 дельты оценки, критичных, внимания и проверок по доменам.
+
+## PDF отчёта (`report.pdf`)
+
+`report.html` самодостаточен, поэтому PDF — это его печать браузером, без
+библиотек и зависимостей. `make-pdf.php` находит Chrome, Edge или Chromium
+(сначала `--browser=`, потом `ELV_BROWSER`, потом типовые пути Windows, Linux и
+macOS), печатает страницу в headless-режиме и проверяет результат: сигнатура
+`%PDF-` и размер файла.
+
+```bash
+php tools/bitrix/make-pdf.php \
+  --html=snapshot-2026-12-15/bitrix-snapshot/report.html
+```
+
+| Опция | Смысл |
+|---|---|
+| `--html=` | готовый `report.html`, обязателен |
+| `--pdf=` | куда писать PDF; по умолчанию рядом с HTML, прежний файл заменяется |
+| `--browser=` | путь к Chrome/Edge/Chromium, если автоматический поиск не подошёл |
+| `--quiet` | не печатать итог |
+
+Печать идёт с временным профилем браузера, поэтому открытый Chrome не мешает.
+Разметка страницы — на усмотрение браузера: колонтитулы отключены, разрывы
+таблиц и карточек не настраиваются. PDF пересобирается после каждой правки
+шаблона отчёта, иначе он расходится с `report.html`.
 
 ## Как снимается схема БД
 

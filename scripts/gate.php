@@ -120,9 +120,12 @@ $required = [
     'templates/verify-checklist.md',
     'tools/bitrix/README.md',
     'tools/bitrix/check-external.php',
+    'tools/bitrix/make-pdf.php',
     'tools/bitrix/tests/smoke.php',
     'scripts/gate.php',
     'scripts/gate.bat',
+    'scripts/mirror.php',
+    '.github/workflows/gate.yml',
 ];
 foreach ($required as $relative) {
     $path = gate_path($root, $relative);

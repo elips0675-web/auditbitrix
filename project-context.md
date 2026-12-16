@@ -43,11 +43,14 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
+| `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
 | `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
 | `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, реестр, сравнение |
 | `snapshot-2026-12-15\` | эталонный снимок стенда 04 (данные, не код) |
 | `scripts\gate.php`, `gate.bat` | гейт проекта: состав, `php -l`, smoke, отчёт, зеркало |
+| `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия, SHA-256, `--check`, `--prune` |
+| `.github\workflows\gate.yml` | CI: `php -l`, smoke и гейт на push и pull request |
 | `docs\` | карта, правила, бриф, тест-план, грабли, архив |
 | `templates\` | чек-лист проверки |
 
@@ -105,6 +108,8 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | Сравнение | `php tools\bitrix\compare-reports.php --before=… --after=…` | `compare.html`, `data/comparison.json` рядом с отчётом «после» |
 | Реестр | `make-report.php --registry-csv=… --registry-md=…` | CSV для Excel и Markdown для акта |
 | Внешний контур | `php tools\bitrix\check-external.php --url=https://…` | `data/external.json` в снимке или по `--out=` |
+| PDF | `php tools\bitrix\make-pdf.php --html=…\report.html` | `report.pdf` рядом с HTML |
+| Зеркало | `php scripts\mirror.php` (`--check` — без записи) | копия в `D:\info-main\00-Общее\tools\bitrix` |
 
 Веб-режим: ключ `ELV_AUDIT_KEY` заменяется в начале файла; вход по ключу с
 CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от параллельных прогонов,
@@ -117,7 +122,7 @@ CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от п
 | Windows, Laragon | PHP 8.3.30 CLI, `php -S`, `short_open_tag=1` | spawn-ветка (`proc_open`) отключена: `stream_select` с каналами не работает |
 | Docker-стенд `D:\bitrix doker` | Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4, хост БД `db`; на 8081 `bitrix-new` сайт работает | 8080 (`bitrix-web`) отдаёт «trial истёк»: лицензия не активирована; тесты 15.12.2026 шли на 8081 |
 | Linux-хостинг | PHP-FPM, `proc_open` разрешён | ветка spawn не проверялась |
-| Эталон `D:\info-main\00-Общее\tools\bitrix` | копия инструментов | синхронизация ручная, SHA-256 сверяет гейт |
+| Эталон `D:\info-main\00-Общее\tools\bitrix` | копия инструментов | синхронизация — `scripts\mirror.php`, SHA-256 сверяет гейт |
 
 ## 8. Ограничения и чувствительные места
 
@@ -132,15 +137,18 @@ CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от п
   `node_modules`, `elv-audit.php`, `elv-audit/`, `elv-audit-data/`.
 - Дымовой тест не видит живой Битрикс и БД: он проверяет парсеры и фильтры на
   фикстурах. Полный прогон — только на стенде.
-- `report.pdf` в эталонном снимке остался от предыдущей версии отчёта
-  (открытый пункт P2).
+- `report.pdf` — печать `report.html` браузером (`make-pdf.php`), поэтому
+  разрывы страниц и колонтитулы зависят от версии Chrome/Edge; файл
+  пересобирается после правки шаблона отчёта.
 
 ## 9. Зеркало
 
 `tools\bitrix` повторяется в `D:\info-main\00-Общее\tools\bitrix`, потому что
-база знаний использует те же инструменты. Правило: правишь здесь — копируешь
-туда, `scripts\gate.bat` сверяет SHA-256 и падает при расхождении. Обратная
-синхронизация не выполняется: источник — этот каталог.
+база знаний использует те же инструменты. Правило: правишь здесь — запускаешь
+`php scripts\mirror.php` (копирует новые и изменённые файлы, сверяет SHA-256;
+`--check` — только проверка, `--prune` — удалить лишние), затем
+`scripts\gate.bat` подтверждает совпадение. Обратная синхронизация не
+выполняется: источник — этот каталог.
 
 ## 10. Ссылки
 

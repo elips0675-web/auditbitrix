@@ -10,7 +10,9 @@
 (файлы синхронизируются вручную, SHA-256 сверяет `scripts\gate.bat`).
 
 Публикация: https://github.com/elips0675-web/auditbitrix, ветка `main`.
-Автопроверок (CI) пока нет: `php -l`, smoke и гейт запускаются локально.
+CI — `.github/workflows/gate.yml`: `php -l`, smoke и гейт на push и pull
+request; зеркало базы знаний живёт только на рабочей машине, поэтому в CI гейт
+идёт с `--no-mirror`.
 
 ## Вход
 
@@ -33,11 +35,13 @@
 | `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов: новые, закрытые и оставшиеся находки, оценка, проверки |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
+| `tools\bitrix\make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge |
 | `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows-сервере без командной строки |
 | `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, живое дерево, реестр, сравнение |
 | `tools\bitrix\README.md` | полная документация: опции, состав архива, формат данных, проверки |
 | `scripts\gate.php`, `gate.bat` | гейт: состав, `php -l`, smoke, отчёт, сверка зеркала |
+| `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия и SHA-256, `--check` без записи |
 | `docs\` | карта документации, workflow, грабли, бриф, тест-план, архив |
 | `templates\verify-checklist.md` | чек-лист проверки до/после правки |
 | `snapshot-2026-12-15\bitrix-snapshot` | эталонный снимок стенда 04 (Битрикс 26.150.0): 47/100, 73 проверки, 0 критичных |
@@ -68,6 +72,12 @@ php tools\bitrix\check-external.php --url=https://site.example/ ^
 Снимок с внешним контуром: `make-snapshot.php --docroot=… --url=https://site.example/`
 кладёт `data/external.json` в архив, отчёт подхватывает его сам.
 
+PDF из отчёта (нужен Chrome, Edge или Chromium):
+
+```bat
+php tools\bitrix\make-pdf.php --html=snapshot-2026-12-15\bitrix-snapshot\report.html
+```
+
 Сравнить два прогона «до/после» и выгрузить реестр работ:
 
 ```bat
@@ -87,6 +97,7 @@ Windows без терминала: перетащить папку сайта н
 
 ```bat
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
+php scripts\mirror.php
 scripts\gate.bat
 ```
 
