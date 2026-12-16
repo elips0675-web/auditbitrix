@@ -118,6 +118,7 @@ jobs:
           set -e
           SITE=/tmp/elv-site
           rm -rf "$SITE" /tmp/elv-audit-data
+          rm -f /tmp/cookies.txt /tmp/page.html /tmp/page2.html /tmp/login.html /tmp/snapshot.html /tmp/report.html
           mkdir -p "$SITE/bitrix" "$SITE/local/php_interface" "$SITE/local/cache"
           printf '<?php // main\n' > "$SITE/index.php"
           printf '<?php // init\n' > "$SITE/local/php_interface/init.php"
@@ -131,7 +132,7 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
+            if curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
             sleep 0.5
           done
 
