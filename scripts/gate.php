@@ -121,6 +121,7 @@ $required = [
     'tools/bitrix/README.md',
     'tools/bitrix/check-external.php',
     'tools/bitrix/make-pdf.php',
+    'tools/bitrix/report/providers.php',
     'tools/bitrix/tests/smoke.php',
     'scripts/gate.php',
     'scripts/gate.bat',
@@ -139,7 +140,8 @@ foreach ($required as $relative) {
 // 2. Синтаксис PHP: только исходники инструментов и тестов.
 $phpFiles = glob($root . '/tools/bitrix/*.php') ?: [];
 $testFiles = glob($root . '/tools/bitrix/tests/*.php') ?: [];
-$phpFiles = array_merge($phpFiles, $testFiles);
+$providerFiles = glob($root . '/tools/bitrix/report/*.php') ?: [];
+$phpFiles = array_merge($phpFiles, $testFiles, $providerFiles);
 sort($phpFiles);
 gate_check('синтаксис: найдены PHP-файлы', $phpFiles !== [], 'ни одного файла');
 foreach ($phpFiles as $file) {

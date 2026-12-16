@@ -35,6 +35,7 @@ const ELV_REPORT_SEVERITY_LABEL = [
 ];
 
 require_once __DIR__ . '/check-external.php';
+require_once __DIR__ . '/report/providers.php';
 
 function elv_report_usage(): void
 {
@@ -834,6 +835,17 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     $b = new ElvReportBuilder();
     $counts = is_array($manifest['counts'] ?? null) ? $manifest['counts'] : [];
     $runtimeCounts = is_array($runtime['security']['counts'] ?? null) ? $runtime['security']['counts'] : [];
+
+    // Контекст провайдеров проверок: факты снимка, без сборщика и без записи.
+    $ctx = [
+        'manifest' => $manifest,
+        'runtime' => $runtime,
+        'ddl' => $ddl,
+        'dir' => $dir,
+        'external' => $external,
+        'counts' => $counts,
+        'runtime_counts' => $runtimeCounts,
+    ];
 
     // 1. Безопасность: 20 галок панели.
     $checksTotal = 0;
@@ -1915,177 +1927,13 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         }
     }
 
-    // 11. Паспорт снимка.
-    $files = (int)($manifest['files'] ?? 0);
-    $b->check(
-        'snapshot.files',
-        'Снимок',
-        'Код проекта собран',
-        $files . ' файлов',
-        $files > 0,
-        'critical',
-        [
-            'title' => 'В снимке нет файлов кода',
-            'object' => 'code/',
-            'evidence' => 'manifest.files = ' . $files,
-            'recommendation' => 'Проверить --docroot и права на чтение local/, bitrix/templates/, корня сайта.',
-            'recheck' => 'Открыть file_tree.txt',
-        ]
-    );
-    $runtimePresent = $runtime !== null;
-    $b->check(
-        'snapshot.runtime',
-        'Снимок',
-        'Настроечный слой собран',
-        $runtimePresent ? 'да' : 'нет',
-        $runtimePresent,
-        'warning',
-        [
-            'title' => 'Настроечный слой не собран',
-            'object' => 'data/runtime.json',
-            'evidence' => 'раздел отсутствует',
-            'recommendation' => 'Пересобрать без --skip-runtime: без него нет агентов, событий, галок и robots.',
-            'recheck' => 'ls data/runtime.json',
-        ]
-    );
-    foreach (($manifest['warnings'] ?? []) as $warning) {
-        if (!is_string($warning) || $warning === '') {
-            continue;
-        }
-        $b->check(
-            'snapshot.warning.' . substr(sha1($warning), 0, 8),
-            'Снимок',
-            'Предупреждение сборки',
-            $warning,
-            false,
-            'info',
-            [
-                'title' => 'Предупреждение при сборке',
-                'object' => 'manifest.warnings',
-                'evidence' => $warning,
-                'recommendation' => 'Проверить, не потерялся ли файл или раздел снимка.',
-                'recheck' => 'manifest.json → warnings',
-            ]
-        );
-    }
+    // 11. Паспорт снимка: проверки домена — в report/checks-snapshot.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('snapshot', $ctx));
 
-    // 12. Версия PHP и честный блок «не проверялось».
-    $phpVersion = (string)($manifest['php_version'] ?? '');
-    if ($phpVersion !== '') {
-        $phpSupported = version_compare($phpVersion, '8.1.0', '>=');
-        $b->check(
-            'php.version',
-            'Инфраструктура',
-            'Версия PHP процесса сборки поддерживается',
-            $phpVersion . ' (процесс сборки)',
-            $phpSupported,
-            'warning',
-            [
-                'title' => 'Устаревшая версия PHP',
-                'object' => 'PHP процесса сборки',
-                'evidence' => 'php_version = ' . $phpVersion,
-                'recommendation' => 'Перейти на PHP 8.2/8.3: ветки ниже 8.1 не получают обновлений безопасности. Версию PHP-FPM смотрите в проверке php.web_version.',
-                'recheck' => 'php -v и phpinfo() на сайте',
-            ]
-        );
-    }
-
-    // 12b. Версия PHP веб-процесса: известна только при сборе через веб-страницу.
-    $phpProcess = is_array($runtime['php'] ?? null) ? $runtime['php'] : null;
-    if ($phpProcess === null) {
-        $b->check(
-            'php.web_version',
-            'Инфраструктура',
-            'Версия PHP веб-процесса: данные получены',
-            'нет данных: раздел php отсутствует',
-            false,
-            'info',
-            null,
-            'no_data',
-            'снимок собран инструментами без раздела php'
-        );
-    } elseif (empty($phpProcess['is_web'])) {
-        $b->check(
-            'php.web_version',
-            'Инфраструктура',
-            'Версия PHP веб-процесса: данные получены',
-            'нет данных: сбор из CLI (' . (string)($phpProcess['sapi'] ?? 'cli') . ')',
-            false,
-            'info',
-            null,
-            'no_data',
-            'снимок собран из CLI: версия веб-процесса не определена; запустите сбор через elv-audit.php'
-        );
-    } else {
-        $webVersion = (string)($phpProcess['version'] ?? '');
-        $webSapi = (string)($phpProcess['sapi'] ?? '');
-        $webSupported = version_compare($webVersion, '8.1.0', '>=');
-        $b->check(
-            'php.web_version',
-            'Инфраструктура',
-            'Версия PHP веб-процесса поддерживается',
-            $webVersion . ' (' . $webSapi . ')',
-            $webSupported,
-            'warning',
-            [
-                'title' => 'Устарела версия PHP веб-процесса',
-                'object' => 'PHP ' . $webSapi,
-                'evidence' => 'php.version = ' . $webVersion . ', sapi = ' . $webSapi,
-                'recommendation' => 'Обновить PHP-FPM/Apache до 8.2 или 8.3: на старых ветках сайт получает уязвимости и теряет поддержку ядра.',
-                'recheck' => 'phpinfo() на сайте или страница «Проверка системы» в админке',
-            ]
-        );
-    }
-
-    // 12c. Возраст ядра по дате сборки: давно не обновляли — находка.
-    $core = is_array($runtime['core'] ?? null) ? $runtime['core'] : null;
-    $coreDate = is_array($core) ? (string)($core['date'] ?? '') : '';
-    if ($core === null || $coreDate === '') {
-        $b->check(
-            'core.age',
-            'Инфраструктура',
-            'Дата сборки ядра известна',
-            'нет данных: SM_VERSION_DATE не определён',
-            false,
-            'info',
-            null,
-            'no_data',
-            'константа SM_VERSION_DATE не определена, а bitrix/modules/main/classes/general/version.php не прочитан'
-        );
-    } else {
-        $coreDays = (int)($core['age_days'] ?? 0);
-        $coreLimit = 180;
-        $b->check(
-            'core.age',
-            'Инфраструктура',
-            'Ядро обновлялось за последние полгода',
-            (string)($core['version'] ?? '') . ' от ' . $coreDate . ': ' . $coreDays . ' дн.',
-            $coreDays <= $coreLimit,
-            'warning',
-            [
-                'title' => 'Ядро давно не обновлялось',
-                'object' => 'bitrix/modules/main/classes/general/version.php',
-                'evidence' => 'SM_VERSION_DATE = ' . $coreDate . ' (' . $coreDays . ' дней назад)',
-                'recommendation' => 'Обновить ядро и модули через Marketplace → Обновление платформы. Устаревшее ядро — известные уязвимости и несовместимость с новыми версиями PHP.',
-                'recheck' => 'Админка → Marketplace → Обновление платформы',
-            ]
-        );
-    }
-    // 12d. Внешний контур: TLS, редирект, заголовки, служебные пути, TTFB.
-    // Проверки считает check-external.php, чтобы скрипт и отчёт не расходились.
-    foreach (elv_external_checks($external) as $externalCheck) {
-        $b->check(
-            (string)$externalCheck['id'],
-            (string)$externalCheck['group'],
-            (string)$externalCheck['label'],
-            $externalCheck['value'],
-            (bool)$externalCheck['ok'],
-            (string)$externalCheck['severity'],
-            is_array($externalCheck['finding'] ?? null) ? $externalCheck['finding'] : null,
-            (string)($externalCheck['status'] ?? ''),
-            (string)($externalCheck['reason'] ?? '')
-        );
-    }
+    // 12. PHP и ядро: проверки домена — в report/checks-infrastructure.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('infrastructure', $ctx));
+    // 12d. Внешний контур: проверки домена — в report/checks-external.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('external', $ctx));
     foreach ([
         ['server', 'Сервер и ОС', 'SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере'],
         ['db', 'База данных', 'тюнинг MySQL, медленные запросы, репликация'],
@@ -2160,11 +2008,11 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'docroot' => $manifest['docroot'] ?? null,
             'bitrix_version' => $manifest['bitrix_version'] ?? null,
             'php_version' => $manifest['php_version'] ?? null,
-            'files' => $files,
+            'files' => (int)($manifest['files'] ?? 0),
             'code_bytes' => (int)($manifest['code_bytes'] ?? 0),
             'db_tables' => $dbTables,
             'db_schema' => $manifest['db_schema'] ?? null,
-            'runtime' => $runtimePresent,
+            'runtime' => $runtime !== null,
             'active_template' => $activeTemplate,
         ],
         'summary' => [

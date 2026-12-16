@@ -26,7 +26,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 119 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 123 проверки без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -39,7 +39,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (119 проверок, живой сайт не нужен)
+rem Только дымовой тест (123 проверки, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -107,6 +107,11 @@ D:\Аудит сайта bitrix\
 - **Формат.** PHP и JSON — UTF-8 без BOM; `.bat` — `chcp 65001`; переводы
   строк в PHP — `PHP_EOL`, в данных — как в исходном файле. CSV реестра — для
   Excel: UTF-8 BOM, разделитель «;», CRLF.
+- **Провайдеры проверок.** Проверки домена, уже вынесенного в
+  `tools\bitrix\report\`, добавляются в файле `checks-<домен>.php`, а не в
+  `elv_report_build()`; формат описания общий (`id`, `group`, `label`, `value`,
+  `ok`, `severity`, `finding`, `status`, `reason`). Новый домен — новый файл,
+  функция `elv_report_checks_<домен>()` и строка в реестре.
 - **Зеркало.** После правки `tools\bitrix` запускается `php scripts\mirror.php`:
   он копирует новые и изменённые файлы в `D:\info-main\00-Общее\tools\bitrix`,
   сверяет SHA-256 (`--check` — только проверка, `--prune` — удалить лишние).

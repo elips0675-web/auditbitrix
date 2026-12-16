@@ -662,7 +662,77 @@ smoke_check(
     'не no_data: ' . implode(', ', array_diff(['php.web_version', 'core.age'], $noProc))
 );
 
-// 3f. Внешний контур: факты → проверки без сети.
+// 3f. Провайдеры проверок: реестр, формат описаний, ошибки и сборка находок.
+$providers = elv_report_providers();
+$providerIds = array_keys($providers);
+$providersOk = $providerIds === ['snapshot', 'infrastructure', 'external'];
+foreach ($providers as $provider) {
+    $providersOk = $providersOk
+        && is_file($provider['file'])
+        && function_exists($provider['function'])
+        && $provider['title'] !== '';
+}
+smoke_check(
+    'провайдеры: реестр, файлы и функции',
+    $providersOk,
+    implode(', ', $providerIds)
+);
+
+$providerCtx = [
+    'manifest' => ['files' => 12, 'warnings' => []],
+    'runtime' => [],
+    'ddl' => '',
+    'dir' => $checksSnap,
+    'external' => null,
+    'counts' => [],
+    'runtime_counts' => [],
+];
+$snapshotChecks = elv_report_provider_checks('snapshot', $providerCtx);
+$externalChecks = elv_report_provider_checks('external', $providerCtx);
+$formatOk = count($snapshotChecks) === 2
+    && array_column($snapshotChecks, 'id') === ['snapshot.files', 'snapshot.runtime']
+    && count($externalChecks) === 5
+    && count(array_filter($externalChecks, static fn (array $c): bool => str_starts_with((string)$c['id'], 'http.'))) === 5;
+smoke_check(
+    'провайдеры: описания в общем формате',
+    $formatOk,
+    'snapshot: ' . count($snapshotChecks) . ', external: ' . count($externalChecks)
+);
+
+$unknownProvider = false;
+try {
+    elv_report_provider_checks('нет-такого', $providerCtx);
+} catch (InvalidArgumentException) {
+    $unknownProvider = true;
+}
+smoke_check('провайдеры: неизвестный домен — исключение', $unknownProvider);
+
+$providerBuilder = new ElvReportBuilder();
+elv_report_apply_checks($providerBuilder, [[
+    'id' => 'snapshot.files',
+    'group' => 'Снимок',
+    'label' => 'Код проекта собран',
+    'value' => '0 файлов',
+    'ok' => false,
+    'severity' => 'critical',
+    'finding' => [
+        'title' => 'В снимке нет файлов кода',
+        'recommendation' => 'Проверить docroot.',
+        'recheck' => 'file_tree.txt',
+    ],
+]]);
+$appliedFinding = $providerBuilder->findings[0] ?? [];
+smoke_check(
+    'провайдеры: провал описания становится находкой',
+    count($providerBuilder->checks) === 1
+        && ($providerBuilder->checks[0]['status'] ?? '') === 'critical'
+        && ($appliedFinding['title'] ?? '') === 'В снимке нет файлов кода'
+        && ($appliedFinding['effect'] ?? '') !== ''
+        && ($appliedFinding['effort'] ?? '') !== '',
+    (string)($appliedFinding['title'] ?? 'находки нет')
+);
+
+// 3g. Внешний контур: факты → проверки без сети.
 $headersFull = [
     'strict-transport-security' => 'max-age=31536000',
     'x-content-type-options' => 'nosniff',

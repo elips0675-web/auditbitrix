@@ -4,7 +4,7 @@ owner: команда Info
 updated: 2026-12-16
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
-artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
+artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
 proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт — 47/100 на снимке 15.12.2026; 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде, регрессия отчёта 73 проверки; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event` и администраторы без входа читаются только `SELECT`; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/` и размер `init.php`; процесс сбора (SAPI, версия PHP) и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`) и реестр на 35 строк; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning` (медиана 2478 мс), TLS и редирект — `not_applicable` для HTTP; 119 проверок smoke
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
@@ -385,6 +385,36 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 который снимку неизвестен, — проверяются только `RETRY_COUNT` и
 `agents_use_crontab`.
 
+### Провайдеры проверок (`report/`)
+
+Проверки доменов вынесены из `make-report.php` в отдельные файлы
+`tools/bitrix/report/`:
+
+| Файл | Что даёт |
+|---|---|
+| `providers.php` | реестр провайдеров, загрузка, проверка формата описаний, применение к сборщику |
+| `checks-snapshot.php` | полнота снимка: файлы кода, настроечный слой, предупреждения сборки |
+| `checks-infrastructure.php` | PHP процесса сборки, PHP веб-процесса, возраст ядра |
+| `checks-external.php` | внешний контур: передаёт факты `elv_external_checks()` |
+
+Провайдер — функция `elv_report_checks_<домен>(array $ctx): array`, которая
+получает только факты снимка (`manifest`, `runtime`, `ddl`, `dir`, `external`,
+`counts`, `runtime_counts`) и возвращает описания проверок в общем формате:
+`id`, `group`, `label`, `value`, `ok`, `severity`, `finding`, `status`,
+`reason`. Ничего не пишет и не читает с диска; сеть и БД не трогает.
+
+Добавить проверку в перенесённый домен — это правка файла провайдера, монолит
+`make-report.php` не меняется. Новый домен: файл `checks-<домен>.php`, функция
+и строка в `elv_report_providers()`; в `elv_report_build()` добавляется один
+вызов `elv_report_apply_checks()` в том месте, где домен должен идти по
+порядку.
+
+Ошибки не прячутся: неизвестный домен, файл без функции, описание без `id` или
+с повтором `id`, недопустимый `status` — исключение, а не тихо пустой раздел
+отчёта. Перенесены пока три домена; остальные (безопасность, индексация,
+файлы, БД, администраторы и т. д.) живут в `make-report.php` и переезжают по
+мере правок — это открытый пункт `Что доделать.txt`, а не сделанное.
+
 ### Реестр работ и акт приёмки
 
 Тот же отчёт умеет выгрузить таблицу «проблема → место → что сделать →
@@ -552,7 +582,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-119 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+123 проверки: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -583,7 +613,9 @@ php tools/bitrix/tests/smoke.php
 `external.json` (домен `external`, `critical` у путей, `warning` у
 сертификата) и без него; карточка находки — домен, рекомендация, последствие,
 трудозатраты,
-перепроверка; причина у `no_data` и `not_checked`; ручной чек-лист — поля,
+перепроверка; причина у `no_data` и `not_checked`; провайдеры проверок — реестр,
+файлы и функции, общий формат описаний, неизвестный домен (исключение), провал
+описания становится находкой; ручной чек-лист — поля,
 четыре слоя, уникальные id, оба статуса и наличие в `findings.json`;
 сравнение отчётов — новые, закрытые и оставшиеся находки, смена критичности,
 дельта из `summary`, проверки и домены, «отчёт сам с собой — без изменений»,

@@ -33,6 +33,7 @@ request; зеркало базы знаний живёт только на ра�
 | `tools\bitrix\export-meta.php` | метаданные: ядро, модули, инфоблоки, HL-блоки, сайты, шаблоны |
 | `tools\bitrix\export-runtime.php` | настройки: опции, галки безопасности, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события |
 | `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
+| `tools\bitrix\report\` | провайдеры проверок: реестр `providers.php` и `checks-*.php` по доменам |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов: новые, закрытые и оставшиеся находки, оценка, проверки |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
 | `tools\bitrix\make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge |
