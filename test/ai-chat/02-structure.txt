@@ -1,8 +1,8 @@
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1645.
+Отслеживаемые файлы (`git ls-files`), всего 1656.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -31,9 +31,20 @@
 - `tools/bitrix/make-pdf.php`
 - `tools/bitrix/make-report.php`
 - `tools/bitrix/make-snapshot.php`
+- `tools/bitrix/report/checks-agents.php`
+- `tools/bitrix/report/checks-cache.php`
+- `tools/bitrix/report/checks-code.php`
+- `tools/bitrix/report/checks-db.php`
+- `tools/bitrix/report/checks-events.php`
 - `tools/bitrix/report/checks-external.php`
+- `tools/bitrix/report/checks-files.php`
+- `tools/bitrix/report/checks-indexing.php`
 - `tools/bitrix/report/checks-infrastructure.php`
+- `tools/bitrix/report/checks-manual.php`
+- `tools/bitrix/report/checks-security.php`
+- `tools/bitrix/report/checks-settings-php.php`
 - `tools/bitrix/report/checks-snapshot.php`
+- `tools/bitrix/report/checks-template.php`
 - `tools/bitrix/report/providers.php`
 - `tools/bitrix/snapshot-report.bat`
 - `tools/bitrix/tests/smoke.php`

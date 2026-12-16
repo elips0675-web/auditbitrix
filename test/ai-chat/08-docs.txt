@@ -1,6 +1,6 @@
 # Документация: инструменты, правила, тест-план и чек-лист
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: tools/bitrix/README.md =====
 
@@ -1119,7 +1119,7 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Стенд | снимок на Docker `D:\bitrix doker` | реальные БД, ядро, runtime | 8081 работает; 8080 — trial истёк |
 | Внешний контур | `check-external.php --url=…` | TLS, заголовки, коды путей, TTFB | 8081: `headers`/`paths` — `pass`, `ttfb` — `warning`; HTTPS-ветка — фикстуры |
 | PDF | `make-pdf.php --html=…\report.html` | печать и сигнатура `%PDF-` | 505,5 КБ, 20 страниц |
-| CI | GitHub Actions `.github\workflows\gate.yml` | `php -l`, smoke и гейт на push и pull request | прогон `49754271684` — success, 38 проверок (зеркала в CI нет) |
+| CI | GitHub Actions `.github\workflows\gate.yml` | `php -l`, smoke и гейт на push и pull request | прогон `49762084594` — success, 54 проверки (зеркала в CI нет) |
 
 ## 2. Команды
 

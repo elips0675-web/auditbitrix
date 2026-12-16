@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — ALL-IN-ONE для AI-анализа
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 Витрина продаж: https://github.com/elips0675-web/elvstudio
 Репозиторий аудита: https://github.com/elips0675-web/auditbitrix
@@ -28,7 +28,7 @@
 
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -567,9 +567,9 @@ findings.json и report.html руками.
 
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1645.
+Отслеживаемые файлы (`git ls-files`), всего 1656.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -598,9 +598,20 @@ findings.json и report.html руками.
 - `tools/bitrix/make-pdf.php`
 - `tools/bitrix/make-report.php`
 - `tools/bitrix/make-snapshot.php`
+- `tools/bitrix/report/checks-agents.php`
+- `tools/bitrix/report/checks-cache.php`
+- `tools/bitrix/report/checks-code.php`
+- `tools/bitrix/report/checks-db.php`
+- `tools/bitrix/report/checks-events.php`
 - `tools/bitrix/report/checks-external.php`
+- `tools/bitrix/report/checks-files.php`
+- `tools/bitrix/report/checks-indexing.php`
 - `tools/bitrix/report/checks-infrastructure.php`
+- `tools/bitrix/report/checks-manual.php`
+- `tools/bitrix/report/checks-security.php`
+- `tools/bitrix/report/checks-settings-php.php`
 - `tools/bitrix/report/checks-snapshot.php`
+- `tools/bitrix/report/checks-template.php`
 - `tools/bitrix/report/providers.php`
 - `tools/bitrix/snapshot-report.bat`
 - `tools/bitrix/tests/smoke.php`
@@ -669,7 +680,7 @@ findings.json и report.html руками.
 
 # Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: tools/bitrix/make-report.php =====
 
@@ -3906,7 +3917,7 @@ function elv_report_checks_manual(array $ctx): array
 
 # Сбор снимка: оркестратор, метаданные и настройки
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -7018,7 +7029,7 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
 
 # Внешний контур, веб-страница сбора и PDF
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: tools/bitrix/check-external.php =====
 
@@ -9639,7 +9650,7 @@ exit(0);
 
 # Сравнение прогонов и дымовой тест
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -11314,7 +11325,7 @@ exit($fail === 0 ? 0 : 1);
 
 # Гейт, зеркало и CI
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -11865,7 +11876,7 @@ jobs:
 
 # Документация: инструменты, правила, тест-план и чек-лист
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: tools/bitrix/README.md =====
 
@@ -12984,7 +12995,7 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Стенд | снимок на Docker `D:\bitrix doker` | реальные БД, ядро, runtime | 8081 работает; 8080 — trial истёк |
 | Внешний контур | `check-external.php --url=…` | TLS, заголовки, коды путей, TTFB | 8081: `headers`/`paths` — `pass`, `ttfb` — `warning`; HTTPS-ветка — фикстуры |
 | PDF | `make-pdf.php --html=…\report.html` | печать и сигнатура `%PDF-` | 505,5 КБ, 20 страниц |
-| CI | GitHub Actions `.github\workflows\gate.yml` | `php -l`, smoke и гейт на push и pull request | прогон `49754271684` — success, 38 проверок (зеркала в CI нет) |
+| CI | GitHub Actions `.github\workflows\gate.yml` | `php -l`, smoke и гейт на push и pull request | прогон `49762084594` — success, 54 проверки (зеркала в CI нет) |
 
 ## 2. Команды
 
@@ -13156,7 +13167,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 # История и планы: журнал, бэклог, changelog
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: CHANGELOG.md =====
 
@@ -13204,6 +13215,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
   smoke — 124/124; гейт — exit 0, 56 проверок, 0 провалов, зеркало 26 файлов.
 - Отчёт по эталонному снимку: 73 проверки, 47/100, 0 критичных; `findings.json`
   и `report.html` совпадают с отчётом до переноса, кроме даты сборки.
+- CI на GitHub: прогон `49762084594` — success (54 проверки, без зеркала).
 
 ### Не проверено
 
@@ -13531,12 +13543,11 @@ P0-1, сравнения прогонов, реестра работ, конст
 26 файлов (синхронизировано `scripts\mirror.php`, 14 файлов); отчёт по
 эталонному снимку пересобран и сравнён с отчётом до переноса: `findings.json`
 и `report.html` совпадают, кроме `generated_at` и строки «сформировано», —
-73 проверки, 47/100, 0 критичных, 17 находок.
+73 проверки, 47/100, 0 критичных, 17 находок; CI на GitHub — прогон
+`49762084594` success (54 проверки, зеркала в CI нет).
 
 **Не проверено:** полный прогон `make-snapshot.php --url=` на стенде в этом
-заходе не повторялся (перенос доменов не меняет сбор данных); CI-прогон на
-GitHub на момент записи ещё не завершился — отмечу в отдельной записи, если
-он не зелёный.
+заходе не повторялся (перенос доменов не меняет сбор данных).
 
 ---
 
@@ -14306,7 +14317,7 @@ PHP (`C:\laragon\bin\php\php-8.3.30`).
 
 # Эталонный снимок: манифест, находки и реестр работ
 
-Срез: 16.12.2026. Коммит: `2ee798d`.
+Срез: 16.12.2026. Коммит: `02185b5`.
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/manifest.json =====
 
