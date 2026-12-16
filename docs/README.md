@@ -35,7 +35,7 @@
 
 | Путь | Что это |
 |---|---|
-| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: 47/100, 69 проверок, 0 критичных |
+| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: 47/100, 73 проверки, 0 критичных |
 | `snapshot-2026-12-15\bitrix-snapshot\data\findings.json` | Машинный результат проверок |
 | `snapshot-2026-12-15\bitrix-snapshot\registry.csv`, `registry.md` | Реестр работ: 35 строк (17 находок + 18 ручных пунктов) |
 | `snapshot-p0\compare\` | Сравнения «до/после» по снимкам P0: self, MyISAM, debug |

@@ -69,7 +69,7 @@ footer p{margin:0 0 8px}
 <header class="page-head">
 <p class="eyebrow">Снимок проекта · технический отчёт</p>
 <h1>Аудит сайта на 1С-Битрикс</h1>
-<p class="lede">/var/www/html · сформировано 15.12.2026 18:55 UTC</p>
+<p class="lede">/var/www/html · сформировано 16.12.2026 05:47 UTC</p>
 <ul class="chips">
 <li>Ядро: 26.150.0</li>
 <li>PHP: 8.3.36</li>
@@ -82,12 +82,12 @@ footer p{margin:0 0 8px}
 <section id="summary"><h2>Сводка</h2><div class="summary">
 <div class="score"><b>47</b><small>из 100</small></div>
 <div class="score-bar"><div class="bar"><span style="width:47%"></span></div>
-<p class="formula">Проверок: 69, в норме: 36. Штраф: 53.</p></div></div>
+<p class="formula">Проверок: 73, в норме: 36. Штраф: 53.</p></div></div>
 <ul class="counts">
 <li class="c">критично: <b>0</b></li>
 <li class="w">внимание: <b>9</b></li>
 <li class="i">к сведению: <b>8</b></li>
-<li class="o">проверок в норме: <b>36</b> из 69</li>
+<li class="o">проверок в норме: <b>36</b> из 73</li>
 </ul>
 <p class="formula">Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного.</p></section>
 <section id="findings"><h2>Находки</h2>
@@ -414,13 +414,20 @@ footer p{margin:0 0 8px}
 <tr><td>Версия PHP веб-процесса: данные получены</td><td><code>нет данных: раздел php отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела php</div></td><td class="st skip">нет данных</td></tr>
 <tr><td>Дата сборки ядра известна</td><td><code>нет данных: SM_VERSION_DATE не определён</code><div class="reason">причина: константа SM_VERSION_DATE не определена, а bitrix/modules/main/classes/general/version.php не прочитан</div></td><td class="st skip">нет данных</td></tr>
 </tbody></table></details>
-<details class="group" open><summary>Не проверялось <span>0 из 6</span></summary>
+<details class="group" open><summary>Внешний контур <span>0 из 5</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>TLS сертификат действителен</td><td><code>нет данных: раздел external отсутствует</code><div class="reason">причина: снимок собран без внешней проверки: запустите check-external.php --url=…</div></td><td class="st skip">нет данных</td></tr>
+<tr><td>HTTP перенаправляется на HTTPS</td><td><code>нет данных: раздел external отсутствует</code><div class="reason">причина: снимок собран без внешней проверки: запустите check-external.php --url=…</div></td><td class="st skip">нет данных</td></tr>
+<tr><td>Защитные заголовки на месте</td><td><code>нет данных: раздел external отсутствует</code><div class="reason">причина: снимок собран без внешней проверки: запустите check-external.php --url=…</div></td><td class="st skip">нет данных</td></tr>
+<tr><td>Служебные пути закрыты</td><td><code>нет данных: раздел external отсутствует</code><div class="reason">причина: снимок собран без внешней проверки: запустите check-external.php --url=…</div></td><td class="st skip">нет данных</td></tr>
+<tr><td>Сервер отвечает быстро</td><td><code>нет данных: раздел external отсутствует</code><div class="reason">причина: снимок собран без внешней проверки: запустите check-external.php --url=…</div></td><td class="st skip">нет данных</td></tr>
+</tbody></table></details>
+<details class="group" open><summary>Не проверялось <span>0 из 5</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
 <tr><td>Сервер и ОС</td><td><code>SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере</code></td><td class="st skip">не проверялось</td></tr>
 <tr><td>База данных</td><td><code>тюнинг MySQL, медленные запросы, репликация</code></td><td class="st skip">не проверялось</td></tr>
 <tr><td>Резервные копии</td><td><code>наличие копий и проверка восстановления</code></td><td class="st skip">не проверялось</td></tr>
 <tr><td>Интеграции</td><td><code>обмен с 1С, платёжные шлюзы, доставки, Битрикс24</code></td><td class="st skip">не проверялось</td></tr>
-<tr><td>Внешняя поверхность</td><td><code>TLS, security-заголовки, TTFB и коды служебных путей по HTTP</code></td><td class="st skip">не проверялось</td></tr>
 <tr><td>Нагрузка</td><td><code>поведение под RPS, Core Web Vitals</code></td><td class="st skip">не проверялось</td></tr>
 </tbody></table></details>
 </section>

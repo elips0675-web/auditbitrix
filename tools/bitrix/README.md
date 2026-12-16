@@ -1,11 +1,11 @@
 ---
 status: проверено
 owner: команда Info
-updated: 2026-12-15
+updated: 2026-12-16
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
-artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт — 47/100 на снимке 15.12.2026; 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде, регрессия отчёта 69 проверок; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event` и администраторы без входа читаются только `SELECT`; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/` и размер `init.php`; процесс сбора (SAPI, версия PHP) и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`) и реестр на 35 строк — 98 проверок smoke
+artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт — 47/100 на снимке 15.12.2026; 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде, регрессия отчёта 73 проверки; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event` и администраторы без входа читаются только `SELECT`; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/` и размер `init.php`; процесс сбора (SAPI, версия PHP) и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`) и реестр на 35 строк; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning` (медиана 2478 мс), TLS и редирект — `not_applicable` для HTTP; 119 проверок smoke
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -25,6 +25,7 @@ proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26
 | `make-snapshot.php` | собирает архив: метаданные + `data/runtime.json` + `db_schema.sql` + кастомный код + `file_tree.txt` + `manifest.json` |
 | `make-report.php` | читает готовый снимок и делает `data/findings.json` (проверки, находки, зависимости) и `report.html` — самодостаточный отчёт для человека; по флагам выгружает реестр работ в CSV и Markdown |
 | `compare-reports.php` | сравнивает два отчёта «до/после»: новые, закрытые и оставшиеся находки, смену критичности, дельту оценки и проверок по доменам; пишет HTML и JSON |
+| `check-external.php` | внешний контур по URL: сертификат TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей (`.git`, `.env`, `init.php`, …) и TTFB; пишет `data/external.json`, отчёт подхватывает его сам |
 | `snapshot-report.bat` | одна кнопка для Windows: снимок + отчёт + распаковка + открытие `report.html`; путь к сайту запоминает |
 
 Оба коллектора и сборщик — только CLI. Веб-запрос получает 404, поэтому даже
@@ -168,6 +169,8 @@ tar -xzf /tmp/site-snapshot.tar.gz -C /tmp/site-report
 | `--skip-db` | не снимать DDL (не рекомендуется: без схемы теряется половина смысла) |
 | `--skip-meta` | не собирать `bitrix_metadata.json` |
 | `--skip-runtime` | не собирать `data/runtime.json` (настройки, агенты, события) |
+| `--url=` / `--external-url=` | адрес сайта для внешней проверки: TLS, редирект, заголовки, служебные пути, TTFB → `data/external.json`; без него шаг пропускается |
+| `--skip-external` | не выполнять внешнюю проверку, даже если `--url=` указан |
 | `--no-report` | не собирать `report.html` и `data/findings.json` |
 | `--no-secret-check` | не падать на найденных секретах, только предупредить |
 | `--exclude=` | путь (файл или каталог), который не попадает в снимок; можно повторять |
@@ -191,6 +194,8 @@ bitrix-snapshot/
   bitrix_metadata.json   версия ядра, модули, инфоблоки, HL, сайты, шаблоны
   data/runtime.json      шаблон, опции, безопасность, robots, sitemap, .htaccess,
                          структура .settings.php, агенты, события
+  data/external.json     внешний контур: TLS, редирект, заголовки, коды путей, TTFB
+                         (только при сборке с --url=)
   db_schema.sql          только DDL, без INSERT и паролей
   data/findings.json     проверки, находки, зависимости — машинный разбор
   report.html            самодостаточный отчёт (инлайн-CSS, без CDN и JS)
@@ -264,6 +269,40 @@ bitrix-snapshot/
 значение из `security/default_option.php` или из вкладки «Авторизация»
 `main/options.php`, а `defaulted` говорит, что именно взято из умолчаний.
 
+## Внешний контур (`data/external.json`)
+
+Снимок файлов и БД не видит того, что сервер отдаёт снаружи. `check-external.php`
+собирает только эти факты и не пишет в сайт: GET-запросы без авторизации и форм,
+тела ответов обрезаются до 2 КБ и в JSON не сохраняются — остаются коды,
+заголовки и вердикты.
+
+```bash
+php /tmp/bitrix-tools/check-external.php --url=https://site.example/ \
+    --out=/tmp/site-report/bitrix-snapshot/data/external.json \
+    --findings=/tmp/external-findings.json
+```
+
+| Что | Как проверяется |
+|---|---|
+| `tls` | соединение на 443 с проверкой цепочки (`verify_peer`); если проверка не прошла — повтор без неё, чтобы прочитать срок и издателя. В выгрузке: протокол, шифр, CN, издатель, даты, `days_left`, `verified` |
+| `redirect` | запрос на `http://` того же хоста: код и `Location`; `https_ok` — ведёт ли редирект на HTTPS |
+| `headers` | заголовки главной: HSTS (только для HTTPS), `X-Content-Type-Options: nosniff`, `X-Frame-Options` или CSP `frame-ancestors`, CSP, `Referrer-Policy` |
+| `paths` | 12 служебных путей: `.git/HEAD`, `.git/config`, `.svn/entries`, `.hg/requires`, `.env`, `bitrix/.settings.php`, `bitrix/php_interface/dbconn.php`, `local/php_interface/init.php`, `bitrix/backup/`, `bitrix/tools/`, `1c/`, `upload/` |
+| `ttfb` | медиана и p90 времени до первого байта по 3 запросам к главной |
+| `paths.baseline` | ответ на заведомо несуществующий путь: если сервер отвечает 200, коды путей недостоверны (софт-404), проверка честно даёт `no_data` |
+
+Вердикты по путям: `exposed` (служебный файл отдаёт содержимое — critical),
+`executes` (PHP ответил непустым телом — warning), `listing` (листинг каталога —
+warning), `blocked` (401/403/404/410/429), `redirect`, `neutral` (PHP выполнился
+и ничего не вывел — не находка), `soft_404`, `open` (каталог отвечает без
+листинга), `unknown`. Коды ответов и байты пишутся в `paths.items`, поэтому
+видно, что именно проверено.
+
+`make-report.php` берёт `external.json` из `<snapshot>/data/` сам или по
+`--external=ФАЙЛ`. Без файла пять проверок `http.*` дают `no_data` с причиной,
+а не «чисто». Отдельный запуск с `--findings=` печатает те же проверки и
+карточки находок в общем формате отчёта — удобно проверить сайт без снимка.
+
 ## Отчёт по снимку (`report.html` и `data/findings.json`)
 
 Отчёт собирается из того, что уже лежит в снимке: `manifest.json`,
@@ -291,7 +330,8 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 | События | обработчики зарегистрированы, дубли ключей |
 | Кеш и шаблон | объединение CSS/JS, активный шаблон есть в коде (`.default` — норма, если в `b_site_template` строки нет) |
 | База и снимок | таблицы в DDL, отсутствие `INSERT INTO`, движок таблиц (MyISAM — находка), файлы кода, предупреждения сборки |
-| Не проверялось | честный список того, что снимок не видит: сервер и ОС, тюнинг БД, бэкапы, интеграции, внешняя поверхность (TLS, заголовки, TTFB), нагрузка |
+| Внешний контур | срок и цепочка TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей, TTFB — по `data/external.json` |
+| Не проверялось | честный список того, что снимок не видит: сервер и ОС, тюнинг БД, бэкапы, интеграции, нагрузка |
 
 Отдельный раздел «Ручной чек-лист» — рабочий список по четырём слоям
 (инфраструктура, ядро и код, интеграции, безопасность и данные), 18 пунктов.
@@ -313,7 +353,7 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 
 | Поле | Что внутри |
 |---|---|
-| `domain` | домен проверки: `security`, `seo`, `files`, `config`, `agents`, `events`, `performance`, `template`, `data`, `snapshot`, `infrastructure`, `manual` |
+| `domain` | домен проверки: `security`, `seo`, `files`, `config`, `agents`, `events`, `performance`, `template`, `data`, `code`, `external`, `snapshot`, `infrastructure`, `manual` |
 | `recommendation` | что сделать: настройка в админке, правка конфига или шага сборки |
 | `effect` | что будет, если не чинить: последствие для сайта и бизнеса |
 | `effort` | ориентир трудозатрат по домену (`≈0,5 ч администратора`); это не замер, точные часы зависят от проекта |
@@ -425,8 +465,9 @@ php /tmp/bitrix-tools/compare-reports.php \
 | Защита уровня сервера | `robots.txt` — 825 Б, 9 запретов, админка закрыта, `Sitemap` указан; `sitemap*.xml` в корне нет, таблицы `b_seo_sitemap` пусты; `.htaccess` в корне (825 Б, `-Indexes`, 2 `RewriteRule`) и `upload/` (271 Б, `php_flag engine off`); `bitrix/.htaccess` отсутствует |
 | `.settings.php` | секции `cache_flags`, `cookies`, `exception_handling`, `connections`, `crypto`, `messenger`; секций `cache`, `session`, `log`, `http_client` нет — работают по умолчанию; скрыты `connections.default.login/password` и `crypto.crypto_key` |
 | `data/runtime.json` | 139 КБ |
-| `report.html` | 51,8 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 69, в норме 36; ручной чек-лист — 18 пунктов |
-| `data/findings.json` | те же 69 проверок, 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей |
+| `data/external.json` | в эталонном снимке нет: он собран без `--url=`, поэтому `http.*` — `no_data` |
+| `report.html` | 53,5 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 73, в норме 36; ручной чек-лист — 18 пунктов |
+| `data/findings.json` | те же 73 проверки, 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей |
 | `registry.csv`, `registry.md` | реестр работ: 35 строк (17 находок + 18 ручных пунктов), все находки «открыты» |
 | Файлов в архиве | 133 (128 кода + `robots.txt`, `sw.js`, `manifest.webmanifest`, `offline.html`, `preview/sitemap.xml`) |
 | Размер архива | 0,38 МБ |
@@ -448,8 +489,8 @@ php /tmp/bitrix-tools/compare-reports.php \
 | `elv-audit.php`, `elv-audit/`, `elv-audit-data/` | не попадают в архив без `--exclude` |
 | Веб-страница на стенде | вход с CSRF; неверный токен и ключ — понятные ошибки; 5 неудач — блокировка на 5 мин (файл `auth.json`); снимок пути скрыт до входа; прогон старше 2 ч — «прерван»; размер прогона кэшируется в `meta.json` |
 | Запасной путь из браузера (Windows) | снимок и отчёт собраны внутри веб-процесса без `proc_open`: архив, `report.html` и `findings.json` появились в прогоне; исключения аудит-файлов сработали |
-| Снимок без `data/runtime.json` | отчёт собирается: 15 проверок, `no_data`/`not_checked` вместо ложных «норма» и «внимание» |
-| Старый снимок 15.12.2026 | регрессия отчёта: 47/100, 69 проверок, 36 в норме — оценка не поехала; разделов `db`, `tree`, `php` и `core` в старом `runtime.json` нет, поэтому `db.*`, `code.*`, `php.web_version` и `core.age` — `no_data` |
+| Снимок без `data/runtime.json` | отчёт собирается: 19 проверок, `no_data`/`not_checked` вместо ложных «норма» и «внимание» |
+| Старый снимок 15.12.2026 | регрессия отчёта: 47/100, 73 проверки, 36 в норме — оценка не поехала; разделов `db`, `tree`, `php` и `core` в старом `runtime.json` нет, поэтому `db.*`, `code.*`, `php.web_version` и `core.age` — `no_data`; внешней проверки в нём тоже нет |
 
 Негативные тесты на стенде 8081 (`bitrix-new`), 15.12.2026 — пять условий
 P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUMENT_ROOT`), после
@@ -468,6 +509,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 | База данных (P1-2) | `db.size`: 457 таблиц, 18,0 МБ по `information_schema`, крупнейшая `b_location_area` — 448 КБ; `db.event_queue`: 0 в очереди; `db.admins_login`: 1 активный администратор, ни разу не входил (ID 1) — `warning` |
 | Живое дерево (P1-2) | `code.exposed`: служебных путей нет — `pass`; `code.suspicious`: 1 файл, 1 вызов — `local/php_interface/include/nlb_push.php: base64_decode ×1` — `warning` (разбор ключа VAPID, не вставка); `code.init_size`: `local/php_interface/init.php` — 1,01 КБ, 26 строк, 12 `require`/`include` — `pass` |
 | Процесс и ядро (P1-3) | `php`: `cli`, 8.3.36, `is_web = false` → `php.web_version` = `no_data` («сбор из CLI»); `core`: 26.1200.0 от 2026-10-28, 48 дней → `core.age` = `pass` |
+| Внешний контур (P1-2, 16.12.2026) | 12 служебных путей проверены: `.git`, `.svn`, `.hg`, `.env` → 404, `bitrix/.settings.php` → 200 с пустым телом (`neutral`), `dbconn.php`, `init.php`, `bitrix/tools/`, `upload/` → 403 — `http.paths` = `pass`; заголовки все на месте — `http.headers` = `pass`; TTFB 2478 мс (3 запроса) — `http.ttfb` = `warning`; схема HTTP, поэтому `http.tls` и `http.redirect` — `not_applicable` |
 
 Снимки лежат в `snapshot-p0\`: `clean62`, `debug62`, `robots62`, `template62`,
 `myisam`, `upload`. Сравнения — в `snapshot-p0\compare\`: `self-clean62`
@@ -484,7 +526,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-98 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+119 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -504,8 +546,17 @@ php tools/bitrix/tests/smoke.php
 (`pass` для 8.3, `warning` для 7.4, `no_data` при CLI), `core.age` (`warning`
 для старого ядра, `pass` для свежего, `no_data` без даты);
 отчёт без `runtime.json` —
-`no_data` вместо ложных «норма» и «внимание», блок «Не проверялось» из шести
-пунктов; карточка находки — домен, рекомендация, последствие, трудозатраты,
+`no_data` вместо ложных «норма» и «внимание», блок «Не проверялось» из пяти
+пунктов; внешний контур — все заголовки на месте, по HTTP HSTS не требуется,
+шесть вердиктов путей (`exposed` для `.git` и `.env`, `blocked` на 403,
+`neutral` на пустой ответ PHP, `listing`, `soft_404` по базовому ответу),
+плохие факты (четыре `warning` и один `critical`, сертификат на 8 дней),
+хорошие факты (пять `pass`), HTTP без TLS и редиректа (`not_applicable`),
+софт-404 (`no_data` с причиной), чужой формат файла и отсутствие
+`external.json` (пять `no_data`), находки в формате отчёта; отчёт с
+`external.json` (домен `external`, `critical` у путей, `warning` у
+сертификата) и без него; карточка находки — домен, рекомендация, последствие,
+трудозатраты,
 перепроверка; причина у `no_data` и `not_checked`; ручной чек-лист — поля,
 четыре слоя, уникальные id, оба статуса и наличие в `findings.json`;
 сравнение отчётов — новые, закрытые и оставшиеся находки, смена критичности,
@@ -518,7 +569,9 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
 ## Ограничения
 
 - Это срез конфигурации и карты проекта, а не полный аудит: инфраструктура,
-  тюнинг БД, бэкапы, интеграции, TLS/заголовки и нагрузка остаются ручными.
+  тюнинг БД, бэкапы, интеграции и нагрузка остаются ручными. Внешний контур
+  (TLS, редирект, заголовки, служебные пути, TTFB) снимается отдельно и только
+  при сборке с `--url=`; без него эти пять проверок честно дают `no_data`.
   В отчёте они перечислены в разделе «Ручной чек-лист» (18 пунктов) и блоке
   «Не проверялось».
 - На Windows запасной путь внутри страницы включён всегда: `stream_select()`

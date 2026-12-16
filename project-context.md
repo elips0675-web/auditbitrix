@@ -27,7 +27,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
 | Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 98 проверок |
+| Тесты | собственный дымовой тест на PHP, 119 проверок |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -42,6 +42,7 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события |
 | `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: проверки, находки, оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
+| `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей, TTFB → `data/external.json` |
 | `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
 | `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, реестр, сравнение |
@@ -59,6 +60,7 @@ DOCUMENT_ROOT
    ├─ export-runtime.php ───► data/runtime.json
    ├─ DDL (mysqldump / SHOW CREATE TABLE) ─► db_schema.sql (без INSERT)
    ├─ копия кастомного кода ─► code/ (без upload, медиа, .git, дампов)
+   ├─ check-external.php ──► data/external.json (TLS, заголовки, TTFB)
    └─ manifest.json + file_tree.txt
    │
    ▼
@@ -82,6 +84,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | `data/runtime.json` | JSON | активный шаблон, опции, безопасность, агенты, события, robots, sitemap, `.htaccess`, секции `.settings.php`, константы `dbconn`, размеры БД, очередь `b_event`, администраторы без входа, живое дерево (служебные пути, код в `local/`, `init.php`), SAPI и версия PHP, версия и дата сборки ядра |
 | `db_schema.sql` | SQL | только DDL; `INSERT INTO` быть не должно |
 | `file_tree.txt` | текст | относительные пути скопированного кода |
+| `data/external.json` | JSON | `format: elv-bitrix-external/1`, `url`, `host`, `scheme`, `tls` (протокол, шифр, CN, издатель, даты, `days_left`, `verified`), `redirect`, `headers` (+`missing`), `paths` (items с вердиктами, `exposed`, `baseline`, `inconclusive`), `ttfb`, `errors` |
 | `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok), `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes` |
 | `report.html` | HTML | самодостаточный отчёт без внешних ресурсов |
 | `registry.csv` / `registry.md` | CSV / Markdown | реестр работ: № , раздел (`Авто`/`Вручную`), id, проблема, место, блок, критичность, рекомендация, последствие, трудозатраты, перепроверка, статус |
@@ -101,6 +104,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | Отчёт | `php tools\bitrix\make-report.php --snapshot=…` | `report.html`, `data/findings.json` в снимке |
 | Сравнение | `php tools\bitrix\compare-reports.php --before=… --after=…` | `compare.html`, `data/comparison.json` рядом с отчётом «после» |
 | Реестр | `make-report.php --registry-csv=… --registry-md=…` | CSV для Excel и Markdown для акта |
+| Внешний контур | `php tools\bitrix\check-external.php --url=https://…` | `data/external.json` в снимке или по `--out=` |
 
 Веб-режим: ключ `ELV_AUDIT_KEY` заменяется в начале файла; вход по ключу с
 CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от параллельных прогонов,

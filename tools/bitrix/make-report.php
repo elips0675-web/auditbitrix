@@ -34,6 +34,8 @@ const ELV_REPORT_SEVERITY_LABEL = [
     'info' => 'к сведению',
 ];
 
+require_once __DIR__ . '/check-external.php';
+
 function elv_report_usage(): void
 {
     fwrite(STDOUT, <<<TXT
@@ -42,6 +44,7 @@ function elv_report_usage(): void
   php make-report.php --snapshot=/path/to/bitrix-snapshot [--quiet]
 
   --snapshot=  каталог bitrix-snapshot (где лежат manifest.json и data/runtime.json)
+  --external=  файл фактов внешнего контура (по умолчанию <snapshot>/data/external.json)
   --html=      куда писать HTML (по умолчанию <snapshot>/report.html)
   --json=      куда писать JSON (по умолчанию <snapshot>/data/findings.json)
   --no-html    не собирать HTML, только JSON
@@ -213,6 +216,7 @@ function elv_report_domain(string $group): array
         'Код проекта' => ['code', 'Код проекта'],
         'Снимок' => ['snapshot', 'Полнота снимка'],
         'Инфраструктура' => ['infrastructure', 'Инфраструктура'],
+        'Внешний контур' => ['external', 'Внешний контур'],
         'Не проверялось' => ['manual', 'Ручная проверка'],
     ][$group] ?? ['other', $group];
 }
@@ -298,6 +302,10 @@ function elv_report_advice(string $group, string $severity): array
         'Инфраструктура' => [
             'Среда отличается от требований платформы: возможны несовместимости и уязвимости.',
             '≈1 ч DevOps',
+        ],
+        'Внешний контур' => [
+            'Снаружи сайт отдаёт лишнее или отвечает медленно: это видно любому посетителю и сканеру.',
+            '≈0,5–1 ч DevOps',
         ],
         'Не проверялось' => [
             'Пункт вне автоматики: без него картина неполная, причина указана в значении.',
@@ -821,7 +829,7 @@ function elv_report_count_files(string $dir): int
  * @param array<string,mixed>|null $runtime
  * @return array<string,mixed>
  */
-function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string $dir): array
+function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string $dir, ?array $external = null): array
 {
     $b = new ElvReportBuilder();
     $counts = is_array($manifest['counts'] ?? null) ? $manifest['counts'] : [];
@@ -2063,12 +2071,26 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             ]
         );
     }
+    // 12d. Внешний контур: TLS, редирект, заголовки, служебные пути, TTFB.
+    // Проверки считает check-external.php, чтобы скрипт и отчёт не расходились.
+    foreach (elv_external_checks($external) as $externalCheck) {
+        $b->check(
+            (string)$externalCheck['id'],
+            (string)$externalCheck['group'],
+            (string)$externalCheck['label'],
+            $externalCheck['value'],
+            (bool)$externalCheck['ok'],
+            (string)$externalCheck['severity'],
+            is_array($externalCheck['finding'] ?? null) ? $externalCheck['finding'] : null,
+            (string)($externalCheck['status'] ?? ''),
+            (string)($externalCheck['reason'] ?? '')
+        );
+    }
     foreach ([
         ['server', 'Сервер и ОС', 'SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере'],
         ['db', 'База данных', 'тюнинг MySQL, медленные запросы, репликация'],
         ['backup', 'Резервные копии', 'наличие копий и проверка восстановления'],
         ['integrations', 'Интеграции', 'обмен с 1С, платёжные шлюзы, доставки, Битрикс24'],
-        ['external', 'Внешняя поверхность', 'TLS, security-заголовки, TTFB и коды служебных путей по HTTP'],
         ['load', 'Нагрузка', 'поведение под RPS, Core Web Vitals'],
     ] as [$skipId, $skipLabel, $skipReason]) {
         $b->check('not_checked.' . $skipId, 'Не проверялось', $skipLabel, $skipReason, false, 'info', null, 'not_checked');
@@ -2469,9 +2491,11 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
         }
     }
     $runtime = elv_report_read_json($dir . '/data/runtime.json');
+    $externalPath = $options['external'] ?? ($dir . '/data/external.json');
+    $external = $externalPath !== null && is_string($externalPath) ? elv_report_read_json($externalPath) : null;
     $ddl = is_file($dir . '/db_schema.sql') ? (string)file_get_contents($dir . '/db_schema.sql') : null;
 
-    $report = elv_report_build($manifest, $runtime, $ddl, $dir);
+    $report = elv_report_build($manifest, $runtime, $ddl, $dir, $external);
 
     $jsonPath = $options['json'] ?? ($dir . '/data/findings.json');
     if ($jsonPath !== null) {
@@ -2524,7 +2548,7 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
 
 function elv_report_main(array $argv): int
 {
-    $options = ['snapshot' => null, 'html' => null, 'json' => null, 'no_html' => false, 'quiet' => false, 'registry_csv' => null, 'registry_md' => null, 'statuses' => null];
+    $options = ['snapshot' => null, 'html' => null, 'json' => null, 'no_html' => false, 'quiet' => false, 'registry_csv' => null, 'registry_md' => null, 'statuses' => null, 'external' => null];
     foreach (array_slice($argv, 1) as $arg) {
         if ($arg === '--help' || $arg === '-h') {
             elv_report_usage();
@@ -2544,6 +2568,10 @@ function elv_report_main(array $argv): int
         }
         if (str_starts_with($arg, '--html=')) {
             $options['html'] = substr($arg, strlen('--html='));
+            continue;
+        }
+        if (str_starts_with($arg, '--external=')) {
+            $options['external'] = substr($arg, strlen('--external='));
             continue;
         }
         if (str_starts_with($arg, '--json=')) {

@@ -78,6 +78,7 @@ function elv_snapshot_usage(): void
   php make-snapshot.php --docroot=/path/to/site [--out=/tmp/bitrix-snapshot.tar.gz]
                         [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
                         [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
+                        [--url=https://site.example/] [--skip-external]
 
   --docroot=        корень сайта (где лежит bitrix/), обязателен
   --out=            путь к архиву вне DOCUMENT_ROOT; по умолчанию системный tmp
@@ -85,6 +86,9 @@ function elv_snapshot_usage(): void
   --skip-db         не снимать DDL (не рекомендуется)
   --skip-meta       не собирать bitrix_metadata.json (не рекомендуется)
   --skip-runtime    не собирать data/runtime.json (настройки, агенты, события)
+  --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
+                    пути, TTFB → data/external.json; без него проверка пропускается
+  --skip-external   не выполнять внешнюю проверку, даже если --url= указан
   --no-report       не собирать report.html и data/findings.json
   --no-secret-check не падать на найденных секретах (только предупредить)
   --exclude=        путь (файл или каталог), который не попадает в снимок; можно повторять
@@ -666,6 +670,8 @@ function elv_snapshot_main(array $argv): int
         'skip-db' => false,
         'skip-meta' => false,
         'skip-runtime' => false,
+        'skip-external' => false,
+        'external-url' => null,
         'no-report' => false,
         'no-secret-check' => false,
         'exclude' => [],
@@ -692,6 +698,10 @@ function elv_snapshot_main(array $argv): int
             $options['skip-runtime'] = true;
             continue;
         }
+        if ($arg === '--skip-external') {
+            $options['skip-external'] = true;
+            continue;
+        }
         if ($arg === '--no-report') {
             $options['no-report'] = true;
             continue;
@@ -702,6 +712,14 @@ function elv_snapshot_main(array $argv): int
         }
         if (str_starts_with($arg, '--docroot=')) {
             $options['docroot'] = substr($arg, strlen('--docroot='));
+            continue;
+        }
+        if (str_starts_with($arg, '--url=')) {
+            $options['external-url'] = substr($arg, strlen('--url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--external-url=')) {
+            $options['external-url'] = substr($arg, strlen('--external-url='));
             continue;
         }
         if (str_starts_with($arg, '--out=')) {
@@ -872,6 +890,40 @@ function elv_snapshot_main(array $argv): int
             ];
         } else {
             $warnings[] = 'настроечный слой БД пропущен (--skip-runtime)';
+        }
+
+        // 2b. Внешний контур: TLS, заголовки, служебные пути, TTFB по URL.
+        // Сеть может быть закрыта — это предупреждение, а не провал сборки.
+        if (!$options['skip-external'] && $options['external-url'] !== null) {
+            elv_snapshot_info('2b. Внешний контур: TLS, заголовки, служебные пути, TTFB...');
+            try {
+                $external = elv_external_collect(
+                    (string)$options['external-url'],
+                    ['timeout' => 10, 'samples' => 3]
+                );
+                $externalJson = json_encode(
+                    $external,
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+                if ($externalJson === false) {
+                    throw new RuntimeException('не удалось закодировать data/external.json: ' . json_last_error_msg());
+                }
+                elv_snapshot_mkdir($payload . '/data');
+                file_put_contents($payload . '/data/external.json', $externalJson . "\n");
+                $manifest['external'] = [
+                    'url' => $external['url'],
+                    'scheme' => $external['scheme'],
+                    'tls_days_left' => $external['tls']['days_left'] ?? null,
+                    'paths_checked' => $external['paths']['checked'] ?? 0,
+                    'paths_open' => count($external['paths']['exposed'] ?? []),
+                    'ttfb_ms' => $external['ttfb']['median_ms'] ?? null,
+                ];
+                if (($external['errors'] ?? []) !== []) {
+                    $warnings[] = 'внешняя проверка: ' . implode('; ', array_slice((array)$external['errors'], 0, 3));
+                }
+            } catch (Throwable $e) {
+                $warnings[] = 'внешняя проверка не выполнена: ' . $e->getMessage();
+            }
         }
 
         // 3. DDL схемы БД.

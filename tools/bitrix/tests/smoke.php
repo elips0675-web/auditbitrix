@@ -317,7 +317,7 @@ if (is_dir($snapshotDir)) {
             $falseSecurityFinding = true;
         }
     }
-    smoke_check('блок «Не проверялось»: 6 пунктов', $notChecked === 6, 'найдено ' . $notChecked);
+    smoke_check('блок «Не проверялось»: 5 пунктов', $notChecked === 5, 'найдено ' . $notChecked);
     smoke_check('нет находки про отсутствие runtime', !$falseSecurityFinding);
     smoke_check('checks_ok не считает no_data нормой', (int)($findings['summary']['checks_ok'] ?? 0) === 2, 'checks_ok=' . (int)($findings['summary']['checks_ok'] ?? 0));
 } else {
@@ -660,6 +660,230 @@ smoke_check(
     'отчёт php/web и core: без разделов — два no_data',
     count($noProc) === 2,
     'не no_data: ' . implode(', ', array_diff(['php.web_version', 'core.age'], $noProc))
+);
+
+// 3f. Внешний контур: факты → проверки без сети.
+$headersFull = [
+    'strict-transport-security' => 'max-age=31536000',
+    'x-content-type-options' => 'nosniff',
+    'x-frame-options' => 'SAMEORIGIN',
+    'content-security-policy' => "default-src 'self'; frame-ancestors 'self'",
+    'referrer-policy' => 'strict-origin-when-cross-origin',
+];
+$headersFullMissing = elv_external_missing_headers($headersFull, 'https');
+smoke_check(
+    'внешний слой: все заголовки на месте',
+    $headersFullMissing === [],
+    implode(', ', $headersFullMissing)
+);
+$missingHttp = elv_external_missing_headers([], 'http');
+smoke_check(
+    'внешний слой: по HTTP HSTS не требуется',
+    !in_array('Strict-Transport-Security', $missingHttp, true)
+        && in_array('Content-Security-Policy', $missingHttp, true),
+    implode(', ', $missingHttp)
+);
+
+$baseline404 = ['status' => 404, 'body' => 'not found'];
+$verdictCases = [
+    ['vcs', 200, "ref: refs/heads/main\n", 'exposed'],
+    ['secret', 200, "APP_KEY=secret\n", 'exposed'],
+    ['secret', 403, 'Forbidden', 'blocked'],
+    ['php', 200, '<?php echo 1;', 'exposed'],
+    ['php', 200, '', 'neutral'],
+    ['dir', 200, '<h1>Index of /upload</h1>', 'listing'],
+    ['dir', 403, '', 'blocked'],
+];
+foreach ($verdictCases as [$type, $status, $body, $expected]) {
+    $verdict = elv_external_path_verdict(
+        ['path' => '/probe', 'type' => $type],
+        ['status' => $status, 'body' => $body, 'bytes' => strlen($body), 'headers' => []],
+        $baseline404
+    );
+    smoke_check('внешний слой: ' . $type . ' ' . $status . ' → ' . $expected, $verdict === $expected, $verdict);
+}
+smoke_check(
+    'внешний слой: софт-404 распознан',
+    elv_external_path_verdict(
+        ['path' => '/.git/HEAD', 'type' => 'vcs'],
+        ['status' => 200, 'body' => 'spa', 'bytes' => 3, 'headers' => []],
+        ['status' => 200, 'body' => 'spa']
+    ) === 'soft_404'
+);
+
+$badFacts = [
+    'format' => ELV_EXTERNAL_FORMAT,
+    'url' => 'https://example.com/',
+    'scheme' => 'https',
+    'host' => 'example.com',
+    'port' => 443,
+    'tls' => [
+        'attempted' => true, 'ok' => true, 'protocol' => 'TLSv1.3',
+        'cipher' => 'TLS_AES_256_GCM_SHA384', 'subject' => 'example.com',
+        'issuer' => 'Test CA', 'valid_from' => '2026-01-01', 'valid_to' => '2026-12-24',
+        'days_left' => 8, 'verified' => true, 'error' => null,
+    ],
+    'redirect' => ['attempted' => true, 'http_status' => 200, 'location' => null, 'https_ok' => false],
+    'headers' => [
+        'attempted' => true, 'status' => 200, 'values' => [],
+        'missing' => ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options или CSP frame-ancestors'],
+    ],
+    'paths' => [
+        'checked' => 2,
+        'items' => [
+            ['path' => '/.git/HEAD', 'type' => 'vcs', 'status' => 200, 'bytes' => 20, 'verdict' => 'exposed'],
+            ['path' => '/.env', 'type' => 'secret', 'status' => 404, 'bytes' => 0, 'verdict' => 'blocked'],
+        ],
+        'exposed' => [
+            ['path' => '/.git/HEAD', 'type' => 'vcs', 'status' => 200, 'bytes' => 20, 'verdict' => 'exposed'],
+        ],
+        'baseline' => ['path' => '/probe/', 'status' => 404, 'bytes' => 10],
+        'inconclusive' => false,
+    ],
+    'ttfb' => ['samples' => [1500, 1600], 'median_ms' => 1550, 'p90_ms' => 1600],
+];
+$badById = [];
+foreach (elv_external_checks($badFacts) as $check) {
+    $badById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: плохие факты — четыре warning и один critical',
+    ($badById['http.tls']['status'] ?? '') === ''
+        && ($badById['http.tls']['ok'] ?? true) === false
+        && ($badById['http.tls']['severity'] ?? '') === 'warning'
+        && ($badById['http.redirect']['severity'] ?? '') === 'warning'
+        && ($badById['http.headers']['severity'] ?? '') === 'warning'
+        && ($badById['http.paths']['severity'] ?? '') === 'critical'
+        && ($badById['http.ttfb']['severity'] ?? '') === 'warning',
+    json_encode(array_map(static fn($c) => $c['severity'], $badById), JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'внешний слой: 8 дней сертификата — находка',
+    is_array($badById['http.tls']['finding'] ?? null)
+        && str_contains((string)$badById['http.tls']['finding']['title'], 'истекает'),
+    (string)($badById['http.tls']['finding']['title'] ?? '')
+);
+
+$goodFacts = $badFacts;
+$goodFacts['tls']['days_left'] = 120;
+$goodFacts['tls']['valid_to'] = '2027-04-01';
+$goodFacts['redirect'] = ['attempted' => true, 'http_status' => 301, 'location' => 'https://example.com/', 'https_ok' => true];
+$goodFacts['headers'] = ['attempted' => true, 'status' => 200, 'values' => $headersFull, 'missing' => []];
+$goodFacts['paths'] = [
+    'checked' => 1,
+    'items' => [['path' => '/.git/HEAD', 'type' => 'vcs', 'status' => 404, 'bytes' => 0, 'verdict' => 'blocked']],
+    'exposed' => [],
+    'baseline' => ['path' => '/probe/', 'status' => 404, 'bytes' => 10],
+    'inconclusive' => false,
+];
+$goodFacts['ttfb'] = ['samples' => [180, 200, 210], 'median_ms' => 200, 'p90_ms' => 210];
+$goodPass = [];
+foreach (elv_external_checks($goodFacts) as $check) {
+    if (($check['ok'] ?? false) === true) {
+        $goodPass[] = (string)$check['id'];
+    }
+}
+smoke_check(
+    'внешний слой: хорошие факты — пять pass',
+    count($goodPass) === 5,
+    'не pass: ' . implode(', ', array_diff(
+        ['http.tls', 'http.redirect', 'http.headers', 'http.paths', 'http.ttfb'],
+        $goodPass
+    ))
+);
+
+$httpFacts = $goodFacts;
+$httpFacts['scheme'] = 'http';
+$httpFacts['url'] = 'http://example.com/';
+$httpFacts['tls'] = ['attempted' => false, 'ok' => false, 'error' => null];
+$httpFacts['redirect'] = ['attempted' => false, 'http_status' => 0, 'location' => null, 'https_ok' => false];
+$httpById = [];
+foreach (elv_external_checks($httpFacts) as $check) {
+    $httpById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: HTTP — TLS и редирект неприменимы',
+    ($httpById['http.tls']['status'] ?? '') === 'not_applicable'
+        && ($httpById['http.redirect']['status'] ?? '') === 'not_applicable'
+        && ($httpById['http.headers']['ok'] ?? false) === true,
+    (string)($httpById['http.tls']['status'] ?? '') . ', ' . (string)($httpById['http.redirect']['status'] ?? '')
+);
+
+$softFacts = $goodFacts;
+$softFacts['paths']['inconclusive'] = true;
+$softFacts['paths']['items'] = [];
+$softFacts['paths']['exposed'] = [];
+$softById = [];
+foreach (elv_external_checks($softFacts) as $check) {
+    $softById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'внешний слой: софт-404 — paths no_data с причиной',
+    ($softById['http.paths']['status'] ?? '') === 'no_data'
+        && trim((string)($softById['http.paths']['reason'] ?? '')) !== '',
+    (string)($softById['http.paths']['reason'] ?? '')
+);
+
+$unknownFormat = $goodFacts;
+$unknownFormat['format'] = 'unknown/1';
+$unknownById = elv_external_checks($unknownFormat);
+smoke_check(
+    'внешний слой: чужой формат — no_data',
+    ($unknownById[0]['id'] ?? '') === 'http.tls' && ($unknownById[0]['status'] ?? '') === 'no_data',
+    (string)($unknownById[0]['status'] ?? '')
+);
+
+$noExternal = elv_external_checks(null);
+$noExternalNoData = 0;
+foreach ($noExternal as $check) {
+    if (($check['status'] ?? '') === 'no_data' && trim((string)($check['reason'] ?? '')) !== '') {
+        $noExternalNoData++;
+    }
+}
+smoke_check('внешний слой: без external.json — пять no_data', $noExternalNoData === 5, 'no_data=' . $noExternalNoData);
+
+$externalFindings = elv_external_findings($badFacts);
+smoke_check(
+    'внешний слой: находки в формате отчёта',
+    count($externalFindings['findings']) === 5
+        && ($externalFindings['findings'][0]['domain'] ?? '') === 'external'
+        && ($externalFindings['findings'][0]['effect'] ?? '') !== ''
+        && ($externalFindings['findings'][0]['effort'] ?? '') !== '',
+    'находок ' . count($externalFindings['findings'])
+);
+
+// Отчёт подхватывает data/external.json и отдаёт проверки домена external.
+file_put_contents($checksSnap . '/data/external.json', json_encode($badFacts, JSON_UNESCAPED_UNICODE));
+$extById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $extById[(string)$check['id']] = $check;
+}
+smoke_check(
+    'отчёт http.paths: домен external и critical',
+    ($extById['http.paths']['domain'] ?? '') === 'external'
+        && ($extById['http.paths']['status'] ?? '') === 'critical',
+    (string)($extById['http.paths']['domain'] ?? '') . ' / ' . (string)($extById['http.paths']['status'] ?? '')
+);
+smoke_check(
+    'отчёт http.tls: 8 дней — warning',
+    ($extById['http.tls']['status'] ?? '') === 'warning',
+    (string)($extById['http.tls']['status'] ?? '')
+);
+unlink($checksSnap . '/data/external.json');
+$noExtById = [];
+foreach (elv_report_generate($checksSnap, null, ['no_html' => true])['checks'] as $check) {
+    $noExtById[(string)$check['id']] = $check;
+}
+$noExtNoData = 0;
+foreach (['http.tls', 'http.redirect', 'http.headers', 'http.paths', 'http.ttfb'] as $id) {
+    if (($noExtById[$id]['status'] ?? '') === 'no_data') {
+        $noExtNoData++;
+    }
+}
+smoke_check(
+    'отчёт http.*: без external.json — пять no_data',
+    $noExtNoData === 5,
+    'no_data=' . $noExtNoData
 );
 
 // 4. Карточка находки: домен, рекомендация, последствие, трудозатраты, перепроверка.

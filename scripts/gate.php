@@ -119,6 +119,7 @@ $required = [
     'docs/Тест-план.md',
     'templates/verify-checklist.md',
     'tools/bitrix/README.md',
+    'tools/bitrix/check-external.php',
     'tools/bitrix/tests/smoke.php',
     'scripts/gate.php',
     'scripts/gate.bat',

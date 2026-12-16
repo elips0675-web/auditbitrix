@@ -5,6 +5,62 @@
 
 ---
 
+## 16.12.2026 — внешний контур: TLS, заголовки, служебные пути, TTFB
+
+**Было:** пункт 2 бэклога: TLS, security-заголовки, коды служебных путей и
+TTFB не входят в снимок файлов и БД, а в рецензии `D:\Анализ info\161226`
+внешняя поверхность названа отдельным слоем, который нельзя выдавать за срез.
+
+**Сделано:**
+
+- `tools\bitrix\check-external.php` — новый скрипт: TLS (протокол, шифр, CN,
+  издатель, даты, `days_left`, `verified`; при ошибке цепочки — повтор без
+  проверки, чтобы прочитать срок), редирект HTTP→HTTPS, защитные заголовки
+  (HSTS только для HTTPS, `nosniff`, `X-Frame-Options` или CSP
+  `frame-ancestors`, CSP, `Referrer-Policy`), 12 служебных путей с вердиктами
+  (`exposed`/`executes`/`listing`/`blocked`/`redirect`/`neutral`/`soft_404`/
+  `open`/`unknown`), TTFB (медиана и p90 по трём запросам). Факты →
+  `data/external.json` (`elv-bitrix-external/1`), тела ответов ≤ 2 КБ в памяти
+  и в файл не пишутся, запросы только GET без авторизации.
+- `make-snapshot.php` — `--url=`/`--external-url=` и `--skip-external`, шаг
+  «2b. Внешний контур»; сетевые ошибки — `warning`, снимок собирается.
+- `make-report.php` — домен `external`, пять проверок `http.tls`,
+  `http.redirect`, `http.headers`, `http.paths`, `http.ttfb`, карточки находок
+  с последствием, трудозатратами и перепроверкой, раздел 12d; файл берётся из
+  `<snapshot>/data/external.json` или по `--external=`, без него — пять
+  `no_data` с причиной.
+- `tests\smoke.php` — 21 новая проверка (98 → 119): заголовки для HTTPS и HTTP,
+  шесть вердиктов путей, софт-404, плохие факты (4 `warning` + `critical`,
+  сертификат на 8 дней), хорошие факты (5 `pass`), HTTP без TLS и редиректа,
+  чужой формат, отсутствие файла, находки в формате отчёта, отчёт с
+  `external.json` и без него.
+- Из блока «Не проверялось» убран пункт про внешнюю поверхность (6 → 5).
+- Документация и бэклог: `tools\bitrix\README.md` (новый раздел), `CHANGELOG.md`,
+  `AGENTS.md`, `project-context.md`, `ЧИТАЙ.md`, `README.md`,
+  `docs\Тест-план.md`, `docs\Бриф.md`, `docs\README.md`,
+  `templates\verify-checklist.md`; `scripts\gate.php` требует
+  `check-external.php`; открытых пунктов 6 (1×P0, 1×P1, 4×P2).
+
+**Проверено:** `php -l` трёх файлов и smoke — 0 ошибок; smoke — 119/119;
+живой прогон на стенде 8081 (`bitrix-new-web`): `http.paths` = `pass`
+(12 путей; `.git`/`.env`/`.svn`/`.hg` → 404, `.settings.php` → 200 с пустым
+телом = `neutral`, `dbconn.php`, `init.php`, `bitrix/tools/`, `upload/` → 403),
+`http.headers` = `pass`, `http.ttfb` = `warning` (медиана 2478 мс, p90 2499),
+`http.tls` и `http.redirect` = `not_applicable` (сайт по HTTP); отчёт по
+живому `runtime.json` + `external.json` — 26/100, 74 проверки, карточка
+`http.ttfb`; эталонный снимок пересобран без внешнего слоя — 73 проверки
+(68 + 5 `no_data`), 47/100, 36 в норме, 17 находок, `registry.csv` — 36 строк.
+
+**Не проверено:** `make-snapshot.php --url=` полным прогоном — внешний слой
+проверен отдельным запуском `check-external.php`, шаг 2b сверен только по коду.
+Ветка TLS на живом HTTPS-сайте: стенд 8081 отвечает по HTTP, поэтому
+`http.tls`/`http.redirect` — `not_applicable`, а факты TLS (истечение
+сертификата, непроверенная цепочка) подтверждены только фикстурами smoke.
+Прогон веб-страницы на Linux с `proc_open`, магазин и `report.pdf` — без
+изменений.
+
+---
+
 ## 15.12.2026 — версия PHP веб-процесса и возраст ядра
 
 **Было:** пункт 3 бэклога: EOL PHP считался по версии CLI-процесса, а веб-процесс

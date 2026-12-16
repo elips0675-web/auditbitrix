@@ -26,7 +26,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 98 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 119 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -39,7 +39,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (98 проверок, живой сайт не нужен)
+rem Только дымовой тест (119 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -86,7 +86,8 @@ D:\Аудит сайта bitrix\
 - **Только чтение.** Инструменты не пишут в сайт и БД. Любой `INSERT`,
   `UPDATE`, `DELETE` или запись в `DOCUMENT_ROOT` — дефект.
 - **Библиотечный режим.** `export-meta.php`, `export-runtime.php`,
-  `make-snapshot.php`, `make-report.php`, `compare-reports.php` подключаются и
+  `make-snapshot.php`, `make-report.php`, `compare-reports.php`,
+  `check-external.php` подключаются и
   не завершают процесс на `require`. CLI-вход — в конце файла:
   `if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) exit(...)`.
 - **Ошибка сборки.** В CLI — `elv_snapshot_fail()` завершает с кодом; в вебе —
