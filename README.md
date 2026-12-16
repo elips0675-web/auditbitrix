@@ -14,8 +14,8 @@ CI — `.github/workflows/gate.yml`: `php -l`, smoke и гейт на push и pu
 request на матрице PHP 8.0, 8.1, 8.3, 8.4; зеркало базы знаний живёт только на
 рабочей машине, поэтому в CI гейт идёт с `--no-mirror`. Отдельные задачи
 `tls-live` (живой TLS на `openssl s_server` с самоподписанным сертификатом) и
-`web-linux` (веб-страница `elv-audit.php` на Linux с `proc_open`) написаны и
-ожидают push-прогона на GitHub.
+`web-linux` (веб-страница `elv-audit.php` на Linux с `proc_open`) — прогон
+`49811347083` прошёл по всем job.
 
 ## Вход
 
