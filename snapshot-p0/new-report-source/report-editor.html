@@ -1,0 +1,287 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Редактор статусов находок — отчёт по снимку</title>
+<style>:root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 18px 48px}
+h1{margin:0 0 8px;font-size:26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 16px}
+.formula{color:var(--muted);font-size:13px;margin:8px 0}
+code{background:#f4f6f9;border:1px solid #e6ebf1;border-radius:5px;padding:1px 5px;font:13px/1.4 Consolas,Menlo,monospace;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{background:#f7f9fb;color:var(--muted);font-weight:600}
+select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:14px/1.4 inherit;background:#fff;color:var(--ink)}
+input[type=text]{min-width:180px}
+.sev-critical{color:#b42318;font-weight:600}.sev-warning{color:#b54708;font-weight:600}.sev-info{color:#475467}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+button,label.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font:14px/1.4 inherit;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.mini{padding:4px 8px;font-size:12px}
+label.btn input{display:none}
+pre{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:12px/1.45 Consolas,Menlo,monospace}
+.ok{color:#1c7c46}</style></head><body><div class="wrap">
+<h1>Редактор статусов находок</h1>
+<div class="card"><p class="formula">Этот файл — рабочий компаньон отчёта: сам <code>report.html</code> остаётся неизменяемым аудит-артефактом без JS. Выберите статус каждой находки и скачайте <code>statuses.json</code> (плоская карта <code>id → open|fixed|accepted</code>), затем передайте его в <code>make-report.php --statuses=</code>. Черновик с комментариями хранится в localStorage этого отчёта; кнопка «Скачать черновик» сохраняет его в <code>editor-draft.json</code> (в <code>statuses.json</code> комментарии не попадают). Загрузить можно как <code>statuses.json</code>, так и <code>editor-draft.json</code>: известные id и допустимые статусы применяются, остальные пропускаются.</p>
+<p class="formula">Команда пересборки: <code id="command">php make-report.php --snapshot=/tmp/.bitrix-snapshot-20261217-120830-386bb6/bitrix-snapshot --statuses=statuses.json</code></p>
+<div class="toolbar"><button type="button" class="primary" id="export">Скачать statuses.json</button><button type="button" id="export-draft">Скачать черновик</button><label class="btn">Загрузить statuses.json / черновик<input type="file" id="import" accept=".json,application/json"></label><button type="button" id="copy-command">Скопировать команду</button><button type="button" id="reset">Сбросить черновик</button><span class="formula ok" id="io-note"></span></div></div>
+<div class="card"><table id="tbl"><thead><tr><th>ID</th><th>Критичность</th><th>Находка</th><th>Статус</th><th>Комментарий</th><th>Jira</th></tr></thead><tbody></tbody></table></div>
+<div class="card"><h2>statuses.json</h2><p class="formula">Предпросмотр файла, который скачается кнопкой выше:</p><pre id="preview"></pre></div>
+<script type="application/json" id="editor-data">{"findings":[{"id":"security.otp_allow_recovery_codes","severity":"warning","domain":"security","title":"Резервные коды 2FA запрещены","object":"Опция otp_allow_recovery_codes модуля security/main","recommendation":"Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе."},{"id":"security.otp_enabled","severity":"warning","domain":"security","title":"Двухфакторная авторизация выключена","object":"Опция otp_enabled модуля security/main","recommendation":"Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов."},{"id":"security.otp_mandatory_using","severity":"info","domain":"security","title":"2FA не обязательна для администраторов","object":"Опция otp_mandatory_using модуля security/main","recommendation":"Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами."},{"id":"security.session_db","severity":"info","domain":"security","title":"Сессии не хранятся в БД","object":"Опция session_db модуля security/main","recommendation":"Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина."},{"id":"security.captcha_registration","severity":"warning","domain":"security","title":"CAPTCHA при регистрации выключена","object":"Опция captcha_registration модуля security/main","recommendation":"Включить CAPTCHA при регистрации или защитить форму внешним сервисом."},{"id":"security.captcha_restoring_password","severity":"warning","domain":"security","title":"CAPTCHA при восстановлении пароля выключена","object":"Опция captcha_restoring_password модуля security/main","recommendation":"Включить CAPTCHA при восстановлении пароля."},{"id":"security.secure_auth_forms","severity":"warning","domain":"security","title":"Формы входа не защищены (secure_auth_forms)","object":"Опция secure_auth_forms модуля security/main","recommendation":"Включить защиту форм входа (secure_auth_forms)."},{"id":"security.use_secure_password_cookies","severity":"info","domain":"security","title":"Cookie паролей без Secure","object":"Опция use_secure_password_cookies модуля security/main","recommendation":"Включить Secure-cookie для паролей, если сайт работает по HTTPS."},{"id":"security.event_log_login","severity":"warning","domain":"security","title":"Журнал входов выключен","object":"Опция event_log_login модуля security/main","recommendation":"Включить журнал успешных и неуспешных входов."},{"id":"sitemap.present","severity":"warning","domain":"seo","title":"robots.txt ссылается на карту, которой нет","object":"https://example.by/sitemap.xml","recommendation":"Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику."},{"id":"htaccess.https_redirect","severity":"info","domain":"files","title":"В .htaccess нет редиректа на HTTPS","object":"/.htaccess","recommendation":"Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую."},{"id":"htaccess.limit_request_body","severity":"info","domain":"files","title":"Нет LimitRequestBody","object":"/.htaccess","recommendation":"Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки."},{"id":"htaccess.bitrix","severity":"info","domain":"files","title":"Нет bitrix/.htaccess","object":"/bitrix/.htaccess","recommendation":"Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы."},{"id":"tree.world_writable","severity":"warning","domain":"files","title":"Есть файлы или каталоги с правом записи для всех","object":".access.php","recommendation":"Исправить права (chmod 755 для каталогов, 644 для файлов) и убрать запись для others: иначе любой процесс или пользователь может подменить файл сайта."},{"id":"code.suspicious","severity":"warning","domain":"code","title":"В local/ есть eval, base64_decode или gzinflate","object":"local/","recommendation":"Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность»."},{"id":"settings_php.cookies_secure","severity":"warning","domain":"config","title":"Cookie не помечены Secure при работе по HTTPS","object":"bitrix/.settings.php → cookies","recommendation":"Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности."},{"id":"settings_php.db_local","severity":"info","domain":"config","title":"База данных на отдельном сервере","object":"bitrix/.settings.php → connections","recommendation":"Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано."},{"id":"agents.crontab","severity":"info","domain":"agents","title":"Агенты работают на хитах","object":"Настройки → Агенты → «Выполнять по cron»","recommendation":"Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего."},{"id":"db.admins_login","severity":"warning","domain":"security","title":"Администратор без входа","object":"b_user + b_user_group.GROUP_ID = 1","recommendation":"Отключить или понизить права учётным записям администраторов, которыми не пользуются: это лишний вход в панель. Если аккаунт нужен — проверить, что у него включена 2FA."},{"id":"db.slow_log","severity":"warning","domain":"data","title":"Slow query log выключен","object":"MySQL slow_query_log","recommendation":"Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна."},{"id":"security.sitecheck","severity":"info","domain":"security","title":"«Проверка системы» не запускалась","object":"Модуль main → Проверка системы","recommendation":"Запустить штатную проверку: она находит расхождения версий и прав."},{"id":"security.admin_policy","severity":"warning","domain":"security","title":"Политика безопасности админов не задана","object":"b_group.ID = 1 → SECURITY_POLICY","recommendation":"Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют."},{"id":"http.ttfb","severity":"warning","domain":"external","title":"Сервер отвечает медленно","object":"http://127.0.0.1/","recommendation":"Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции. Замер зависит от расстояния до точки проверки; время подключения смотрите отдельно."}],"statuses":{},"statusLabels":{"open":"открыт","fixed":"исправлен","accepted":"принят: решено не исправлять"},"storeKey":"elv-statuses-5d5bcf8ef79659c7","command":"php make-report.php --snapshot=/tmp/.bitrix-snapshot-20261217-120830-386bb6/bitrix-snapshot --statuses=statuses.json"}</script>
+<script>
+(function () {
+  var DATA = JSON.parse(document.getElementById('editor-data').textContent);
+  var STORE_KEY = DATA.storeKey || ('elv-statuses-' + ((DATA.findings[0] && DATA.findings[0].id) || 'x'));
+  var STATUSES = ['open', 'fixed', 'accepted'];
+  var state = {};
+  var comments = {};
+  var known = {};
+  var rows = {};
+  var note = document.getElementById('io-note');
+  function setNote(text) { if (note) { note.textContent = text || ''; } }
+  function allowedStatus(value) { return STATUSES.indexOf(value) !== -1; }
+  Object.keys(DATA.statuses || {}).forEach(function (id) { state[id] = DATA.statuses[id]; });
+  DATA.findings.forEach(function (f) { known[f.id] = true; });
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      if (saved.statuses && typeof saved.statuses === 'object') {
+        Object.keys(saved.statuses).forEach(function (id) {
+          if (known[id] && allowedStatus(saved.statuses[id])) { state[id] = saved.statuses[id]; }
+        });
+      }
+      if (saved.comments && typeof saved.comments === 'object') {
+        Object.keys(saved.comments).forEach(function (id) {
+          if (known[id] && typeof saved.comments[id] === 'string') { comments[id] = saved.comments[id]; }
+        });
+      }
+    }
+  } catch (e) {}
+  function saveDraft() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ statuses: state, comments: comments })); } catch (e) {}
+  }
+  function flatStatuses() {
+    var out = {};
+    DATA.findings.forEach(function (f) { out[f.id] = state[f.id] || 'open'; });
+    return out;
+  }
+  function updatePreview() {
+    document.getElementById('preview').textContent = JSON.stringify(flatStatuses(), null, 2);
+  }
+  function syncControls() {
+    DATA.findings.forEach(function (f) {
+      var row = rows[f.id];
+      if (!row) { return; }
+      row.select.value = allowedStatus(state[f.id]) ? state[f.id] : 'open';
+      row.input.value = comments[f.id] || '';
+    });
+  }
+  function downloadJson(name, text) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function copyText(text, ok, fail) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var copied = false;
+      try { copied = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      if (copied) { ok(); } else if (fail) { fail(); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else {
+      fallback();
+    }
+  }
+  function findingPayload(f) {
+    return {
+      id: f.id,
+      severity: f.severity,
+      domain: f.domain,
+      title: f.title,
+      object: f.object,
+      recommendation: f.recommendation,
+      status: state[f.id] || 'open',
+      comment: comments[f.id] || ''
+    };
+  }
+  var tbody = document.querySelector('#tbl tbody');
+  if (!DATA.findings.length) {
+    var empty = document.createElement('tr');
+    var emptyCell = document.createElement('td');
+    emptyCell.colSpan = 6;
+    emptyCell.textContent = 'Находок нет: все проверки в норме.';
+    empty.appendChild(emptyCell);
+    tbody.appendChild(empty);
+  }
+  DATA.findings.forEach(function (f) {
+    var tr = document.createElement('tr');
+    var tdId = document.createElement('td');
+    var code = document.createElement('code');
+    code.textContent = f.id;
+    tdId.appendChild(code);
+    tr.appendChild(tdId);
+    var tdSev = document.createElement('td');
+    tdSev.className = 'sev-' + f.severity;
+    tdSev.textContent = f.severity;
+    tr.appendChild(tdSev);
+    var tdTitle = document.createElement('td');
+    var strong = document.createElement('strong');
+    strong.textContent = f.title;
+    tdTitle.appendChild(strong);
+    if (f.object) {
+      var obj = document.createElement('div');
+      obj.className = 'formula';
+      obj.textContent = f.object;
+      tdTitle.appendChild(obj);
+    }
+    tr.appendChild(tdTitle);
+    var tdStatus = document.createElement('td');
+    var select = document.createElement('select');
+    select.setAttribute('data-id', f.id);
+    STATUSES.forEach(function (st) {
+      var opt = document.createElement('option');
+      opt.value = st;
+      opt.textContent = (DATA.statusLabels && DATA.statusLabels[st]) || st;
+      select.appendChild(opt);
+    });
+    select.value = allowedStatus(state[f.id]) ? state[f.id] : 'open';
+    select.addEventListener('change', function () {
+      state[f.id] = select.value;
+      saveDraft();
+      updatePreview();
+    });
+    tdStatus.appendChild(select);
+    tr.appendChild(tdStatus);
+    var tdComment = document.createElement('td');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.setAttribute('data-id', f.id);
+    input.placeholder = 'Комментарий (черновик)';
+    input.value = comments[f.id] || '';
+    input.addEventListener('input', function () {
+      comments[f.id] = input.value;
+      saveDraft();
+    });
+    tdComment.appendChild(input);
+    tr.appendChild(tdComment);
+    var tdCopy = document.createElement('td');
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'mini';
+    copyBtn.setAttribute('data-copy', f.id);
+    copyBtn.textContent = 'Копировать';
+    copyBtn.addEventListener('click', function () {
+      copyText(JSON.stringify(findingPayload(f), null, 2), function () {
+        copyBtn.textContent = 'Скопировано';
+        setNote('Находка ' + f.id + ' скопирована в буфер (JSON)');
+        setTimeout(function () { copyBtn.textContent = 'Копировать'; }, 1500);
+      }, function () {
+        setNote('Не удалось скопировать находку ' + f.id + ': буфер обмена недоступен');
+      });
+    });
+    tdCopy.appendChild(copyBtn);
+    tr.appendChild(tdCopy);
+    tbody.appendChild(tr);
+    rows[f.id] = { select: select, input: input };
+  });
+  updatePreview();
+  document.getElementById('export').addEventListener('click', function () {
+    downloadJson('statuses.json', JSON.stringify(flatStatuses(), null, 2) + '\n');
+  });
+  document.getElementById('export-draft').addEventListener('click', function () {
+    downloadJson('editor-draft.json', JSON.stringify({ statuses: flatStatuses(), comments: comments }, null, 2) + '\n');
+  });
+  function applyImport(raw) {
+    var parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      setNote('Не удалось прочитать JSON: ' + e.message);
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      setNote('Ожидается объект id → статус или черновик редактора');
+      return;
+    }
+    var importedStatuses = {};
+    var importedComments = {};
+    if (parsed.statuses && typeof parsed.statuses === 'object' && !Array.isArray(parsed.statuses)) {
+      importedStatuses = parsed.statuses;
+      if (parsed.comments && typeof parsed.comments === 'object' && !Array.isArray(parsed.comments)) {
+        importedComments = parsed.comments;
+      }
+    } else {
+      importedStatuses = parsed;
+    }
+    var applied = 0;
+    var commentApplied = 0;
+    var skipped = 0;
+    Object.keys(importedStatuses).forEach(function (id) {
+      if (!known[id] || !allowedStatus(importedStatuses[id])) {
+        skipped++;
+        return;
+      }
+      state[id] = importedStatuses[id];
+      applied++;
+    });
+    Object.keys(importedComments).forEach(function (id) {
+      if (!known[id] || typeof importedComments[id] !== 'string') {
+        skipped++;
+        return;
+      }
+      comments[id] = importedComments[id];
+      commentApplied++;
+    });
+    syncControls();
+    saveDraft();
+    updatePreview();
+    setNote('Загружено статусов: ' + applied
+      + (commentApplied ? ', комментариев: ' + commentApplied : '')
+      + (skipped ? ', пропущено: ' + skipped : ''));
+  }
+  var importInput = document.getElementById('import');
+  importInput.addEventListener('change', function () {
+    var file = importInput.files && importInput.files[0];
+    if (!file) { return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      applyImport(String(reader.result || ''));
+      importInput.value = '';
+    };
+    reader.onerror = function () {
+      setNote('Не удалось прочитать файл');
+      importInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    location.reload();
+  });
+  document.getElementById('copy-command').addEventListener('click', function () {
+    var text = DATA.command || '';
+    copyText(text, function () {
+      setNote('Команда скопирована');
+    }, function () {
+      setNote('Не удалось скопировать команду: буфер обмена недоступен');
+    });
+  });
+})();
+</script>
+</div></body></html>

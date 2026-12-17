@@ -61,7 +61,7 @@ CREATE TABLE `b_agent` (
   KEY `ix_agent_act_period_next_exec` (`ACTIVE`,`IS_PERIOD`,`NEXT_EXEC`),
   KEY `ix_agent_next_exec` (`NEXT_EXEC`),
   KEY `ix_agent_module_act` (`MODULE_ID`,`ACTIVE`)
-) ENGINE=InnoDB AUTO_INCREMENT=54 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_app_password`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -117,7 +117,7 @@ CREATE TABLE `b_bitrixcloud_option` (
   `PARAM_VALUE` varchar(200) DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `ix_b_bitrixcloud_option_1` (`NAME`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_blog`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -369,7 +369,7 @@ CREATE TABLE `b_blog_user` (
   PRIMARY KEY (`ID`),
   UNIQUE KEY `IX_BLOG_USER_1` (`USER_ID`),
   KEY `IX_BLOG_USER_2` (`ALIAS`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_blog_user2blog`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -432,7 +432,7 @@ CREATE TABLE `b_cache_clean_path` (
   `CLUSTER_GROUP` int NOT NULL DEFAULT '0',
   PRIMARY KEY (`ID`),
   KEY `IX_CLEAN` (`CLUSTER_GROUP`,`CLEAN_FROM`)
-) ENGINE=InnoDB AUTO_INCREMENT=114 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_cache_tag`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -447,7 +447,7 @@ CREATE TABLE `b_cache_tag` (
   KEY `ix_init_tag` (`SITE_ID`,`CACHE_SALT`,`RELATIVE_PATH`,`TAG`),
   KEY `ix_relative_path` (`RELATIVE_PATH`),
   KEY `ix_tag_relative_path` (`TAG`,`RELATIVE_PATH`)
-) ENGINE=InnoDB AUTO_INCREMENT=75 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_captcha`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -482,7 +482,7 @@ CREATE TABLE `b_checklist` (
   `SENDED_TO_BITRIX` char(1) DEFAULT 'N',
   `HIDDEN` char(1) DEFAULT 'N',
   PRIMARY KEY (`ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_clouds_copy_queue`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -569,7 +569,8 @@ CREATE TABLE `b_clouds_file_resize` (
   PRIMARY KEY (`ID`),
   KEY `ix_b_file_resize_ts` (`TIMESTAMP_X`),
   KEY `ix_b_file_resize_path` (`TO_PATH`(100)),
-  KEY `ix_b_file_resize_file` (`FILE_ID`)
+  KEY `ix_b_file_resize_file` (`FILE_ID`),
+  KEY `ix_b_clouds_file_resize_cleanup` (`ERROR_CODE`,`TIMESTAMP_X`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_clouds_file_save`;
@@ -724,7 +725,8 @@ CREATE TABLE `b_consent_user_consent` (
   `ORIGINATOR_ID` varchar(30) DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `IX_CONSENT_USER_CONSENT_USER_ORIGIN` (`USER_ID`,`ORIGIN_ID`),
-  KEY `ix_b_consent_user_consent_agreement_id_user_id` (`AGREEMENT_ID`,`USER_ID`)
+  KEY `ix_b_consent_user_consent_agreement_id_user_id` (`AGREEMENT_ID`,`USER_ID`),
+  KEY `IX_CONSENT_USER_CONSENT_ORIGIN_AGREEMENT` (`ORIGINATOR_ID`,`ORIGIN_ID`,`AGREEMENT_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_consent_user_consent_item`;
@@ -813,7 +815,7 @@ CREATE TABLE `b_event` (
   PRIMARY KEY (`ID`),
   KEY `ix_success` (`SUCCESS_EXEC`),
   KEY `ix_b_event_date_exec` (`DATE_EXEC`)
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_event_attachment`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -845,7 +847,7 @@ CREATE TABLE `b_event_log` (
   PRIMARY KEY (`ID`),
   KEY `ix_b_event_log_time` (`TIMESTAMP_X`),
   KEY `ix_b_event_log_audit_type_time` (`AUDIT_TYPE_ID`,`TIMESTAMP_X`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_event_message`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -876,7 +878,7 @@ CREATE TABLE `b_event_message` (
   `LANGUAGE_ID` char(2) DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `ix_b_event_message_name` (`EVENT_NAME`(50))
-) ENGINE=InnoDB AUTO_INCREMENT=50 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=49 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_event_message_attachment`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -909,7 +911,7 @@ CREATE TABLE `b_event_type` (
   `EVENT_TYPE` varchar(10) NOT NULL DEFAULT 'email',
   PRIMARY KEY (`ID`),
   UNIQUE KEY `ux_1` (`EVENT_NAME`,`LID`)
-) ENGINE=InnoDB AUTO_INCREMENT=79 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=80 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_favorite`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -931,6 +933,34 @@ CREATE TABLE `b_favorite` (
   `COMMON` char(1) NOT NULL DEFAULT 'Y',
   `MENU_ID` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_feature_flag`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_feature_flag` (
+  `CODE` varchar(255) NOT NULL,
+  `MODULE_ID` varchar(50) NOT NULL,
+  `ENABLED` char(1) NOT NULL DEFAULT 'N',
+  `MODIFIED_AT` datetime NOT NULL,
+  `MODIFIED_BY` int DEFAULT NULL,
+  PRIMARY KEY (`CODE`),
+  KEY `ix_b_feature_flag_module_id` (`MODULE_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_feature_flag_rule`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_feature_flag_rule` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `FEATURE_CODE` varchar(255) NOT NULL,
+  `POLICY` varchar(10) NOT NULL,
+  `RULE_CODE` varchar(255) NOT NULL,
+  `RULE_ARGS` varchar(255) DEFAULT NULL,
+  `MODIFIED_AT` datetime NOT NULL,
+  `MODIFIED_BY` int DEFAULT NULL,
+  PRIMARY KEY (`ID`),
+  KEY `ix_b_feature_flag_rule_feature_code` (`FEATURE_CODE`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_file`;
@@ -1790,7 +1820,7 @@ CREATE TABLE `b_forum_user` (
   `SUBSC_GET_MY_MESSAGE` char(1) NOT NULL DEFAULT 'Y',
   PRIMARY KEY (`ID`),
   UNIQUE KEY `IX_FORUM_USER_USER6` (`USER_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_forum_user_forum`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1941,7 +1971,7 @@ CREATE TABLE `b_hot_keys` (
   PRIMARY KEY (`ID`),
   UNIQUE KEY `ix_b_hot_keys_co_u` (`CODE_ID`,`USER_ID`),
   KEY `ix_hot_keys_user` (`USER_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_hot_keys_code`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2012,7 +2042,7 @@ CREATE TABLE `b_iblock` (
   UNIQUE KEY `ix_iblock_api_code` (`API_CODE`),
   KEY `ix_iblock` (`IBLOCK_TYPE_ID`,`LID`,`ACTIVE`),
   KEY `ix_iblock_code` (`CODE`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_iblock_cache`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2067,7 +2097,7 @@ CREATE TABLE `b_iblock_element` (
   KEY `ix_iblock_element_3` (`WF_PARENT_ELEMENT_ID`),
   KEY `ix_iblock_element_code` (`IBLOCK_ID`,`CODE`),
   KEY `ix_iblock_element_name` (`IBLOCK_ID`,`NAME`)
-) ENGINE=InnoDB AUTO_INCREMENT=102 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=92 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_iblock_element_iprop`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3049,7 +3079,7 @@ CREATE TABLE `b_landing_domain` (
   KEY `IX_B_DOMAIN_DOMAIN` (`DOMAIN`),
   KEY `IX_B_DOMAIN_PROVIDER` (`PROVIDER`),
   KEY `IX_B_DOMAIN_XML_ID` (`XML_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_landing_entity_lock`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3280,7 +3310,7 @@ CREATE TABLE `b_landing_site` (
   KEY `IX_B_SITE_DELETED` (`DELETED`),
   KEY `IX_B_SITE_XML_ID` (`XML_ID`),
   KEY `IX_B_SITE_SPECIAL` (`SPECIAL`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_landing_syspage`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3394,6 +3424,21 @@ CREATE TABLE `b_landing_urlrewrite` (
   PRIMARY KEY (`ID`),
   KEY `IX_SITE_RULE` (`SITE_ID`,`RULE`),
   KEY `IX_LANDING_ID` (`LANDING_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_landing_vibe`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_landing_vibe` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `MODULE_ID` varchar(255) NOT NULL,
+  `EMBED_ID` varchar(255) NOT NULL,
+  `PROVIDER_CLASS` varchar(255) NOT NULL,
+  `SITE_ID` int NOT NULL,
+  `STATUS` char(1) NOT NULL,
+  PRIMARY KEY (`ID`),
+  KEY `IX_LANDING_VIBE_MODULE_ID_EMBED_ID` (`MODULE_ID`,`EMBED_ID`),
+  KEY `IX_LANDING_VIBE_SITE_ID` (`SITE_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_landing_view`;
@@ -3680,7 +3725,8 @@ CREATE TABLE `b_main_mail_sender` (
   `PARENT_ID` int DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `IX_B_MAIN_MAIL_SENDER_USER_ID` (`USER_ID`,`IS_CONFIRMED`,`IS_PUBLIC`),
-  KEY `IX_B_MAIN_MAIL_SENDER_EMAIL` (`EMAIL`)
+  KEY `IX_B_MAIN_MAIL_SENDER_EMAIL` (`EMAIL`),
+  KEY `IX_B_MAIN_MAIL_SENDER_PARENT_ID` (`PARENT_ID`,`PARENT_MODULE_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_main_mail_sender_send_counter`;
@@ -3781,6 +3827,24 @@ CREATE TABLE `b_messageservice_channel` (
   `ADDITIONAL_PARAMS` text,
   PRIMARY KEY (`ID`),
   UNIQUE KEY `UX_MS_CHANNEL_1` (`SENDER_ID`,`EXTERNAL_ID`,`TYPE`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_messageservice_custom_template`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_messageservice_custom_template` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `ZONE` varchar(32) NOT NULL,
+  `SCENE` varchar(32) NOT NULL,
+  `TARGET_ID` varchar(255) NOT NULL,
+  `TITLE` varchar(255) NOT NULL,
+  `BODY` longtext NOT NULL,
+  `DATE_CREATE` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `AUTHOR_ID` int NOT NULL DEFAULT '0',
+  `DATE_MODIFY` datetime DEFAULT NULL,
+  `MODIFIED_BY` int DEFAULT NULL,
+  PRIMARY KEY (`ID`),
+  UNIQUE KEY `ux_messageservice_custom_template_zone_scene_target_id_title` (`ZONE`,`SCENE`,`TARGET_ID`,`TITLE`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_messageservice_incoming_message`;
@@ -4015,6 +4079,25 @@ CREATE TABLE `b_option_site` (
   KEY `ix_option_site_module_site` (`MODULE_ID`,`SITE_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_perf_agent`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_perf_agent` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `HIT_ID` int DEFAULT NULL,
+  `MAIN_AGENT_ID` int DEFAULT NULL,
+  `AGENT_NAME` text,
+  `MODULE_ID` varchar(50) DEFAULT NULL,
+  `DURATION` float DEFAULT NULL,
+  `QUERIES` int DEFAULT NULL,
+  `QUERIES_TIME` float DEFAULT NULL,
+  `SUCCESS` char(1) DEFAULT NULL,
+  `DATE_LOG` datetime DEFAULT NULL,
+  PRIMARY KEY (`ID`),
+  KEY `IX_B_PERF_AGENT_0` (`HIT_ID`),
+  KEY `IX_B_PERF_AGENT_2` (`MAIN_AGENT_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_perf_cache`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -4031,6 +4114,7 @@ CREATE TABLE `b_perf_cache` (
   `INIT_DIR` text,
   `FILE_NAME` text,
   `FILE_PATH` text,
+  `START_TIME` double DEFAULT NULL,
   PRIMARY KEY (`ID`),
   UNIQUE KEY `IX_B_PERF_CACHE_0` (`HIT_ID`,`NN`),
   KEY `IX_B_PERF_CACHE_1` (`COMPONENT_ID`)
@@ -4089,7 +4173,7 @@ CREATE TABLE `b_perf_component` (
   `COMPONENT_NAME` text,
   PRIMARY KEY (`ID`),
   UNIQUE KEY `IX_B_PERF_COMPONENT_0` (`HIT_ID`,`NN`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_perf_error`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4114,7 +4198,7 @@ CREATE TABLE `b_perf_history` (
   `TOTAL_MARK` float DEFAULT NULL,
   `ACCELERATOR_ENABLED` char(1) DEFAULT NULL,
   PRIMARY KEY (`ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_perf_hit`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4153,7 +4237,7 @@ CREATE TABLE `b_perf_hit` (
   `MENU_RECALC` int DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `IX_B_PERF_HIT_0` (`DATE_HIT`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_perf_index_ban`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4224,10 +4308,13 @@ CREATE TABLE `b_perf_sql` (
   `FETCHED_ROWS` int DEFAULT NULL,
   `FETCHED_LENGTH` int DEFAULT NULL,
   `HAS_BIG_FIELDS` char(1) DEFAULT 'N',
+  `AGENT_ID` int DEFAULT NULL,
+  `START_TIME` double DEFAULT NULL,
   PRIMARY KEY (`ID`),
   UNIQUE KEY `IX_B_PERF_SQL_0` (`HIT_ID`,`NN`),
-  KEY `IX_B_PERF_SQL_1` (`COMPONENT_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=59 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+  KEY `IX_B_PERF_SQL_1` (`COMPONENT_ID`),
+  KEY `IX_B_PERF_SQL_2` (`AGENT_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_perf_sql_backtrace`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4287,7 +4374,7 @@ CREATE TABLE `b_perf_test` (
   `NAME` varchar(200) DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `IX_B_PERF_TEST_0` (`REFERENCE_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=401 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_persistent_storage`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4608,6 +4695,18 @@ CREATE TABLE `b_rating_weight` (
   PRIMARY KEY (`ID`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_access_permission`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_access_permission` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `ENTITY_TYPE` varchar(50) NOT NULL,
+  `ACCESS_CODE` varchar(100) NOT NULL,
+  `PERMISSION` varchar(50) NOT NULL,
+  PRIMARY KEY (`ID`),
+  UNIQUE KEY `ux_b_rest_access_permission` (`ENTITY_TYPE`,`ACCESS_CODE`,`PERMISSION`)
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_rest_ap`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -4622,6 +4721,7 @@ CREATE TABLE `b_rest_ap` (
   `DATE_CREATE` datetime DEFAULT CURRENT_TIMESTAMP,
   `DATE_LOGIN` datetime DEFAULT NULL,
   `LAST_IP` varchar(255) DEFAULT NULL,
+  `DATE_EXPIRE` date DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `ix_b_rest_ap` (`USER_ID`,`PASSWORD`,`ACTIVE`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -4664,8 +4764,55 @@ CREATE TABLE `b_rest_app` (
   `USER_INSTALL` char(1) DEFAULT 'N',
   `DATE_CREATE` datetime DEFAULT CURRENT_TIMESTAMP,
   `DATE_INSTALL` datetime DEFAULT CURRENT_TIMESTAMP,
+  `INSTALL_COMPLETION_MODE` varchar(16) NOT NULL DEFAULT 'deferred',
   PRIMARY KEY (`ID`),
   UNIQUE KEY `ux_b_rest_app1` (`CLIENT_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_app_access`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_app_access` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `APP_ID` int NOT NULL,
+  `ACCESS_CODE` varchar(100) NOT NULL,
+  PRIMARY KEY (`ID`),
+  UNIQUE KEY `ux_b_rest_app_access_app_code` (`APP_ID`,`ACCESS_CODE`),
+  KEY `ix_b_rest_app_access_code_app` (`ACCESS_CODE`,`APP_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_app_attribute`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_app_attribute` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `APP_ID` int NOT NULL,
+  `TYPE` char(1) NOT NULL DEFAULT 'S',
+  `CODE` varchar(50) NOT NULL,
+  `VALUE` varchar(1000) DEFAULT NULL,
+  `DATE_CREATE` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`ID`),
+  UNIQUE KEY `ux_b_rest_app_attribute_app_type_code` (`APP_ID`,`TYPE`,`CODE`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_app_install_request`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_app_install_request` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `APP_CODE` varchar(128) NOT NULL,
+  `APP_VERSION` varchar(4) NOT NULL DEFAULT '1',
+  `USER_ID` int NOT NULL,
+  `CHECK_HASH` varchar(255) DEFAULT NULL,
+  `INSTALL_HASH` varchar(255) DEFAULT NULL,
+  `APP_NAME` varchar(255) DEFAULT NULL,
+  `APP_ICON_URL` varchar(1000) DEFAULT NULL,
+  `STATUS` varchar(16) NOT NULL DEFAULT 'pending',
+  `RESOLVED_BY_ID` int DEFAULT NULL,
+  `DATE_CREATE` datetime DEFAULT CURRENT_TIMESTAMP,
+  `DATE_RESOLVE` datetime DEFAULT NULL,
+  PRIMARY KEY (`ID`),
+  KEY `ix_b_rest_app_install_request_lookup` (`APP_CODE`,`APP_VERSION`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_rest_app_lang`;
@@ -4694,6 +4841,33 @@ CREATE TABLE `b_rest_app_log` (
   KEY `ix_b_rest_app_log1` (`APP_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_app_scope_request`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_app_scope_request` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `APP_ID` int NOT NULL,
+  `SCOPE` text NOT NULL,
+  `STATE_ID` int DEFAULT NULL,
+  `DATE_CREATE` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`ID`),
+  KEY `ix_b_rest_app_scope_request_app` (`APP_ID`),
+  KEY `ix_b_rest_app_scope_request_state` (`STATE_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_app_scope_request_state`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_app_scope_request_state` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `REQUEST_ID` int NOT NULL,
+  `STATUS` varchar(32) NOT NULL,
+  `COMMENT` text,
+  `DATE_CREATE` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`ID`),
+  KEY `ix_b_rest_app_scope_request_state_request` (`REQUEST_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_rest_configuration_storage`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -4704,6 +4878,37 @@ CREATE TABLE `b_rest_configuration_storage` (
   `CODE` varchar(32) NOT NULL,
   `DATA` longtext NOT NULL,
   PRIMARY KEY (`ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_deferred_batch`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_deferred_batch` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `USER_ID` int unsigned NOT NULL,
+  `STATUS` varchar(20) NOT NULL DEFAULT 'pending',
+  `REQUEST_PARAMS` mediumtext,
+  `COMMANDS` mediumtext NOT NULL,
+  `SCOPES` text NOT NULL,
+  `RESULT_FILE_ID` int unsigned DEFAULT NULL,
+  `ERROR_MESSAGE` text,
+  `CREATED_AT` datetime NOT NULL,
+  `UPDATED_AT` datetime NOT NULL,
+  PRIMARY KEY (`ID`),
+  KEY `IX_REST_DEFERRED_BATCH_USER_ID_ID` (`USER_ID`,`ID`),
+  KEY `IX_REST_DEFERRED_BATCH_STATUS_CREATED_AT` (`STATUS`,`CREATED_AT`,`ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_embedding_access`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_embedding_access` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `EMBEDDING_ID` int NOT NULL,
+  `ACCESS_CODE` varchar(100) NOT NULL,
+  PRIMARY KEY (`ID`),
+  UNIQUE KEY `ux_b_rest_embedding_access_code_embedding` (`ACCESS_CODE`,`EMBEDDING_ID`),
+  KEY `ix_b_rest_embedding_access_embedding` (`EMBEDDING_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_rest_event`;
@@ -4722,8 +4927,10 @@ CREATE TABLE `b_rest_event` (
   `CONNECTOR_ID` varchar(255) DEFAULT '',
   `INTEGRATION_ID` int DEFAULT NULL,
   `OPTIONS` varchar(1024) DEFAULT NULL,
+  `JSON_OPTIONS` text,
+  `VERSION` tinyint NOT NULL DEFAULT '1',
   PRIMARY KEY (`ID`),
-  UNIQUE KEY `ux_b_rest_event_app_event` (`APP_ID`,`EVENT_NAME`(50),`EVENT_HANDLER`(180),`USER_ID`,`CONNECTOR_ID`(70)),
+  UNIQUE KEY `ux_b_rest_event_with_version` (`APP_ID`,`EVENT_NAME`(50),`EVENT_HANDLER`(180),`USER_ID`,`CONNECTOR_ID`(70),`VERSION`),
   KEY `ix_b_rest_event_event_name` (`EVENT_NAME`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -4755,6 +4962,20 @@ CREATE TABLE `b_rest_free_app` (
   `APP_CODE` varchar(128) NOT NULL,
   PRIMARY KEY (`APP_CODE`),
   UNIQUE KEY `APP_CODE` (`APP_CODE`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_incoming_webhook_attribute`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_incoming_webhook_attribute` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `PASSWORD_ID` int NOT NULL,
+  `TYPE` char(1) NOT NULL DEFAULT 'S',
+  `CODE` varchar(50) NOT NULL,
+  `VALUE` varchar(1000) DEFAULT NULL,
+  `DATE_CREATE` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`ID`),
+  UNIQUE KEY `ux_b_rest_incoming_webhook_attribute_password_type_code` (`PASSWORD_ID`,`TYPE`,`CODE`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_rest_integration`;
@@ -4802,6 +5023,7 @@ CREATE TABLE `b_rest_log` (
   `RESPONSE_STATUS` varchar(20) DEFAULT NULL,
   `RESPONSE_DATA` longtext,
   `MESSAGE` longtext,
+  `REQUEST_ID` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -4834,7 +5056,11 @@ CREATE TABLE `b_rest_placement` (
   `DATE_CREATE` datetime DEFAULT CURRENT_TIMESTAMP,
   `ADDITIONAL` varchar(255) DEFAULT NULL,
   `OPTIONS` varchar(2048) DEFAULT NULL,
+  `MODULE_ID` varchar(50) DEFAULT 'rest',
+  `ENTITY_TYPE` varchar(50) DEFAULT 'app',
+  `ENTITY_ID` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`ID`),
+  UNIQUE KEY `ux_b_rest_placement_owner_entity` (`MODULE_ID`,`ENTITY_TYPE`,`ENTITY_ID`,`PLACEMENT`,`PLACEMENT_HANDLER`),
   UNIQUE KEY `ux_b_rest_placement1` (`APP_ID`,`PLACEMENT`(100),`PLACEMENT_HANDLER`(200)),
   KEY `ix_b_rest_placement3` (`PLACEMENT`(100),`ADDITIONAL`(100)),
   KEY `ix_b_rest_placement4` (`PLACEMENT`,`USER_ID`)
@@ -4907,6 +5133,19 @@ CREATE TABLE `b_rest_stat_method` (
   `METHOD_TYPE` char(1) DEFAULT 'M',
   PRIMARY KEY (`ID`),
   UNIQUE KEY `ux_b_rest_stat_method` (`NAME`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_rest_system_user`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_rest_system_user` (
+  `ID` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `USER_ID` int NOT NULL,
+  `ACCOUNT_TYPE` varchar(32) NOT NULL,
+  `RESOURCE_TYPE` varchar(32) NOT NULL,
+  `RESOURCE_ID` int NOT NULL,
+  PRIMARY KEY (`ID`),
+  KEY `idx_brsu_resource_id_resource_type` (`RESOURCE_ID`,`RESOURCE_TYPE`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_rest_usage_entity`;
@@ -4983,7 +5222,7 @@ CREATE TABLE `b_search_content` (
   UNIQUE KEY `UX_B_SEARCH_CONTENT` (`MODULE_ID`,`ITEM_ID`),
   KEY `IX_B_SEARCH_CONTENT_1` (`MODULE_ID`,`PARAM1`(50),`PARAM2`(50)),
   KEY `IX_B_SEARCH_CONTENT_2` (`ENTITY_ID`(50),`ENTITY_TYPE_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=105 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=104 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_search_content_freq`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -5015,6 +5254,14 @@ CREATE TABLE `b_search_content_right` (
   `SEARCH_CONTENT_ID` int NOT NULL,
   `GROUP_CODE` varchar(100) NOT NULL,
   UNIQUE KEY `UX_B_SEARCH_CONTENT_RIGHT` (`SEARCH_CONTENT_ID`,`GROUP_CODE`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_search_content_right_sync`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_search_content_right_sync` (
+  `SEARCH_CONTENT_ID` int NOT NULL,
+  PRIMARY KEY (`SEARCH_CONTENT_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_search_content_site`;
@@ -5099,7 +5346,7 @@ CREATE TABLE `b_search_phrase` (
   KEY `IND_PK_B_SEARCH_PHRASE_SESS_PH` (`SESSION_ID`,`PHRASE`(50)),
   KEY `IND_PK_B_SEARCH_PHRASE_SESS_TG` (`SESSION_ID`,`TAGS`(50)),
   KEY `IND_PK_B_SEARCH_PHRASE_TIME` (`TIMESTAMP_X`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_search_stem`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -5109,7 +5356,7 @@ CREATE TABLE `b_search_stem` (
   `STEM` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   PRIMARY KEY (`ID`),
   UNIQUE KEY `UX_B_SEARCH_STEM` (`STEM`)
-) ENGINE=InnoDB AUTO_INCREMENT=1222 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1189 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_search_suggest`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -5290,6 +5537,8 @@ CREATE TABLE `b_sec_user` (
   `INITIAL_DATE` datetime DEFAULT NULL,
   `SKIP_MANDATORY` char(1) NOT NULL DEFAULT 'N',
   `DEACTIVATE_UNTIL` datetime DEFAULT NULL,
+  `EMAIL` varchar(255) DEFAULT NULL,
+  `DATE_SENT_EMAIL` datetime DEFAULT NULL,
   PRIMARY KEY (`USER_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -5369,7 +5618,7 @@ CREATE TABLE `b_security_sitecheck` (
   `TEST_DATE` datetime DEFAULT NULL,
   `RESULTS` longtext,
   PRIMARY KEY (`ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_seo_adv_autolog`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -5768,7 +6017,7 @@ CREATE TABLE `b_site_template` (
   `TEMPLATE` varchar(255) NOT NULL,
   PRIMARY KEY (`ID`),
   KEY `ix_site_template_site` (`SITE_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_sm_version_history`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -6322,7 +6571,7 @@ DROP TABLE IF EXISTS `b_ui_entity_editor_config_ac`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `b_ui_entity_editor_config_ac` (
   `ID` int unsigned NOT NULL AUTO_INCREMENT,
-  `ACCESS_CODE` varchar(10) NOT NULL,
+  `ACCESS_CODE` varchar(11) NOT NULL,
   `CONFIG_ID` int NOT NULL,
   PRIMARY KEY (`ID`),
   KEY `ACCESS_CODE` (`ACCESS_CODE`),
@@ -6352,10 +6601,27 @@ CREATE TABLE `b_ui_file_uploader_temp_file` (
   `DELETED` tinyint(1) NOT NULL DEFAULT '0',
   `CREATED_BY` int NOT NULL DEFAULT '0',
   `CREATED_AT` datetime NOT NULL,
+  `STRATEGY` varchar(20) DEFAULT NULL,
+  `PART_SIZE` int DEFAULT NULL,
+  `PART_COUNT` int DEFAULT NULL,
+  `UPLOAD_ID` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`ID`),
   UNIQUE KEY `IX_B_UI_UPLOADER_GUID` (`GUID`),
   KEY `IX_B_UI_UPLOADER_FILE_ID` (`FILE_ID`),
   KEY `IX_B_UI_UPLOADER_CREATED_AT` (`CREATED_AT`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_ui_file_uploader_temp_file_part`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_ui_file_uploader_temp_file_part` (
+  `ID` int NOT NULL AUTO_INCREMENT,
+  `TEMP_FILE_ID` int NOT NULL,
+  `PART_NO` int NOT NULL,
+  `ETAG` varchar(64) DEFAULT NULL,
+  `RECEIVED_AT` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`ID`),
+  UNIQUE KEY `UX_B_UI_UPLOADER_PART_FILE_NO` (`TEMP_FILE_ID`,`PART_NO`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_undo`;
@@ -6495,7 +6761,7 @@ CREATE TABLE `b_user_access` (
   KEY `ix_ua_user_provider` (`USER_ID`,`PROVIDER_ID`),
   KEY `ix_ua_provider` (`PROVIDER_ID`),
   KEY `ix_b_user_access_access_code_user_id` (`ACCESS_CODE`,`USER_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_user_access_check`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -6572,7 +6838,8 @@ CREATE TABLE `b_user_device` (
   `APP_PASSWORD_ID` int DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `ix_user_device_user` (`USER_ID`,`DEVICE_UID`),
-  KEY `ix_user_device_user_cookable_appwd` (`USER_ID`,`COOKABLE`,`APP_PASSWORD_ID`)
+  KEY `ix_b_user_device_user_id_cookable` (`USER_ID`,`COOKABLE`),
+  KEY `ix_b_user_device_user_id_app_password_id` (`USER_ID`,`APP_PASSWORD_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_user_device_login`;
@@ -6650,7 +6917,8 @@ CREATE TABLE `b_user_field_enum` (
   `SORT` int NOT NULL DEFAULT '500',
   `XML_ID` varchar(255) NOT NULL,
   PRIMARY KEY (`ID`),
-  UNIQUE KEY `ux_user_field_enum` (`USER_FIELD_ID`,`XML_ID`)
+  UNIQUE KEY `ux_user_field_enum` (`USER_FIELD_ID`,`XML_ID`),
+  KEY `ix_b_user_field_enum_def` (`DEF`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_user_field_lang`;
@@ -6744,7 +7012,7 @@ CREATE TABLE `b_user_option` (
   PRIMARY KEY (`ID`),
   UNIQUE KEY `ux_user_category_name` (`USER_ID`,`CATEGORY`,`NAME`),
   KEY `ix_b_user_option_category_name` (`CATEGORY`,`NAME`)
-) ENGINE=InnoDB AUTO_INCREMENT=198 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_user_password`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -6825,7 +7093,7 @@ CREATE TABLE `b_user_stored_auth` (
   `IP_ADDR` int unsigned NOT NULL,
   PRIMARY KEY (`ID`),
   KEY `ux_user_hash` (`USER_ID`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_utm_blog_comment`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -6935,6 +7203,8 @@ CREATE TABLE `b_vote` (
   `TEMPLATE` varchar(255) DEFAULT NULL,
   `RESULT_TEMPLATE` varchar(255) DEFAULT NULL,
   `STOP_EVENT_HANDLED` smallint DEFAULT NULL,
+  `DEADLINE` datetime DEFAULT NULL,
+  `DEADLINE_STOPPED_AT` datetime DEFAULT NULL,
   PRIMARY KEY (`ID`),
   KEY `IX_CHANNEL_ID` (`CHANNEL_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -6978,6 +7248,17 @@ CREATE TABLE `b_vote_attached_object` (
   UNIQUE KEY `UX_VOTE_ATTACHED_OBJECT_UID` (`UID`),
   KEY `IX_VOTE_AO_1` (`OBJECT_ID`),
   KEY `IX_VOTE_AO_2` (`MODULE_ID`,`ENTITY_TYPE`,`ENTITY_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_vote_author_result_view`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_vote_author_result_view` (
+  `VOTE_ID` int NOT NULL,
+  `AUTHOR_ID` int NOT NULL,
+  `KIND` varchar(20) NOT NULL,
+  `CREATED_AT` datetime NOT NULL,
+  PRIMARY KEY (`VOTE_ID`,`AUTHOR_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_vote_channel`;
@@ -7044,8 +7325,8 @@ CREATE TABLE `b_vote_event_answer` (
   `ANSWER_ID` int NOT NULL DEFAULT '0',
   `MESSAGE` text,
   PRIMARY KEY (`ID`),
-  KEY `IX_VOTE_EVENT_ANSWER_ANSWER_ID` (`ANSWER_ID`),
-  KEY `IX_EVENT_QUESTION_ID` (`EVENT_QUESTION_ID`)
+  KEY `IX_EVENT_QUESTION_ID` (`EVENT_QUESTION_ID`),
+  KEY `IX_B_VOTE_EVENT_ANSWER_ANSWER_ID_ID` (`ANSWER_ID`,`ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_vote_event_question`;
@@ -7057,6 +7338,54 @@ CREATE TABLE `b_vote_event_question` (
   `QUESTION_ID` int NOT NULL DEFAULT '0',
   PRIMARY KEY (`ID`),
   KEY `IX_EVENT_ID` (`EVENT_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_vote_im_operation`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_vote_im_operation` (
+  `VOTE_ID` int NOT NULL,
+  `OPERATION_ID` varchar(36) NOT NULL,
+  `ACTOR_ID` int NOT NULL,
+  `ACTION` varchar(16) NOT NULL,
+  `EXPECTED_CYCLE` int NOT NULL,
+  `RESULT_CYCLE` int NOT NULL,
+  `RESULT_REVISION` int NOT NULL,
+  `REQUEST_HASH` varchar(64) NOT NULL,
+  `DEADLINE` datetime DEFAULT NULL,
+  `DELIVERY_STATUS` varchar(16) NOT NULL DEFAULT 'pending',
+  `NEXT_ATTEMPT` datetime DEFAULT NULL,
+  `CLAIM_TOKEN` varchar(36) DEFAULT NULL,
+  `CLAIM_UNTIL` datetime DEFAULT NULL,
+  `ATTEMPTS` int NOT NULL DEFAULT '0',
+  `IM_MESSAGE_ID` int DEFAULT NULL,
+  `CREATED_AT` datetime NOT NULL,
+  PRIMARY KEY (`VOTE_ID`,`OPERATION_ID`),
+  KEY `IX_VOTE_IM_OPERATION_DELIVERY` (`DELIVERY_STATUS`,`NEXT_ATTEMPT`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_vote_im_state`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_vote_im_state` (
+  `VOTE_ID` int NOT NULL,
+  `CYCLE_VERSION` int NOT NULL DEFAULT '0',
+  `STATE_VERSION` int NOT NULL DEFAULT '0',
+  `PROTOCOL_ENABLED` char(1) NOT NULL DEFAULT 'Y',
+  PRIMARY KEY (`VOTE_ID`),
+  KEY `IX_VOTE_IM_STATE_PROTOCOL` (`PROTOCOL_ENABLED`,`VOTE_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `b_vote_lifecycle_agent`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `b_vote_lifecycle_agent` (
+  `ID` int NOT NULL,
+  `GENERATION` int NOT NULL DEFAULT '0',
+  `MODE_CURSOR` int NOT NULL DEFAULT '0',
+  `DELIVERY_CURSOR` varchar(128) DEFAULT NULL,
+  `AGENT_ID` int DEFAULT NULL,
+  PRIMARY KEY (`ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `b_vote_question`;

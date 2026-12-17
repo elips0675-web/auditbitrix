@@ -1,0 +1,189 @@
+{
+    "format": "elv-bitrix-external/1",
+    "collected_at": "2026-12-17T12:08:33+00:00",
+    "url": "http://127.0.0.1/",
+    "scheme": "http",
+    "host": "127.0.0.1",
+    "port": 80,
+    "tls": {
+        "attempted": false,
+        "ok": false,
+        "error": null,
+        "protocol": null
+    },
+    "redirect": {
+        "attempted": false,
+        "http_status": 0,
+        "location": null,
+        "https_ok": false
+    },
+    "headers": {
+        "attempted": true,
+        "status": 200,
+        "values": {
+            "date": "Thu, 17 Dec 2026 12:08:33 GMT",
+            "server": "Apache/2.4.69 (Debian)",
+            "x-content-type-options": "nosniff",
+            "x-frame-options": "SAMEORIGIN",
+            "referrer-policy": "strict-origin-when-cross-origin",
+            "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+            "cross-origin-opener-policy": "same-origin-allow-popups",
+            "cross-origin-resource-policy": "same-origin",
+            "content-security-policy": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; worker-src 'self'",
+            "x-powered-cms": "Bitrix Site Manager (9bb974ef30b99583cf3ebaf724fed8e7)",
+            "set-cookie": "PHPSESSID=ZogsTtsRtcDs6BzH1hme67sjPspNY3kh; path=/; HttpOnly",
+            "expires": "Thu, 19 Nov 1981 08:52:00 GMT",
+            "cache-control": "no-store, no-cache, must-revalidate",
+            "pragma": "no-cache",
+            "content-length": "94640",
+            "vary": "Accept-Encoding",
+            "content-type": "text/html; charset=UTF-8"
+        },
+        "missing": []
+    },
+    "paths": {
+        "checked": 12,
+        "items": [
+            {
+                "path": "/.git/HEAD",
+                "type": "vcs",
+                "status": 404,
+                "bytes": 2048,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/.git/config",
+                "type": "vcs",
+                "status": 404,
+                "bytes": 2048,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/.svn/entries",
+                "type": "vcs",
+                "status": 404,
+                "bytes": 2048,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/.hg/requires",
+                "type": "vcs",
+                "status": 404,
+                "bytes": 2048,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/.env",
+                "type": "secret",
+                "status": 404,
+                "bytes": 2048,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/bitrix/.settings.php",
+                "type": "php",
+                "status": 200,
+                "bytes": 0,
+                "verdict": "neutral"
+            },
+            {
+                "path": "/bitrix/php_interface/dbconn.php",
+                "type": "php",
+                "status": 403,
+                "bytes": 314,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/local/php_interface/init.php",
+                "type": "php",
+                "status": 403,
+                "bytes": 314,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/bitrix/backup/",
+                "type": "dir",
+                "status": 404,
+                "bytes": 2048,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/bitrix/tools/",
+                "type": "dir",
+                "status": 403,
+                "bytes": 314,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/1c/",
+                "type": "dir",
+                "status": 404,
+                "bytes": 2048,
+                "verdict": "blocked"
+            },
+            {
+                "path": "/upload/",
+                "type": "dir",
+                "status": 403,
+                "bytes": 314,
+                "verdict": "blocked"
+            }
+        ],
+        "exposed": [],
+        "baseline": {
+            "path": "/elv-audit-probe-2246b8c9ebc3/",
+            "status": 404,
+            "bytes": 1024
+        },
+        "inconclusive": false,
+        "waf_suspected": false
+    },
+    "ttfb": {
+        "samples": [
+            1916,
+            2425,
+            2451
+        ],
+        "median_ms": 2425,
+        "p90_ms": 2451,
+        "connect_median_ms": 0
+    },
+    "static": {
+        "attempted": true,
+        "url": "http://127.0.0.1/bitrix/cache/css/s1/nlb_bootstrap/template_700cda136488195a951357aa37541e63/template_700cda136488195a951357aa37541e63_v1.css?179733108784669",
+        "type": "css",
+        "status": 200,
+        "content_type": "text/css",
+        "error": null,
+        "compressed": true,
+        "content_encoding": "gzip",
+        "cache_control": "max-age=259200",
+        "expires": "Sun, 20 Dec 2026 12:08:55 GMT",
+        "cache_ttl": 259200,
+        "cacheable": true
+    },
+    "seo": {
+        "title": "Библиотека 2026 — центр знаний",
+        "title_length": 30,
+        "has_description": true,
+        "description_length": 91,
+        "has_canonical": true,
+        "canonical": "http://127.0.0.1/",
+        "canonical_host": "127.0.0.1",
+        "canonical_host_match": true,
+        "h1_count": 1,
+        "images": 18,
+        "images_without_alt": 0,
+        "attempted": true
+    },
+    "sitemap": {
+        "attempted": true,
+        "url": "http://127.0.0.1/sitemap.xml",
+        "status": 200,
+        "content_type": "application/xml; charset=UTF-8",
+        "is_index": false,
+        "urls": 15,
+        "error": null
+    },
+    "errors": []
+}

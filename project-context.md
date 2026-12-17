@@ -27,7 +27,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен); `lighthouse` + Node.js 22+ + Chrome — необязательно, только для лабораторного замера скорости из CLI |
 | Пакетные менеджеры | нет: ни Composer, ни npm (для необязательного Lighthouse — `npm install -g lighthouse` вручную) |
-| Тесты | собственный дымовой тест на PHP, 252 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
+| Тесты | собственный дымовой тест на PHP, 259 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -45,10 +45,10 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\report\providers.php` | реестр провайдеров проверок: загрузка, проверка формата, применение к сборщику |
 | `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, ручные пункты, Lighthouse — провайдер без проверок, только отдельный блок отчёта); новый домен — новый файл |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
-| `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json` |
+| `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json`; проверка готового `external.json` и белого списка URL (`elv_external_read_file()`, `elv_external_url_allowed()`) |
 | `tools\bitrix\check-lighthouse.php` | лабораторный замер скорости: 1–9 прогонов Lighthouse (по умолчанию 3), медиана по `performance`, таймаут и понятные ошибки, компактный JSON `data/lighthouse.json`; прямой веб-вызов — 404, в веб-набор не входит |
 | `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
-| `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` (`spawn`/`inline`) в `meta.json` |
+| `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` (`spawn`/`inline`) в `meta.json`; внешний контур — только готовый `external.json` или URL из `ELV_AUDIT_EXTERNAL_URLS` (SSRF-гард) |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
 | `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, магазин, внешний контур, Lighthouse, реестр, сравнение, guard'ы CLI |
 | `tools\bitrix\tests\editor-browser.mjs` | живая проверка `report-editor.html` по `file://` в Chrome/Edge через CDP (Node.js 22+, без npm, вне гейта) |
@@ -116,7 +116,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | Отчёт | `php tools\bitrix\make-report.php --snapshot=…` | `report.html`, `data/findings.json` в снимке |
 | Сравнение | `php tools\bitrix\compare-reports.php --before=… --after=…` | `compare.html`, `data/comparison.json` рядом с отчётом «после» |
 | Реестр | `make-report.php --registry-csv=… --registry-md=…` | CSV для Excel и Markdown для акта |
-| Внешний контур | `php tools\bitrix\check-external.php --url=https://…` | `data/external.json` в снимке или по `--out=` |
+| Внешний контур | `php tools\bitrix\check-external.php --url=https://…` или `make-snapshot.php --external-file=…` | `data/external.json` в снимке или по `--out=` |
 | Lighthouse | `php tools\bitrix\check-lighthouse.php --url=… --out=… [--runs=3] [--desktop]` или `make-snapshot.php --url=… --lighthouse` | `data/lighthouse.json` → блок «Скорость (лабораторный замер)» в отчёте (баллы вне оценки) |
 | PDF | `php tools\bitrix\make-pdf.php --html=…\report.html` | `report.pdf` рядом с HTML |
 | Зеркало | `php scripts\mirror.php` (`--check` — без записи) | копия в `D:\info-main\00-Общее\tools\bitrix` |

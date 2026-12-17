@@ -14,10 +14,6 @@ if (!defined('B_PROLOG_INCLUDED') || B_PROLOG_INCLUDED !== true) {
 $nlbSiteDir = SITE_DIR;
 $nlbTpl = SITE_TEMPLATE_PATH;
 $nlbAuthorized = $USER->IsAuthorized();
-
-// HTML-кеш анонимных GET-страниц подключается раньше ядра, поэтому здесь его
-// нет: чтение и запись делает local/php_interface/include/nlb_page_cache.php
-// через auto_prepend_file (php/php.ini). Шаблон лишь отдаёт обычный HTML.
 ?>
 <!DOCTYPE html>
 <html lang="<?= LANGUAGE_ID ?>">
@@ -26,19 +22,7 @@ $nlbAuthorized = $USER->IsAuthorized();
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1220">
 
-    <?php
-    // Вместо ShowHead(): он выводит <link> на styles.css, который уже встроен
-    // ниже. На стенде Bitrix собирает его в /bitrix/cache/css — это второй
-    // экземпляр тех же 79 КБ, то есть лишний блокирующий запрос. Компонентов,
-    // которые регистрируют свой CSS (SetAdditionalCSS), в шаблоне нет.
-    echo '<meta http-equiv="Content-Type" content="text/html; charset=' . LANG_CHARSET . '" />' . "\n";
-    $APPLICATION->ShowMeta('robots');
-    $APPLICATION->ShowMeta('keywords');
-    $APPLICATION->ShowMeta('description');
-    $APPLICATION->ShowLink('canonical');
-    $APPLICATION->ShowHeadStrings();
-    $APPLICATION->ShowHeadScripts();
-    ?>
+    <?php $APPLICATION->ShowHead(); ?>
     <title><?php $APPLICATION->ShowTitle(); ?></title>
 
     <?php /* canonical, robots, Open Graph, Twitter Card, schema.org */ ?>
@@ -55,26 +39,9 @@ $nlbAuthorized = $USER->IsAuthorized();
     <meta name="apple-mobile-web-app-title" content="Библиотека">
 
     <?php /* Шрифты — системные: внешний запрос к Google Fonts убран (скорость, приватность, офлайн) */ ?>
-    <?php
-    // CSS встроен, а не подключён ссылками: два <link> — это два блокирующих
-    // запроса до первой отрисовки. На мобильном троттлинге (4x CPU, 1,6 Мбит/с)
-    // встроенный CSS дал FCP 2,2 → 0,9 с и LCP 4,2 → 0,9 с.
-    // SITE_TEMPLATE_PATH — адресный путь (/local/templates/…), is_file по нему
-    // всегда false, поэтому файлы ищутся от DOCUMENT_ROOT.
-    $nlbTplFs = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\') . $nlbTpl;
-    $nlbSheets = [
-        'bootstrap' => $nlbTplFs . '/assets/css/bootstrap.min.css',
-        'styles'    => $nlbTplFs . '/styles.css',
-    ];
-    foreach ($nlbSheets as $nlbKey => $nlbSheet) {
-        if (!is_file($nlbSheet)) {
-            continue;
-        }
-        ?>
-    <style data-nlb-css="<?= $nlbKey ?>"><?= (string)file_get_contents($nlbSheet) ?></style>
-        <?php
-    }
-    ?>
+    <link rel="preload" href="<?= $nlbTpl ?>/styles.css" as="style">
+    <link rel="stylesheet" href="<?= $nlbTpl ?>/assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="<?= $nlbTpl ?>/styles.css">
 </head>
 <body>
 <?php $APPLICATION->ShowPanel(); ?>

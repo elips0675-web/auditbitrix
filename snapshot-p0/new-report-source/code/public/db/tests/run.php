@@ -3,7 +3,7 @@
  * NLB Bootstrap — автотест миграций на заглушках ядра.
  *
  * Что проверяется:
- *  - первый запуск создаёт 193 объектов (типы, инфоблоки, свойства, разделы,
+ *  - первый запуск создаёт 184 объектов (типы, инфоблоки, свойства, разделы,
  *    элементы, меню);
  *  - повторный запуск ничего не дублирует;
  *  - проверка db/check.php проходит;
@@ -166,26 +166,13 @@ nlb_test_assert($code === 0, 'lint.php: exit 0');
 nlb_test_assert($code === 0, 'первый запуск: exit 0');
 nlb_test_assert(str_contains($output, 'Готово'), 'первый запуск: есть итоговая строка');
 nlb_test_assert(
-    str_contains($output, 'создано объектов 193'),
-    'первый запуск: создано 193 объектов (в выводе: '
+    str_contains($output, 'создано объектов 184'),
+    'первый запуск: создано 184 объектов (в выводе: '
     . (preg_match('/создано объектов (\d+)/', $output, $m) ? $m[1] : '?') . ')'
 );
 if ($code !== 0) {
     echo "\n--- вывод run.php ---\n{$output}\n";
 }
-
-nlb_test_assert(
-    is_file($temp . '/.top.menu.php'),
-    '006: верхнее меню лежит в корне как /.top.menu.php'
-);
-nlb_test_assert(
-    is_file($temp . '/.bottom.menu.php'),
-    '006: нижнее меню лежит в корне как /.bottom.menu.php'
-);
-nlb_test_assert(
-    !is_dir($temp . '/menu'),
-    '006: каталог /menu/ не создаётся — bitrix:menu читает .top.menu.php раздела'
-);
 
 /* ------------------------------------------------------------------ */
 /* 3. Значения свойств                                                */
@@ -334,43 +321,13 @@ if ($code !== 0) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 5b. Заявки: источник, дата обработки, ответственный (P1-19)         */
-/* ------------------------------------------------------------------ */
-
-[$output, $code] = nlb_test_run($temp . '/db/tests/request-source.php', [], $temp);
-nlb_test_assert($code === 0, 'request-source.php: источник, дата обработки и ответственный работают');
-if ($code !== 0) {
-    echo "\n--- вывод request-source.php ---\n{$output}\n";
-}
-
-/* ------------------------------------------------------------------ */
-/* 5c. Хук индекса поиска (P1-18)                                     */
-/* ------------------------------------------------------------------ */
-
-[$output, $code] = nlb_test_run($temp . '/db/tests/search-index-hook.php', [], $temp);
-nlb_test_assert($code === 0, 'search-index-hook.php: индекс пересобирается после правки элемента');
-if ($code !== 0) {
-    echo "\n--- вывод search-index-hook.php ---\n{$output}\n";
-}
-
-/* ------------------------------------------------------------------ */
-/* 5d. Почтовые события: фильтр CEventType::GetList                   */
+/* 5b. Почтовые события: фильтр CEventType::GetList                   */
 /* ------------------------------------------------------------------ */
 
 [$output, $code] = nlb_test_run($temp . '/db/tests/mail.php', [], $temp);
 nlb_test_assert($code === 0, 'mail.php: типы и шаблоны писем создаются по фильтру');
 if ($code !== 0) {
     echo "\n--- вывод mail.php ---\n{$output}\n";
-}
-
-/* ------------------------------------------------------------------ */
-/* 5e. Формы без JavaScript: разметка и серверная проверка (P1-8)      */
-/* ------------------------------------------------------------------ */
-
-[$output, $code] = nlb_test_run($temp . '/db/tests/forms-validation.php', [], $temp);
-nlb_test_assert($code === 0, 'forms-validation.php: пустые поля не проходят без JavaScript');
-if ($code !== 0) {
-    echo "\n--- вывод forms-validation.php ---\n{$output}\n";
 }
 
 /* ------------------------------------------------------------------ */
@@ -426,8 +383,7 @@ if ($code !== 0) {
 [$output, $code] = nlb_test_run($temp . '/db/rollback.php', ['--yes', '--menus'], $temp);
 nlb_test_assert($code === 0, 'откат: exit 0');
 nlb_test_assert(str_contains($output, 'элементы 91'), 'откат: удалено 91 элементов');
-nlb_test_assert(!is_file($temp . '/.top.menu.php'), 'откат: меню удалено');
-nlb_test_assert(!is_file($temp . '/.bottom.menu.php'), 'откат: нижнее меню удалено');
+nlb_test_assert(!is_file($temp . '/menu/top.menu.php'), 'откат: меню удалено');
 nlb_test_assert(!is_file($temp . '/services/.left.menu.php'), 'откат: меню раздела удалено');
 
 [$output, $code] = nlb_test_run($temp . '/db/check.php', [], $temp);

@@ -13,10 +13,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../export-meta.php';
 require_once __DIR__ . '/../export-runtime.php';
+require_once __DIR__ . '/../check-external.php';
 require_once __DIR__ . '/../make-snapshot.php';
 require_once __DIR__ . '/../make-report.php';
 require_once __DIR__ . '/../compare-reports.php';
 require_once __DIR__ . '/../check-lighthouse.php';
+define('ELV_AUDIT_LIB_ONLY', true);
+require_once __DIR__ . '/../elv-audit.php';
 
 $fail = 0;
 $total = 0;
@@ -1313,6 +1316,95 @@ smoke_check(
     'внешний слой: хорошие факты — восемь pass',
     count($goodPass) === 8,
     'не pass: ' . implode(', ', array_diff($expectedPassIds, $goodPass))
+);
+
+// 3h. Веб-страница: внешний контур только из белого списка или готового файла.
+$auditWhitelist = ['https://site.example', 'https://site.example/'];
+$auditDataDir = $root . '/elv-audit-data';
+@mkdir($auditDataDir, 0777, true);
+smoke_check(
+    'elv-audit SSRF: канонический корень URL',
+    elv_audit_external_canonical_url('HTTPS://Site.Example:443') === 'https://site.example/'
+        && elv_audit_external_canonical_url('https://site.example/sub/') === null
+        && elv_audit_external_canonical_url('https://user@site.example/') === null
+        && elv_audit_external_canonical_url('javascript:alert(1)') === null,
+    (string)elv_audit_external_canonical_url('HTTPS://Site.Example:443')
+);
+smoke_check(
+    'elv-audit SSRF: свой URL разрешён, чужой и метаданные облака отклонены',
+    elv_audit_external_allowed('https://SITE.example/', $auditWhitelist)
+        && !elv_audit_external_allowed('https://evil.example/', $auditWhitelist)
+        && !elv_audit_external_allowed('http://169.254.169.254/', $auditWhitelist),
+    'evil=' . json_encode(elv_audit_external_allowed('https://evil.example/', $auditWhitelist))
+);
+$choiceAllowed = elv_audit_external_choice('url:https://site.example/', $auditWhitelist, $auditDataDir);
+$choiceForeign = elv_audit_external_choice('url:https://evil.example/', $auditWhitelist, $auditDataDir);
+smoke_check(
+    'elv-audit SSRF: URL из формы — только из белого списка',
+    ($choiceAllowed['ok'] ?? false) === true
+        && ($choiceAllowed['url'] ?? '') === 'https://site.example/'
+        && ($choiceForeign['ok'] ?? true) === false
+        && str_contains((string)($choiceForeign['error'] ?? ''), 'белый список'),
+    (string)($choiceForeign['error'] ?? '')
+);
+
+$auditExternalFile = $auditDataDir . '/external.json';
+file_put_contents($auditExternalFile, '{"format":');
+$brokenState = elv_audit_external_file_state($auditExternalFile);
+$brokenChoice = elv_audit_external_choice('file', $auditWhitelist, $auditDataDir);
+smoke_check(
+    'elv-audit: битый external.json отклонён',
+    ($brokenState['ok'] ?? true) === false
+        && ($brokenChoice['ok'] ?? true) === false
+        && str_contains((string)($brokenChoice['error'] ?? ''), 'external.json отклонён'),
+    (string)($brokenChoice['error'] ?? '')
+);
+file_put_contents($auditExternalFile, json_encode([
+    'format' => ELV_EXTERNAL_FORMAT,
+    'url' => 'https://site.example/',
+    'scheme' => 'https',
+], JSON_UNESCAPED_UNICODE));
+$incompleteChoice = elv_audit_external_choice('file', $auditWhitelist, $auditDataDir);
+smoke_check(
+    'elv-audit: external.json без разделов отклонён',
+    ($incompleteChoice['ok'] ?? true) === false
+        && str_contains((string)($incompleteChoice['error'] ?? ''), 'нет раздела'),
+    (string)($incompleteChoice['error'] ?? '')
+);
+file_put_contents($auditExternalFile, json_encode($goodFacts, JSON_UNESCAPED_UNICODE));
+$validState = elv_audit_external_file_state($auditExternalFile);
+$validChoice = elv_audit_external_choice('file', $auditWhitelist, $auditDataDir);
+smoke_check(
+    'elv-audit: готовый external.json принят',
+    ($validState['ok'] ?? false) === true
+        && ($validChoice['ok'] ?? false) === true
+        && ($validChoice['file'] ?? '') === str_replace('\\', '/', $auditExternalFile),
+    (string)($validChoice['error'] ?? '')
+);
+$extArchive = $root . '/snapshot-ext.tar.gz';
+$extCode = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $site,
+    '--out=' . $extArchive,
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--external-file=' . $auditExternalFile,
+]);
+$extHasExternal = false;
+if (is_file($extArchive)) {
+    foreach (new RecursiveIteratorIterator(new PharData($extArchive)) as $extFile) {
+        $extPath = str_replace('\\', '/', $extFile->getPathname());
+        if (str_ends_with($extPath, '/data/external.json')) {
+            $extHasExternal = true;
+            break;
+        }
+    }
+}
+smoke_check(
+    'снимок: --external-file кладёт готовый data/external.json',
+    $extCode === 0 && $extHasExternal,
+    'код ' . $extCode . ', external=' . ($extHasExternal ? 'да' : 'нет')
 );
 
 $cspOnlyFacts = $goodFacts;

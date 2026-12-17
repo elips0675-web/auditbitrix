@@ -4,6 +4,74 @@
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
 
+## [0.8.4] — 2026-12-17
+
+Закрыты P1-3 (пересборка `snapshot-p0\new-report` современными коллекторами),
+P1-4 (`data/external.json` для 8 `http.*`) и P2-5 (безопасный внешний контур в
+веб-режиме `elv-audit.php`). `snapshot-p0\new-report` теперь даёт 88 проверок,
+21/100, `no_data` 0; живой веб-прогон на стенде 8081 — `runner: spawn`, 88
+проверок, 21/100, `no_data` 0. Дымовой тест — 259 проверок. В бэклоге остались
+только заблокированные пункты P0-1 и P1-2.
+
+### Добавлено
+
+- `make-snapshot.php --external-file=PATH` — приложить готовый
+  `data/external.json` без нового GET-запроса; файл проверяется
+  `elv_external_read_file()` (не пустой, ≤ 2 МБ, `elv-bitrix-external/1`,
+  обязательные секции, `http(s)` URL), битый отклоняется с предупреждением,
+  в манифесте `external.source = file`.
+- `check-external.php` — библиотечные `elv_external_canonical_url()`,
+  `elv_external_url_allowed()` (белый список, отказ чужого хоста и IP из
+  служебных диапазонов), `elv_external_read_file()`.
+- `elv-audit.php` — выбор внешнего контура: готовый `external.json` из
+  `elv-audit-data/` или URL только из константы `ELV_AUDIT_EXTERNAL_URLS`
+  (по умолчанию пуста); произвольный URL из `$_POST` и битый файл отклоняются
+  до запуска, в `meta.json` пишется `external.source` (`url`/`file`).
+  `ELV_AUDIT_LIB_ONLY` позволяет подключать страницу в smoke без запуска.
+- `snapshot-p0\new-report-source\data\external.json` — HTTP-контур стенда
+  8081 (12 путей + baseline, TTFB 2425 мс, статика, SEO, sitemap); отчёт
+  `snapshot-p0\new-report` пересобран: `http.headers/paths/static/seo/sitemap`
+  — `pass`, `http.ttfb` — `warning`, `http.tls`/`http.redirect` —
+  `not_applicable`.
+- `snapshot-full-2026-12-17\web-run-external\` — доказательство веб-прогона:
+  `meta.json` (`state=done`, `runner=spawn`, `flags=[]`,
+  `external={source:url,url:http://127.0.0.1/}`), `findings.json` и
+  `report.html` (88 проверок, 21/100, `no_data` 0).
+
+### Изменено
+
+- `tools/bitrix/tests/smoke.php`: +7 проверок внешнего контура (канонический
+  URL, белый список и отказ чужого URL/метаданных, выбор из формы, битый,
+  неполный и валидный `external.json`, `--external-file=` в архиве); 252 → 259.
+- `tools/bitrix/README.md`, `docs/Тест-план.md`, `project-context.md`,
+  `AGENTS.md`, `ЧИТАЙ.md`, `CHANGELOG.md`, `test/ai-chat/compact/01-context.txt`
+  — счётчики 259 и описание внешнего контура; `snapshot-full-2026-12-17\README.md`
+  дополнен `web-run-external\`; бэклог сокращён до 2 пунктов (P0-1, P1-2),
+  журнал `Что сделано.txt` дополнен; снимки `test/ai-chat` и зеркало обновлены.
+
+### Проверено
+
+- `php -l` изменённых файлов — 0 ошибок; smoke — 259/259, exit 0.
+- `snapshot-p0\new-report` пересобран текущими инструментами: 88 проверок,
+  21/100, `no_data` 0; все 22 прежних `no_data` имеют реальные статусы
+  (`tree.world_writable` — `warning`, `php.*`/`core.hashes`/`code.*` — `pass`
+  и т. д.); `registry.*`, `report-editor.html`, `report.doc`, `report.html`
+  (без блока «Как получить полный отчёт») и `report.pdf` обновлены.
+- Живой веб-прогон `elv-audit.php` на стенде 8081 (порт 8099, временный
+  роутер, `ELV_AUDIT_EXTERNAL_URLS=['http://127.0.0.1/']`, docroot не
+  изменялся): `runner=spawn`, `state=done`, 88 проверок, 21/100, `no_data` 0.
+- `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт по эталону,
+  счётчики, `pack-web`, зеркало).
+
+### Не проверено
+
+- Живой HTTPS-прогон внешнего контура: стенд 8081 работает по HTTP, поэтому
+  `http.tls`/`http.redirect` — `not_applicable`; TLS-ветка проверена
+  фикстурами и CI `tls-live` (прогон `49811347083`).
+- Негативные сценарии Linux-ветки `proc_open` (таймаут, `kill -9 php-fpm`,
+  большой архив) — остаются в P0-1.
+- Стенд с модулями `sale`/`catalog` — остаётся в P1-2.
+
 ## [0.8.3] — 2026-12-17
 
 Доделан `report-editor.html`: черновик больше не смешивается между отчётами,

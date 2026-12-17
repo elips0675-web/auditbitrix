@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — компактный срез для AI-анализа
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `5f5e835`.
 Репозиторий: https://github.com/elips0675-web/auditbitrix
 
 Это компактная версия снимка `test/ai-chat`: те же исходники в пяти файлах для
@@ -62,7 +62,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 | `01-context.txt` | этот обзор: факты, состояние, ограничения, вопросы |
 | `02-report.txt` | `make-report.php` (оркестратор отчёта), `report/providers.php` и все `checks-*.php` (15 доменов проверок + провайдер блока Lighthouse) |
 | `03-snapshot-external.txt` | `make-snapshot.php` (оркестратор снимка), `export-meta.php` (метаданные), `check-external.php` (TLS, редирект, заголовки, служебные пути, TTFB, статика, SEO, sitemap), `check-lighthouse.php` (лабораторный замер Lighthouse) |
-| `04-tests-gate.txt` | `tests/smoke.php` (252 проверок), `scripts/gate.php` (счётчики документов, `pack-web`, отчёт и его визуальный слой), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml`; живая проверка редактора `tests/editor-browser.mjs` (Chrome/Edge по `file://`, вне гейта) |
+| `04-tests-gate.txt` | `tests/smoke.php` (259 проверок), `scripts/gate.php` (счётчики документов, `pack-web`, отчёт и его визуальный слой), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml`; живая проверка редактора `tests/editor-browser.mjs` (Chrome/Edge по `file://`, вне гейта) |
 | `05-docs-plans.txt` | `tools/bitrix/README.md`, `docs/Тест-план.md`, `Что доделать.txt`, `CHANGELOG.md` |
 
 В компакт не входят (есть в полном снимке):
@@ -95,9 +95,16 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   `not_applicable` 3 (`shop.modules`, `http.tls`, `http.redirect`);
   `runtime.json` с `php.is_web = true` (`apache2handler`, OPcache),
   `data/external.json` и `agents.crontab = N` (дефолт ядра при отсутствии
-  опции в `b_option`). Веб-прогон `elv-audit.php` — 88 проверок, 26/100,
-  `no_data` 8 (только `http.*`: веб-страница не передаёт `--url=`),
-  `runner: spawn`, `flags: []`. В P0-1 негативные сценарии ещё не проверены.
+  опции в `b_option`). `snapshot-p0\new-report` пересобран с живого стенда
+  текущими коллекторами: **88 проверок, 21/100, `no_data` 0** (все 22 прежних
+  «нет данных» получили реальные статусы); `new-report-source\data\external.json`
+  — HTTP-контур стенда (12 путей, TTFB 2425 мс, `http.tls/http.redirect` =
+  `not_applicable`). Веб-прогон `elv-audit.php` с внешним контуром
+  (`snapshot-full-2026-12-17\web-run-external\`): 88 проверок, 21/100,
+  `no_data` **0**, `runner: spawn`, `flags: []`,
+  `external = {source: url, url: http://127.0.0.1/}`; прежний прогон без
+  внешнего контура (`web-run\`) — 26/100 и 8 `http.*` `no_data`. В P0-1
+  негативные сценарии ещё не проверены.
 - `report.html`: 7 статусов с иконками, подписями и классами
   (`td.st.ok/fail/critical/info/nodata/notchk/na`) и легенда из 7 строк; в
   сводке — полоса покрытия, разбивка по статусам и топ-3 «что чинить
@@ -143,9 +150,14 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   HTTP→HTTPS, заголовки (CSP и Referrer-Policy мягкие, `info`), 12 служебных
   путей с точными вердиктами и пометкой WAF/CDN при массовых 403, TTFB без
   времени подключения (`connect_ms` отдельно), статика, SEO главной, sitemap.
-  Живой прогон на стенде 8081 (до правки TTFB): заголовки и пути `pass`, TTFB
-  2478 мс `warning`, TLS и редирект `not_applicable` (сайт по HTTP). Без
-  `--url=` проверки `http.*` дают `no_data` с причиной.
+  Живой прогон 17.12.2026 на стенде 8081: заголовки, пути, статика, SEO и
+  sitemap `pass`, TTFB 2425 мс `warning`, TLS и редирект `not_applicable`
+  (сайт по HTTP). Без `--url=` (и без `--external-file=`) проверки `http.*`
+  дают `no_data` с причиной. Готовый `external.json` прикладывается флагом
+  `make-snapshot.php --external-file=PATH` (проверка формата
+  `elv_external_read_file()`), а `elv-audit.php` берёт файл из
+  `elv-audit-data/` или URL только из константы `ELV_AUDIT_EXTERNAL_URLS`
+  (произвольный URL из `$_POST`, чужой хост и служебные IP отклоняются).
 - Lighthouse (лабораторный замер): `check-lighthouse.php` — CLI (1–9 прогонов,
   медиана по `performance`, таймаут, `elv-bitrix-lighthouse/1`, 404 в вебе, в
   `pack-web.php` не входит), `make-snapshot.php --lighthouse --url=` кладёт
@@ -162,7 +174,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 - Зеркало: `tools\bitrix` повторяется в `D:\info-main\00-Общее\tools\bitrix`,
   30 файлов, гейт сверяет SHA-256; обратной синхронизации нет.
 - CI: `.github/workflows/gate.yml` — матрица PHP 8.0/8.1/8.3/8.4 (`php -l`,
-  smoke 252, гейт с `--no-mirror`: проверки зеркала пропускаются), задачи `tls-live`
+  smoke 259, гейт с `--no-mirror`: проверки зеркала пропускаются), задачи `tls-live`
   (живой TLS на `openssl s_server`, самоподписанный сертификат на 5 дней) и
   `web-linux` (Ubuntu, `pack-web.php`, `php -S`, 404 на прямой вызов
   инструментов, вход с CSRF, снимок с skip-флагами, `meta.state=done`,
@@ -226,7 +238,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   страницу об истёкшей пробной лицензии — живые прогоны идут на 8081 (P-16).
 - **Гейт.** После правки — `php -l`, копирование изменённых инструментов в
   зеркало `php scripts\mirror.php`, перед закрытием пункта — `scripts\gate.bat`
-  с кодом 0 (сверяет smoke 252, отчёт 87 проверок / 48/100, пункты бэклога,
+  с кодом 0 (сверяет smoke 259, отчёт 87 проверок / 48/100, пункты бэклога,
   счётчики документов, `pack-web`, `ai_summary`).
 
 ## Ограничения и чувствительные места
@@ -238,6 +250,8 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   формат проверок на фикстурах. Полный прогон — только на стенде.
 - `make-snapshot.php --url=` с внешним контуром и `--web-php` проверен полным
   живым прогоном 17.12.2026 на стенде 8081 (`snapshot-full-2026-12-17\`);
+  веб-прогон с белым списком URL и `--external-file` — там же,
+  `web-run-external\` и `snapshot-p0\new-report-source\data\external.json`;
   живой TLS — CI `tls-live` (прогон `49811347083` — success).
 - В эталонном `runtime.json` нет новых разделов (`hygiene`, `variables`,
   `hashes`, веб-настройки PHP) — проверки по ним честно дают `no_data`, как и

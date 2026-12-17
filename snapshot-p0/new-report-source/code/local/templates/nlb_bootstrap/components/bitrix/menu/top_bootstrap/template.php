@@ -16,6 +16,70 @@ $this->setFrameMode(true);
 
 $items = is_array($arResult) ? $arResult : [];
 
+/* Подпункты демо-меню: пока в разделе нет файла .left.menu.php. */
+$demoChildren = [
+    SITE_DIR . 'services/' => [
+        ['Все услуги', SITE_DIR . 'services/'],
+        ['Обзорная площадка', SITE_DIR . 'services/observation-deck/'],
+        ['Сауна', SITE_DIR . 'services/sauna/'],
+        ['Кафе', SITE_DIR . 'services/cafe/'],
+        ['Лекторий', SITE_DIR . 'services/lecture-hall/'],
+        ['Концертный зал', SITE_DIR . 'services/concert-hall/'],
+        ['Детская комната', SITE_DIR . 'services/kids-zone/'],
+        ['Спортзал', SITE_DIR . 'services/gym/'],
+        ['Коворкинг', SITE_DIR . 'services/coworking/'],
+    ],
+    SITE_DIR . 'printing/' => [
+        ['Все услуги печати', SITE_DIR . 'printing/'],
+        ['Печать и копирование', SITE_DIR . 'printing/pechat-dokumentov/'],
+        ['Сканирование', SITE_DIR . 'printing/skanirovanie/'],
+        ['Переплёт и ламинирование', SITE_DIR . 'printing/pereplyot-i-laminirovanie/'],
+        ['Визитки', SITE_DIR . 'printing/vizitki/'],
+        ['Брошюры и буклеты', SITE_DIR . 'printing/broshyury-i-buklety/'],
+        ['Широкоформатная печать', SITE_DIR . 'printing/shirokiy-format/'],
+        ['Печать на холсте', SITE_DIR . 'printing/pechat-na-holste/'],
+        ['Печать на кружках', SITE_DIR . 'printing/kruzhki/'],
+    ],
+];
+
+// Демо-меню: нужно, чтобы шаблон выглядел готовым до создания типа меню "top".
+if (empty($items)) {
+    $current = $APPLICATION->GetCurPage(false);
+    $demo = [
+        ['TEXT' => 'Главная', 'LINK' => SITE_DIR],
+        ['TEXT' => 'Новости', 'LINK' => SITE_DIR . 'news/'],
+        ['TEXT' => 'События', 'LINK' => SITE_DIR . 'events/'],
+        ['TEXT' => 'Услуги', 'LINK' => SITE_DIR . 'services/'],
+        ['TEXT' => 'Печать', 'LINK' => SITE_DIR . 'printing/'],
+        ['TEXT' => 'Каталог продукции', 'LINK' => SITE_DIR . 'books/'],
+        ['TEXT' => 'Контакты', 'LINK' => SITE_DIR . 'contacts/'],
+    ];
+
+    foreach ($demo as $item) {
+        $link = rtrim($item['LINK'], '/');
+        $isHome = $link === rtrim(SITE_DIR, '/');
+        $items[] = [
+            'TEXT' => $item['TEXT'],
+            'LINK' => $item['LINK'],
+            'SELECTED' => $isHome
+                ? rtrim($current, '/') === $link
+                : $link !== '' && strpos($current, $link . '/') === 0,
+            'DEPTH_LEVEL' => 1,
+        ];
+
+        foreach ($demoChildren[$item['LINK']] ?? [] as [$text, $childLink]) {
+            $childBase = rtrim($childLink, '/');
+            $items[] = [
+                'TEXT' => $text,
+                'LINK' => $childLink,
+                'SELECTED' => $childBase !== '' && $childBase !== $link
+                    && strpos($current, $childBase . '/') === 0,
+                'DEPTH_LEVEL' => 2,
+            ];
+        }
+    }
+}
+
 /* Дерево: пункты DEPTH_LEVEL > 1 вкладываются в ближайший пункт первого уровня. */
 $tree = [];
 $parentIndex = null;

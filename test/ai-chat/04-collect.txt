@@ -1,6 +1,6 @@
 # Сбор снимка: оркестратор, метаданные и настройки
 
-Срез: 17.12.2026. Коммит: `fc92822`.
+Срез: 17.12.2026. Коммит: `5f5e835`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -84,7 +84,8 @@ function elv_snapshot_usage(): void
   php make-snapshot.php --docroot=/path/to/site [--out=/tmp/bitrix-snapshot.tar.gz]
                         [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
                         [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
-                        [--url=https://site.example/] [--skip-external] [--lighthouse]
+                        [--url=https://site.example/] [--external-file=/path/to/external.json]
+                        [--skip-external] [--lighthouse]
                         [--web-php=/path/to/web-php.json]
 
   --docroot=        корень сайта (где лежит bitrix/), обязателен
@@ -97,6 +98,8 @@ function elv_snapshot_usage(): void
                     подмешивается в data/runtime.json вместо CLI-значений
   --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
                     пути, TTFB → data/external.json; без него проверка пропускается
+  --external-file=  готовый external.json (снятый check-external.php --url=…):
+                    проверяется и кладётся в data/external.json без нового запроса
   --skip-external   не выполнять внешнюю проверку, даже если --url= указан
   --lighthouse      лабораторный замер Lighthouse по --url= → data/lighthouse.json
                     (3 прогона, медиана; нужны Node.js, Chrome и lighthouse в PATH;
@@ -735,6 +738,7 @@ function elv_snapshot_main(array $argv): int
         'skip-external' => false,
         'lighthouse' => false,
         'external-url' => null,
+        'external-file' => null,
         'web-php' => null,
         'no-report' => false,
         'no-secret-check' => false,
@@ -788,6 +792,10 @@ function elv_snapshot_main(array $argv): int
         }
         if (str_starts_with($arg, '--external-url=')) {
             $options['external-url'] = substr($arg, strlen('--external-url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--external-file=')) {
+            $options['external-file'] = substr($arg, strlen('--external-file='));
             continue;
         }
         if (str_starts_with($arg, '--web-php=')) {
@@ -974,7 +982,33 @@ function elv_snapshot_main(array $argv): int
 
         // 2b. Внешний контур: TLS, заголовки, служебные пути, TTFB по URL.
         // Сеть может быть закрыта — это предупреждение, а не провал сборки.
-        if (!$options['skip-external'] && $options['external-url'] !== null) {
+        if (!$options['skip-external'] && $options['external-file'] !== null) {
+            elv_snapshot_info('2b. Внешний контур: готовый external.json...');
+            $externalState = elv_external_read_file((string)$options['external-file']);
+            if (!$externalState['ok']) {
+                $warnings[] = 'готовый external.json не принят: ' . $externalState['error'];
+            } else {
+                $external = $externalState['facts'];
+                $externalJson = json_encode(
+                    $external,
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+                if ($externalJson === false) {
+                    throw new RuntimeException('не удалось закодировать data/external.json: ' . json_last_error_msg());
+                }
+                elv_snapshot_mkdir($payload . '/data');
+                file_put_contents($payload . '/data/external.json', $externalJson . "\n");
+                $manifest['external'] = [
+                    'url' => $external['url'] ?? null,
+                    'scheme' => $external['scheme'] ?? null,
+                    'tls_days_left' => $external['tls']['days_left'] ?? null,
+                    'paths_checked' => $external['paths']['checked'] ?? 0,
+                    'paths_open' => count((array)($external['paths']['exposed'] ?? [])),
+                    'ttfb_ms' => $external['ttfb']['median_ms'] ?? null,
+                    'source' => 'file',
+                ];
+            }
+        } elseif (!$options['skip-external'] && $options['external-url'] !== null) {
             elv_snapshot_info('2b. Внешний контур: TLS, заголовки, служебные пути, TTFB...');
             try {
                 $external = elv_external_collect(

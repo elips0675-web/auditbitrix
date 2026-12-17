@@ -1,0 +1,725 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Срез конфигурации 1С-Битрикс — отчёт по снимку</title>
+<style>:root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0;--crit:#b42318;--warn:#b54708;--info:#456;--ok:#1c7c46}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+.wrap{max-width:1060px;margin:0 auto;padding:32px 20px 56px}
+header.page-head{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 30px}
+.eyebrow{margin:0 0 6px;color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+h1{margin:0 0 8px;font-size:30px;line-height:1.2}
+.lede{margin:0;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.chips li{border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;color:var(--muted);background:#fbfcfe}
+nav.toc{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;margin:18px 0 22px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line);font-size:14px}
+nav.toc a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{border-color:currentColor}
+section,.finding,.full-report{scroll-margin-top:64px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 26px;margin:0 0 18px}
+section h2{margin:0 0 14px;font-size:20px}
+.summary{display:flex;flex-wrap:wrap;gap:26px;align-items:center}
+.score{display:flex;align-items:baseline;gap:6px;min-width:150px}
+.score b{font-size:52px;line-height:1;font-weight:700}
+.score small{color:var(--muted)}
+.score-bar{flex:1;min-width:220px}
+.bar{height:10px;border-radius:999px;background:#e8edf3;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--accent)}
+.counts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+.counts li{border-radius:10px;padding:8px 12px;font-size:14px;border:1px solid var(--line)}
+.counts .c{border-color:#f3c2bd;background:#fff4f3;color:var(--crit)}
+.counts .w{border-color:#f5d6a8;background:#fff8ee;color:var(--warn)}
+.counts .i{border-color:#d7dde5;background:#f7f9fb;color:var(--info)}
+.counts .o{border-color:#c7e3d2;background:#f2faf5;color:var(--ok)}
+.formula{margin:14px 0 0;color:var(--muted);font-size:13px}
+.finding{border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:16px 18px;margin:0 0 14px;background:#fff}
+.finding.sev-critical{border-left-color:var(--crit)}
+.finding.sev-warning{border-left-color:var(--warn)}
+.finding.sev-info{border-left-color:#98a2b3}
+.finding h3{margin:0 0 10px;font-size:17px}
+.finding-id{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px;white-space:nowrap}
+.finding.status-fixed{border-left-color:var(--ok);background:#fbfefc}
+.finding.status-accepted{border-left-color:#7a869a;background:#fbfcfd}
+.reg-status{display:inline-block;margin:0 8px 0 0;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);vertical-align:middle}
+.reg-status.reg-open{background:#fff8ee;color:var(--warn);border-color:#f5d6a8}
+.reg-status.reg-fixed{background:#f2faf5;color:var(--ok);border-color:#c7e3d2}
+.reg-status.reg-accepted{background:#f7f9fb;color:#475467;border-color:#d7dde5}
+.full-report{margin:16px 0 0;padding:14px 16px;border:1px solid #c9d8ea;border-radius:10px;background:#f7fbff}
+.full-report h3{margin:0 0 8px;font-size:15px}
+.full-report ol{margin:0;padding-left:1.4em}
+.full-report li{margin:5px 0;font-size:14px}
+.full-report .warn-note{margin:10px 0 0;padding:8px 10px;border-left:4px solid var(--warn);background:#fff8ee;border-radius:0 6px 6px 0;font-size:13px}
+.badge{display:inline-block;margin-right:8px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;vertical-align:middle}
+.badge.sev-critical,.sev-critical .badge{background:#fff4f3;color:var(--crit);border:1px solid #f3c2bd}
+.badge.sev-warning,.sev-warning .badge{background:#fff8ee;color:var(--warn);border:1px solid #f5d6a8}
+.badge.sev-info,.sev-info .badge{background:#f2f4f7;color:#475467;border:1px solid #d7dde5}
+.badge.st-pass{background:#f2faf5;color:var(--ok);border:1px solid #c7e3d2}
+.badge.st-no_data{background:#f5f7fa;color:#5b6776;border:1px dashed #98a2b3}
+.badge.st-not_checked{background:#fafbfc;color:#7a869a;border:1px dotted #b6c0cc}
+.badge.st-not_applicable{background:#f5f7fa;color:#98a2b3;border:1px solid var(--line)}
+dl.meta{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;margin:0;font-size:14px}
+dl.meta dt{color:var(--muted)}
+dl.meta dd{margin:0}
+code{background:#f4f6f9;border:1px solid #e6ebf1;border-radius:5px;padding:1px 5px;font:13px/1.4 Consolas,Menlo,monospace;word-break:break-word}
+details.group{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;background:#fcfdfe}
+details.group summary{cursor:pointer;padding:11px 14px;font-weight:600;list-style:none}
+details.group summary::-webkit-details-marker{display:none}
+details.group summary span{float:right;color:var(--muted);font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+th{background:#f7f9fb;color:var(--muted);font-weight:600}
+td.st{white-space:nowrap;font-weight:600}
+td.st.ok{color:var(--ok)}
+td.st.fail{color:var(--warn)}
+td.st.critical{color:var(--crit)}
+td.st.info{color:var(--muted)}
+td.st.nodata{color:#5b6776;font-weight:600}
+td.st.notchk{color:#7a869a;font-weight:600}
+td.st.na{color:#98a2b3;font-weight:400}
+td.st.skip{color:var(--muted);font-weight:400}
+td.st.ok::before{content:"✓ ";color:var(--ok);font-weight:700}
+td.st.fail::before{content:"⚠ ";color:var(--warn);font-weight:700}
+td.st.critical::before{content:"✗ ";color:var(--crit);font-weight:700}
+td.st.info::before{content:"ℹ ";color:var(--info);font-weight:700}
+td.st.nodata::before{content:"? ";color:#5b6776;font-weight:700}
+td.st.notchk::before{content:"○ ";color:#7a869a;font-weight:700}
+td.st.na::before{content:"— ";color:#98a2b3;font-weight:700}
+td.st.skip::before{content:"○ ";color:#98a2b3;font-weight:700}
+.empty{color:var(--muted);margin:0}
+.reason{color:var(--muted);font-size:13px;margin-top:4px}
+h3.layer{margin:22px 0 8px;font-size:16px}
+h3.layer span{float:right;color:var(--muted);font-weight:400;font-size:13px}
+td.mark{width:64px;text-align:center;font-size:17px;color:#98a2b3}
+table.manual th:nth-child(1){width:28%}table.manual th:nth-child(2){width:26%}table.manual th:nth-child(3){width:26%}table.manual th:nth-child(4){width:12%}table.manual th:nth-child(5){width:8%}
+footer{color:var(--muted);font-size:13px;padding:0 4px}
+footer p{margin:0 0 8px}
+.cov{margin:16px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}
+.cov-head{margin:0 0 6px;font-size:14px}
+.cov .bar{height:8px}
+.cov-detail{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px}
+.cov-detail span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);background:#fff}
+.cov-detail .d-crit{border-color:#f3c2bd;color:var(--crit);background:#fff4f3}
+.cov-detail .d-warn{border-color:#f5d6a8;color:var(--warn);background:#fff8ee}
+.cov-detail .d-info{border-color:#d7dde5;color:var(--info);background:#f7f9fb}
+.cov-detail .d-ok{border-color:#c7e3d2;color:var(--ok);background:#f2faf5}
+.cov-detail .d-nodata{border-style:dashed}
+.cov-detail .d-notchk{border-style:dotted}
+.cov-detail .d-na{border-style:solid;color:#98a2b3}
+.top3{margin:16px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#fffdf8}
+.top3 h3{margin:0 0 8px;font-size:15px}
+.top3 ol{margin:0;padding-left:1.4em}
+.top3 li{margin:6px 0;font-size:14px}
+.action-plan{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 14px;background:#fff}
+.action-plan h3{margin:14px 0 6px;font-size:15px}
+.action-plan h3:first-child{margin-top:0}
+.action-plan ul{margin:0;padding-left:1.3em}
+.action-plan li{margin:4px 0;font-size:14px}
+.action-plan .qw{color:var(--ok);font-weight:600}
+.action-plan .mid{color:var(--warn);font-weight:600}
+.action-plan .big{color:var(--crit);font-weight:600}
+.positives{border:1px solid #c7e3d2;border-radius:10px;padding:14px 16px;background:#f2faf5}
+.positives h2{color:var(--ok);margin:0 0 10px}
+.positives ul{margin:0;padding-left:1.3em}
+.positives li{margin:4px 0;font-size:14px}
+.risk-callout{border-left:4px solid var(--warn);background:#fff8ee;border-radius:0 8px 8px 0;padding:8px 12px;font-size:14px;line-height:1.5}
+.risk-callout.sev-critical{border-left-color:var(--crit);background:#fff4f3}
+.risk-callout.sev-warning{border-left-color:var(--warn);background:#fff8ee}
+.risk-callout.sev-info{border-left-color:#98a2b3;background:#f7f9fb}
+.risk-callout b{color:var(--ink)}
+.legend{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 18px;background:#fcfdfe}
+.legend summary{cursor:pointer;font-weight:600}
+.legend ul{list-style:none;padding:0;margin:10px 0 0}
+.legend li{margin:6px 0;font-size:13px}
+.glossary dl{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;margin:10px 0 0;font-size:13px}
+.glossary dt{font-weight:600;color:var(--ink)}
+.glossary dd{margin:0}
+.effort{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--muted);background:#fff;vertical-align:middle}
+.effort.quick{border-color:#c7e3d2;color:var(--ok);background:#f2faf5}
+.effort.mid{border-color:#f5d6a8;color:var(--warn);background:#fff8ee}
+.effort.big{border-color:#f3c2bd;color:var(--crit);background:#fff4f3}
+.dom-ico{display:inline-block;margin-right:6px;font-size:1.05em;vertical-align:-2px}
+.dom-bar{height:6px;width:90px;display:inline-block;vertical-align:middle;margin-right:6px}
+@media (max-width:720px){dl.meta{grid-template-columns:1fr}dl.meta dt{margin-top:8px}.summary{gap:16px}.glossary dl{grid-template-columns:1fr}nav.toc{gap:6px 10px;font-size:13px;padding:6px 8px}table{font-size:13px}}
+@media print{
+body{background:#fff}.wrap{max-width:none;padding:0}
+section,header.page-head{border-color:#ccc;break-inside:avoid}
+nav.toc{position:static;display:flex;flex-wrap:wrap;background:#fff;border:1px solid #ccc;border-radius:8px;padding:6px 10px;gap:6px 12px;font-size:12px;break-inside:avoid}
+nav.toc a{color:#000}
+details.group{break-inside:avoid}
+.badge,.counts li,.cov-detail span{background:#fff !important;color:#000 !important;border:1px solid #888 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.badge.sev-critical,td.st.critical{color:#b42318 !important;border-color:#b42318 !important}
+.badge.sev-warning,td.st.fail{color:#b54708 !important;border-color:#b54708 !important}
+.badge.sev-info,td.st.info{color:#456 !important;border-color:#456 !important}
+.badge.st-pass,td.st.ok{color:#1c7c46 !important;border-color:#1c7c46 !important}
+td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color:#555 !important;border-style:dashed !important}
+.finding{border-left-width:6px !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.finding.sev-critical{border-left-color:#b42318 !important}
+.finding.sev-warning{border-left-color:#b54708 !important}
+.finding.sev-info{border-left-color:#98a2b3 !important}
+.top3,.legend,.cov,.action-plan,.positives,.risk-callout,.full-report{break-inside:avoid}
+}</style></head><body><div class="wrap">
+<header class="page-head">
+<p class="eyebrow">Снимок проекта · срез конфигурации и карта проекта</p>
+<h1>Срез конфигурации сайта на 1С-Битрикс</h1>
+<p class="lede">/var/www/html · сформировано 17.12.2026 12:08 UTC</p>
+<ul class="chips">
+<li>Ядро: 26.1200.0</li>
+<li>PHP: 8.3.36</li>
+<li>Файлов кода: 136</li>
+<li>Таблиц: 457</li>
+<li>Шаблон: nlb_bootstrap</li>
+<li>Собрано: 17.12.2026 12:08 UTC</li>
+</ul></header>
+<nav class="toc"><a href="#summary">Сводка</a><a href="#positives">Что уже хорошо</a><a href="#action-plan">План работ</a><a href="#findings">Находки</a><a href="#manual">Ручной чек-лист</a><a href="#checks">Что проверялось</a><a href="#deps">Зависимости</a><a href="#passport">Паспорт снимка</a></nav>
+<section id="ai-summary"><h2>Кратко для ИИ</h2>
+<p class="formula">Сайт на 1С-Битрикс 26.1200.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 136, таблиц БД 457. Оценка 21/100: критично 0, внимание 14, к сведению 9. Покрытие: проверено 80 из 88 проверок, нет данных 0, не проверялось 5.</p>
+<p class="formula">Главные находки (5 из 14): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms).</p>
+</section>
+<section id="summary"><h2>Сводка</h2><div class="summary">
+<div class="score"><b>21</b><small>из 100</small></div>
+<div class="score-bar"><div class="bar"><span style="width:21%"></span></div>
+<p class="formula">Проверок: 88, в норме: 55. Штраф: 79.</p>
+<p class="formula score-formula">100 − 15×критично − 5×внимание − 1×к сведению = 21<br>max(0, 100 − 15×0 − 5×14 − 1×9) = max(0, 100 − 0 − 70 − 9) = 21</p></div></div>
+<ul class="counts">
+<li class="c">критичных находок: <b>0</b></li>
+<li class="w">находок «внимание»: <b>14</b></li>
+<li class="i">находок «к сведению»: <b>9</b></li>
+<li class="o">проверок в норме: <b>55</b> из 88</li>
+</ul>
+<div class="cov" id="coverage"><p class="cov-head"><strong>Покрытие: проверено 80 из 88 (91%)</strong> — доля проверок, которые реально выполнены. Остальные не считаются «нормой».</p>
+<div class="bar"><span style="width:91%"></span></div>
+<div class="cov-detail">
+<span class="d-crit">✗ критично: <b>0</b> проверок</span>
+<span class="d-warn">⚠ внимание: <b>14</b> проверок</span>
+<span class="d-info">ℹ к сведению: <b>11</b> проверок</span>
+<span class="d-ok">✓ в норме: <b>55</b> проверок</span>
+<span class="d-nodata">? нет данных: <b>0</b> проверок</span>
+<span class="d-notchk">○ не проверялось: <b>5</b> проверок</span>
+<span class="d-na">— не применимо: <b>3</b> проверок</span>
+</div></div>
+<div class="top3"><h3>Что чинить первым</h3><ol>
+<li><span class="badge sev-warning">⚠ внимание</span> <b>Резервные коды 2FA запрещены</b><span class="effort quick">⚡ быстро</span></li>
+<li><span class="badge sev-warning">⚠ внимание</span> <b>Двухфакторная авторизация выключена</b><span class="effort quick">⚡ быстро</span></li>
+<li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при регистрации выключена</b><span class="effort quick">⚡ быстро</span></li>
+</ol></div>
+<p class="formula">Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного. no_data и not_checked штраф не дают, поэтому оценку смотрите вместе с покрытием: сколько проверок реально выполнено.</p>
+<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th><th>В норме</th><th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Покрытие</th><th>Балл</th></tr></thead><tbody>
+<tr><td><span class="dom-ico">🔐</span>Безопасность</td><td>26</td><td>26</td><td>12</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>26 из 26</td><td>56</td></tr>
+<tr><td><span class="dom-ico">🔍</span>Индексация</td><td>4</td><td>4</td><td>3</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>4 из 4</td><td>95</td></tr>
+<tr><td><span class="dom-ico">📁</span>Файлы и веб-сервер</td><td>13</td><td>13</td><td>9</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>13 из 13</td><td>92</td></tr>
+<tr><td><span class="dom-ico">📦</span>Код проекта</td><td>3</td><td>3</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>3 из 3</td><td>95</td></tr>
+<tr><td><span class="dom-ico">⚙️</span>Настройки PHP</td><td>4</td><td>4</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>4 из 4</td><td>94</td></tr>
+<tr><td><span class="dom-ico">🤖</span>Агенты и cron</td><td>3</td><td>3</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>3 из 3</td><td>99</td></tr>
+<tr><td><span class="dom-ico">🧩</span>События</td><td>2</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>2 из 2</td><td>100</td></tr>
+<tr><td><span class="dom-ico">⚡</span>Кеш и производительность</td><td>2</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>2 из 2</td><td>100</td></tr>
+<tr><td><span class="dom-ico">📐</span>Шаблон</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>1 из 1</td><td>100</td></tr>
+<tr><td><span class="dom-ico">🗄️</span>База данных</td><td>7</td><td>7</td><td>6</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>7 из 7</td><td>95</td></tr>
+<tr><td><span class="dom-ico">🛒</span>Магазин</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td><div class="bar dom-bar"><span style="width:0%"></span></div>0 из 1</td><td>—</td></tr>
+<tr><td><span class="dom-ico">📸</span>Полнота снимка</td><td>2</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>2 из 2</td><td>100</td></tr>
+<tr><td><span class="dom-ico">🛠️</span>Инфраструктура</td><td>7</td><td>7</td><td>7</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>7 из 7</td><td>100</td></tr>
+<tr><td><span class="dom-ico">🌐</span>Внешний контур</td><td>8</td><td>6</td><td>5</td><td>0</td><td>0</td><td>2</td><td><div class="bar dom-bar"><span style="width:75%"></span></div>6 из 8</td><td>95</td></tr>
+<tr><td><span class="dom-ico">📋</span>Ручная проверка</td><td>5</td><td>0</td><td>0</td><td>0</td><td>5</td><td>0</td><td><div class="bar dom-bar"><span style="width:0%"></span></div>0 из 5</td><td>—</td></tr>
+</tbody></table>
+</section>
+<details class="legend" open><summary>Как читать статусы отчёта</summary><ul>
+<li><span class="badge st-pass">✓ норма</span> — проверка выполнена, отклонений нет</li>
+<li><span class="badge sev-warning">⚠ внимание</span> — отклонение, штрафует оценку (−5)</li>
+<li><span class="badge sev-critical">✗ критично</span> — серьёзная проблема, штраф −15</li>
+<li><span class="badge sev-info">ℹ к сведению</span> — замечание без штрафа</li>
+<li><span class="badge st-no_data">? нет данных</span> — данных для проверки нет — это не «чисто»</li>
+<li><span class="badge st-not_checked">○ не проверялось</span> — проверка не выполнялась — это не «чисто»</li>
+<li><span class="badge st-not_applicable">— не применимо</span> — проверка неприменима к этому сайту</li>
+</ul></details>
+<section id="positives" class="positives"><h2>✓ Что уже сделано хорошо</h2>
+<p class="formula">Пройденные проверки: база в порядке, отчёт — не только список претензий. Показаны 7 значимых.</p><ul>
+<li>Проверка целостности ядра: <code>Y</code></li>
+<li>Проверка целостности публичной части: <code>Y</code></li>
+<li>Разлогин при смене IP/браузера: <code>Y</code></li>
+<li>HTTPS для обновлений и авторизации: <code>Y</code></li>
+<li>upload/.htaccess существует: <code>да</code></li>
+<li>PHP в upload не исполняется: <code>запрещён</code></li>
+<li>В upload нет PHP-файлов: <code>нет</code></li>
+</ul></section>
+<section id="action-plan"><h2>План работ</h2>
+<p class="formula">Группировка по трудозатратам: начните с «Быстрых побед» — малый труд, заметный эффект. Часы ориентировочные, уточняйте под проект.</p>
+<div class="action-plan"><h3>⚡ Быстрые победы (до 30 минут)</h3><ul><li><span class="badge sev-warning">⚠ внимание</span> <b>Резервные коды 2FA запрещены</b> — Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Двухфакторная авторизация выключена</b> — Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при регистрации выключена</b> — Включить CAPTCHA при регистрации или защитить форму внешним сервисом.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при восстановлении пароля выключена</b> — Включить CAPTCHA при восстановлении пароля.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Формы входа не защищены (secure_auth_forms)</b> — Включить защиту форм входа (secure_auth_forms).</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Журнал входов выключен</b> — Включить журнал успешных и неуспешных входов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>robots.txt ссылается на карту, которой нет</b> — Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Есть файлы или каталоги с правом записи для всех</b> — Исправить права (chmod 755 для каталогов, 644 для файлов) и убрать запись для others: иначе любой процесс или пользователь может подменить файл сайта.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Cookie не помечены Secure при работе по HTTPS</b> — Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Администратор без входа</b> — Отключить или понизить права учётным записям администраторов, которыми не пользуются: это лишний вход в панель. Если аккаунт нужен — проверить, что у него включена 2FA.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Slow query log выключен</b> — Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Политика безопасности админов не задана</b> — Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Сервер отвечает медленно</b> — Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции. Замер зависит от расстояния до точки проверки; время подключения смотрите отдельно.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>2FA не обязательна для администраторов</b> — Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Сессии не хранятся в БД</b> — Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Cookie паролей без Secure</b> — Включить Secure-cookie для паролей, если сайт работает по HTTPS.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>В .htaccess нет редиректа на HTTPS</b> — Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет LimitRequestBody</b> — Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет bitrix/.htaccess</b> — Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>База данных на отдельном сервере</b> — Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>«Проверка системы» не запускалась</b> — Запустить штатную проверку: она находит расхождения версий и прав.</li></ul></div>
+<div class="action-plan"><h3>⏳ Требует разработчика/DevOps</h3><ul><li><span class="badge sev-warning">⚠ внимание</span> <b>В local/ есть eval, base64_decode или gzinflate</b> — Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Агенты работают на хитах</b> — Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.</li></ul></div>
+</section>
+<section id="findings"><h2>Находки</h2>
+<p class="formula">Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.</p>
+<article class="finding sev-warning" id="finding-security.otp_allow_recovery_codes">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Резервные коды 2FA запрещены <span class="finding-id">[security.otp_allow_recovery_codes]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция otp_allow_recovery_codes модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;otp_allow_recovery_codes&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → Двухфакторная авторизация</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-security.otp_enabled">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Двухфакторная авторизация выключена <span class="finding-id">[security.otp_enabled]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция otp_enabled модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;otp_enabled&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → Двухфакторная авторизация</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-security.captcha_registration">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>CAPTCHA при регистрации выключена <span class="finding-id">[security.captcha_registration]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция captcha_registration модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;captcha_registration&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Включить CAPTCHA при регистрации или защитить форму внешним сервисом.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → CAPTCHA</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-security.captcha_restoring_password">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>CAPTCHA при восстановлении пароля выключена <span class="finding-id">[security.captcha_restoring_password]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция captcha_restoring_password модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;captcha_restoring_password&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Включить CAPTCHA при восстановлении пароля.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → CAPTCHA</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-security.secure_auth_forms">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Формы входа не защищены (secure_auth_forms) <span class="finding-id">[security.secure_auth_forms]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция secure_auth_forms модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;secure_auth_forms&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Включить защиту форм входа (secure_auth_forms).</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → Авторизация</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-security.event_log_login">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Журнал входов выключен <span class="finding-id">[security.event_log_login]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция event_log_login модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;event_log_login&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Включить журнал успешных и неуспешных входов.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → Журнал событий</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-sitemap.present">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>robots.txt ссылается на карту, которой нет <span class="finding-id">[sitemap.present]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Индексация</dd>
+<dt>Объект</dt><dd><code>https://example.by/sitemap.xml</code></dd>
+<dt>Доказательство</dt><dd>Sitemap: https://example.by/sitemap.xml; sitemap*.xml = 0; b_seo_sitemap = 0</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Поисковики видят сайт хуже: теряется поисковый трафик и заказы из него.</div></dd>
+<dt>Что сделать</dt><dd>Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч SEO-специалиста</dd>
+<dt>Как перепроверить</dt><dd>Открыть адрес из Sitemap</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-tree.world_writable">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Есть файлы или каталоги с правом записи для всех <span class="finding-id">[tree.world_writable]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Файлы и веб-сервер</dd>
+<dt>Объект</dt><dd><code>.access.php</code></dd>
+<dt>Доказательство</dt><dd>world-writable: .access.php, .bottom.menu.php, .htaccess, .section.php, .top.menu.php, 404.php, about, api, auth, bitrix</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Конфигурация веб-сервера отличается от штатной: лишний доступ к файлам или неверные ЧПУ.</div></dd>
+<dt>Что сделать</dt><dd>Исправить права (chmod 755 для каталогов, 644 для файлов) и убрать запись для others: иначе любой процесс или пользователь может подменить файл сайта.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>find . -maxdepth 2 -perm -0002 -ls</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-code.suspicious">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort big">⏳ долго</span>В local/ есть eval, base64_decode или gzinflate <span class="finding-id">[code.suspicious]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Код проекта</dd>
+<dt>Объект</dt><dd><code>local/</code></dd>
+<dt>Доказательство</dt><dd>local/php_interface/include/nlb_push.php: base64_decode ×1</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> В коде сайта есть следы, которых не должно быть: утечка исходников, обфускация или чуждая вставка.</div></dd>
+<dt>Что сделать</dt><dd>Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».</dd>
+<dt>Трудозатраты</dt><dd>≈1–2 ч разработчика</dd>
+<dt>Как перепроверить</dt><dd>grep -RnE &quot;\b(eval|base64_decode|gzinflate)\s*\(&quot; local/</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-settings_php.cookies_secure">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Cookie не помечены Secure при работе по HTTPS <span class="finding-id">[settings_php.cookies_secure]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Настройки PHP</dd>
+<dt>Объект</dt><dd><code>bitrix/.settings.php → cookies</code></dd>
+<dt>Доказательство</dt><dd>cookies.secure = false, update_use_https = Y</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Cookie сессии могут уйти по незащищённому HTTP и быть перехвачены: сессия администратора или пользователя окажется под угрозой.</div></dd>
+<dt>Что сделать</dt><dd>Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>Ответ сервера: Set-Cookie с Secure</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-db.admins_login">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Администратор без входа <span class="finding-id">[db.admins_login]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>b_user + b_user_group.GROUP_ID = 1</code></dd>
+<dt>Доказательство</dt><dd>ни разу не входили: ID 1</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Отключить или понизить права учётным записям администраторов, которыми не пользуются: это лишний вход в панель. Если аккаунт нужен — проверить, что у него включена 2FA.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Пользователи → группа «Администраторы» → дата последнего входа</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-db.slow_log">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Slow query log выключен <span class="finding-id">[db.slow_log]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>База данных</dd>
+<dt>Объект</dt><dd><code>MySQL slow_query_log</code></dd>
+<dt>Доказательство</dt><dd>slow_query_log = OFF, long_query_time = 10</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Схема неполная: структура и связи не разбираются, оценки по таблицам неточны.</div></dd>
+<dt>Что сделать</dt><dd>Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>SHOW VARIABLES LIKE &#039;slow_query_log&#039;</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-security.admin_policy">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Политика безопасности админов не задана <span class="finding-id">[security.admin_policy]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>b_group.ID = 1 → SECURITY_POLICY</code></dd>
+<dt>Доказательство</dt><dd>admin_group_policy = null, уровень: low</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Пользователи → Группы → Политика безопасности</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-http.ttfb">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Сервер отвечает медленно <span class="finding-id">[http.ttfb]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Внешний контур</dd>
+<dt>Объект</dt><dd><code>http://127.0.0.1/</code></dd>
+<dt>Доказательство</dt><dd>TTFB (без времени подключения) 2425 мс, p90 2451 мс, подключение (DNS+TCP+TLS) 0 мс</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Снаружи сайт отдаёт лишнее или отвечает медленно: это видно любому посетителю и сканеру.</div></dd>
+<dt>Что сделать</dt><dd>Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции. Замер зависит от расстояния до точки проверки; время подключения смотрите отдельно.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5–1 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>curl -o /dev/null -s -w &quot;%{time_starttransfer}\n&quot; http://127.0.0.1/</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-security.otp_mandatory_using">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>2FA не обязательна для администраторов <span class="finding-id">[security.otp_mandatory_using]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция otp_mandatory_using модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;otp_mandatory_using&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> К сведению. Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → Двухфакторная авторизация</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-security.session_db">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>Сессии не хранятся в БД <span class="finding-id">[security.session_db]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция session_db модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;session_db&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> Без хранения сессий в БД при нескольких серверах пользователь «теряет» вход между ними, а принудительно разлогинить администратора со всех устройств не получится.</div></dd>
+<dt>Что сделать</dt><dd>Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → Сессии</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-security.use_secure_password_cookies">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>Cookie паролей без Secure <span class="finding-id">[security.use_secure_password_cookies]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Опция use_secure_password_cookies модуля security/main</code></dd>
+<dt>Доказательство</dt><dd>security.checks[&quot;use_secure_password_cookies&quot;] = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> Cookie с данными авторизации могут передаться по открытому HTTP и быть перехвачены: чужой человек получит доступ к аккаунту.</div></dd>
+<dt>Что сделать</dt><dd>Включить Secure-cookie для паролей, если сайт работает по HTTPS.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Безопасность → Авторизация</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-htaccess.https_redirect">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>В .htaccess нет редиректа на HTTPS <span class="finding-id">[htaccess.https_redirect]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Файлы и веб-сервер</dd>
+<dt>Объект</dt><dd><code>/.htaccess</code></dd>
+<dt>Доказательство</dt><dd>https_redirect = false</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> К сведению. Конфигурация веб-сервера отличается от штатной: лишний доступ к файлам или неверные ЧПУ.</div></dd>
+<dt>Что сделать</dt><dd>Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>Открыть http:// без S</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-htaccess.limit_request_body">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>Нет LimitRequestBody <span class="finding-id">[htaccess.limit_request_body]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Файлы и веб-сервер</dd>
+<dt>Объект</dt><dd><code>/.htaccess</code></dd>
+<dt>Доказательство</dt><dd>limit_request_body = false</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> К сведению. Конфигурация веб-сервера отличается от штатной: лишний доступ к файлам или неверные ЧПУ.</div></dd>
+<dt>Что сделать</dt><dd>Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>/.htaccess</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-htaccess.bitrix">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>Нет bitrix/.htaccess <span class="finding-id">[htaccess.bitrix]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Файлы и веб-сервер</dd>
+<dt>Объект</dt><dd><code>/bitrix/.htaccess</code></dd>
+<dt>Доказательство</dt><dd>htaccess.bitrix.present = false</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> К сведению. Конфигурация веб-сервера отличается от штатной: лишний доступ к файлам или неверные ЧПУ.</div></dd>
+<dt>Что сделать</dt><dd>Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>Проверить на тестовом стенде: сайт, админка и публичные формы работают; закрытые служебные подкаталоги отдают 403.</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-settings_php.db_local">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>База данных на отдельном сервере <span class="finding-id">[settings_php.db_local]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Настройки PHP</dd>
+<dt>Объект</dt><dd><code>bitrix/.settings.php → connections</code></dd>
+<dt>Доказательство</dt><dd>host = remote</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> Каждый запрос к базе идёт по сети: страницы отвечают медленнее, а обрыв канала между серверами делает сайт недоступным.</div></dd>
+<dt>Что сделать</dt><dd>Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>Замер TTFB и время запросов</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-agents.crontab">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort big">⏳ долго</span>Агенты работают на хитах <span class="finding-id">[agents.crontab]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Агенты и cron</dd>
+<dt>Объект</dt><dd><code>Настройки → Агенты → «Выполнять по cron»</code></dd>
+<dt>Доказательство</dt><dd>agents_use_crontab = N</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> К сведению. Фоновые задачи идут на хитах или падают: рассылки, очистка и обмен нестабильны, ответ зависит от посетителя.</div></dd>
+<dt>Что сделать</dt><dd>Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.</dd>
+<dt>Трудозатраты</dt><dd>≈1 ч разработчика</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Агенты</dd>
+</dl></article>
+<article class="finding sev-info" id="finding-security.sitecheck">
+<h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>«Проверка системы» не запускалась <span class="finding-id">[security.sitecheck]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Безопасность</dd>
+<dt>Объект</dt><dd><code>Модуль main → Проверка системы</code></dd>
+<dt>Доказательство</dt><dd>sitecheck_results = 0</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-info"><b>⚠ Риск:</b> К сведению. Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.</div></dd>
+<dt>Что сделать</dt><dd>Запустить штатную проверку: она находит расхождения версий и прав.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч администратора</dd>
+<dt>Как перепроверить</dt><dd>Настройки → Инструменты → Проверка системы</dd>
+</dl></article>
+</section>
+<section id="manual"><h2>Ручной чек-лист</h2>
+<p class="formula">Пунктов: 18 (вручную — 12, нужен доступ к серверу — 6). Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.</p>
+<h3 class="layer">Инфраструктура и сервер <span>6</span></h3>
+<table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
+<tr><td>Вход по SSH: ключи, запрет пароля и root<div class="reason">нужен доступ к серверу: снимок читает только файлы сайта и схему БД</div></td><td>сервер: /etc/ssh/sshd_config, /var/log/auth.log, список ключей</td><td>вход по ключам, PasswordAuthentication и PermitRootLogin выключены</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+<tr><td>PHP-FPM: пул, OPcache, лимиты памяти и времени<div class="reason">снимок видит версию процесса сбора, но не настройки пула PHP-FPM, OPcache и лимиты веб-процесса</div></td><td>сервер: php-fpm.d/*.conf, phpinfo() на сайте, панель хостинга</td><td>OPcache включён, memory_limit не ниже 256 МБ, display_errors выключен</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+<tr><td>Тюнинг MySQL: буферы, медленные запросы, репликация<div class="reason">снимок видит размеры таблиц из information_schema, но не значения и статистику сервера</div></td><td>MySQL: SHOW VARIABLES, SHOW GLOBAL STATUS, slow_query_log</td><td>innodb_buffer_pool_size под размер базы, медленные запросы разобраны, репликация без отставания</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+<tr><td>Резервные копии и проверка восстановления<div class="reason">наличие копии и её пригодность не видны по файлам и схеме</div></td><td>панель хостинга и бэкапов: последняя копия, тестовое восстановление</td><td>копия свежая, восстановление проверено на отдельной копии сайта</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+<tr><td>Права на файлах: 777, владелец, umask<div class="reason">в снимке нет прав и владельцев файлов ОС</div></td><td>SSH: find . -perm -o+w, ls -la по upload/ и bitrix/</td><td>нет 777 на файлах и каталогах, владелец совпадает с пользователем PHP</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+<tr><td>Cron и системные задачи<div class="reason">режим cron виден по опции, а расписание и журнал запусков — нет</div></td><td>SSH: crontab -l, /etc/cron.d, журнал выполнения</td><td>агенты идут по cron без дублей с хит-режимом, задачи не падают</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+</tbody></table>
+<h3 class="layer">Ядро и код <span>5</span></h3>
+<table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
+<tr><td>Обновления ядра и модулей, лицензия<div class="reason">возраст ядра по дате сборки проверяется, а состояние обновлений, лицензия и отложенные обновления — нет</div></td><td>админка: Marketplace → Обновление, Настройки → Лицензия</td><td>ядро и модули обновлены, лицензия активна, обновления не отложены</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Ключевые сценарии: заявка, заказ, оплата, регистрация<div class="reason">результат виден только при ручной проверке: в файлах снимка его нет</div></td><td>сайт в браузере под тестовым пользователем, письма и статусы</td><td>сценарий проходит до конца, письма приходят, статусы меняются</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Почтовые отправки: тестовое письмо и журнал<div class="reason">отправку подтверждает только реальное письмо; состояние очереди b_event проверяет db.event_queue</div></td><td>админка: Настройки → Почта, журнал b_event, тестовое письмо</td><td>письма уходят, ошибок отправки нет</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Битые ссылки, 404 и цепочки редиректов<div class="reason">нужен обход сайта по HTTP, снимок коды ответов не видит</div></td><td>Яндекс.Вебмастер, access-логи, сканер ссылок по сайту</td><td>важные страницы отдают 200, цепочек 301 и мягких 404 нет</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Нагрузка и Core Web Vitals<div class="reason">поведение под нагрузкой проверяется только на трафике или стенде</div></td><td>Lighthouse, ab или JMeter, мониторинг сервера под нагрузкой</td><td>TTFB и LCP в норме, сайт держит целевой RPS без 502</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+</tbody></table>
+<h3 class="layer">Интеграции <span>3</span></h3>
+<table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
+<tr><td>Обмен с 1С: каталог, заказы, статусы<div class="reason">модуля обмена может не быть в снимке, а журнал обмена в него не входит</div></td><td>админка: Настройки → Обмен с 1С, журнал обмена, тестовая выгрузка</td><td>обмен завершается без ошибок, дублей и потерянных заказов нет</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Платёжные шлюзы и доставки<div class="reason">внешний шлюз требует тестового платежа, ключи в снимок не попадают</div></td><td>админка магазина: платёжные системы, тестовый заказ и оплата</td><td>тестовая оплата проходит, статус заказа и чек меняются</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Внешние сервисы: Битрикс24, карты, CAPTCHA, CDN<div class="reason">ответы внешних сервисов не входят в снимок</div></td><td>настройки модулей и ключи, ответы сервисов в журнале</td><td>ключи действуют, интеграция отвечает, ошибок в журнале нет</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+</tbody></table>
+<h3 class="layer">Безопасность и данные <span>4</span></h3>
+<table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
+<tr><td>Пользователи и права: лишние администраторы, 2FA, пароли<div class="reason">снимок видит галки 2FA и администраторов без входа, но не список всех пользователей и их пароли</div></td><td>админка: Пользователи, группы, политика паролей</td><td>администраторов по минимуму, 2FA у всех, пароли по политике</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>TLS, HSTS и security-заголовки<div class="reason">заголовки отдаёт веб-сервер и CDN, а не файлы снимка</div></td><td>curl -I по сайту, SSL Labs, сканер заголовков</td><td>HTTPS без ошибок, HSTS, CSP, X-Frame-Options, Referrer-Policy</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Служебные пути по HTTP: админка, upload/, .git/<div class="reason">доступность путей проверяется запросом к живому сайту</div></td><td>curl по списку путей: /bitrix/admin/, /upload/, /.git/</td><td>админка закрыта, листинг и .git недоступны, PHP в upload/ не исполняется</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Персональные данные: согласия, политика, сроки хранения<div class="reason">юридическая часть вне автоматики: нужен человек и документы</div></td><td>страницы сайта, формы, договор и политика обработки ПДн</td><td>согласие на обработку есть, политика опубликована, сроки заданы</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+</tbody></table>
+</section>
+<section id="checks"><h2>Что проверялось</h2>
+<p class="formula">Видно не только «плохо», но и «проверено и в норме»: это отличает отчёт от списка претензий.</p>
+<details class="group" open><summary><span class="dom-ico">🔐</span>Безопасность <span>12 из 26</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Проактивный фильтр включён (filter/clear, не none)</td><td><code>filter</code></td><td class="st ok">норма</td></tr>
+<tr><td>Фильтр пишет события в журнал</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Резервные коды 2FA разрешены</td><td><code>N</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Двухфакторная авторизация включена</td><td><code>N</code></td><td class="st fail">внимание</td></tr>
+<tr><td>2FA обязательна для админов</td><td><code>N</code></td><td class="st info">к сведению</td></tr>
+<tr><td>Внешние ссылки подписаны</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Проверка Referer при редиректе</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Редиректы пишутся в журнал</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Сессии хранятся в БД</td><td><code>N</code></td><td class="st info">к сведению</td></tr>
+<tr><td>События безопасности пишутся в БД</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Проверка целостности ядра</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Проверка целостности публичной части</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>CAPTCHA при регистрации</td><td><code>N</code></td><td class="st fail">внимание</td></tr>
+<tr><td>CAPTCHA при восстановлении пароля</td><td><code>N</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Разлогин при смене IP/браузера</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Формы входа защищены (secure_auth_forms)</td><td><code>N</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Защищённые cookie паролей</td><td><code>N</code></td><td class="st info">к сведению</td></tr>
+<tr><td>Сессия только для авторизованных</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>HTTPS для обновлений и авторизации</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Журнал: успешный и неуспешный вход</td><td><code>N</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Галок безопасности включено</td><td><code>11 из 20</code></td><td class="st info">к сведению</td></tr>
+<tr><td>Администраторы входят в панель</td><td><code>активных администраторов: 1; без входа: 1</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Антивирус без находок</td><td><code>0 находок</code></td><td class="st ok">норма</td></tr>
+<tr><td>«Проверка системы» запускалась</td><td><code>0 записей</code></td><td class="st info">к сведению</td></tr>
+<tr><td>Политика группы администраторов задана</td><td><code>уровень: low</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Второй фактор настроен у пользователей</td><td><code>0 пользователей</code></td><td class="st info">к сведению</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">🔍</span>Индексация <span>3 из 4</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>robots.txt найден</td><td><code>да, 677 байт</code></td><td class="st ok">норма</td></tr>
+<tr><td>Сайт не закрыт от поиска целиком</td><td><code>открыт</code></td><td class="st ok">норма</td></tr>
+<tr><td>Админка закрыта в robots.txt</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+<tr><td>Карта сайта есть</td><td><code>нет, Sitemap в robots.txt: 1</code></td><td class="st fail">внимание</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">📁</span>Файлы и веб-сервер <span>9 из 13</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Корневой .htaccess</td><td><code>855 байт</code></td><td class="st ok">норма</td></tr>
+<tr><td>Правила RewriteRule в корне</td><td><code>2 шт.</code></td><td class="st ok">норма</td></tr>
+<tr><td>Листинг каталогов запрещён</td><td><code>Options -Indexes</code></td><td class="st ok">норма</td></tr>
+<tr><td>Редирект на HTTPS в .htaccess</td><td><code>нет</code></td><td class="st info">к сведению</td></tr>
+<tr><td>Ограничен размер запроса</td><td><code>нет</code></td><td class="st info">к сведению</td></tr>
+<tr><td>upload/.htaccess существует</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+<tr><td>PHP в upload не исполняется</td><td><code>запрещён</code></td><td class="st ok">норма</td></tr>
+<tr><td>В upload нет PHP-файлов</td><td><code>нет</code></td><td class="st ok">норма</td></tr>
+<tr><td>bitrix/.htaccess закрывает служебный каталог</td><td><code>нет</code></td><td class="st info">к сведению</td></tr>
+<tr><td>В корне и штатных каталогах нет прав 777</td><td><code>50 шт. (список частичный): .access.php, .bottom.menu.php, .htaccess, .section.php, .top.menu.php</code></td><td class="st fail">внимание</td></tr>
+<tr><td>В корне сайта нет дампов и архивов</td><td><code>не найдено</code></td><td class="st ok">норма</td></tr>
+<tr><td>Размеры каталогов кеша</td><td><code>661.8 КБ всего: bitrix/cache 377.3 КБ (18 файлов), bitrix/managed_cache 284.5 КБ (152 файлов)</code></td><td class="st ok">норма</td></tr>
+<tr><td>На диске достаточно свободного места</td><td><code>свободно 164.5 ГБ (48.1%)</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">📦</span>Код проекта <span>2 из 3</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Служебных путей в корне нет</td><td><code>нет</code></td><td class="st ok">норма</td></tr>
+<tr><td>В local/ нет eval, base64_decode и gzinflate</td><td><code>файлов: 1, вызовов: 1</code></td><td class="st fail">внимание</td></tr>
+<tr><td>init.php не разросся</td><td><code>local/php_interface/init.php — 1.01 КБ</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">⚙️</span>Настройки PHP <span>2 из 4</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>bitrix/.settings.php найден</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+<tr><td>Отладка исключений выключена</td><td><code>выключена</code></td><td class="st ok">норма</td></tr>
+<tr><td>Cookie только по HTTPS</td><td><code>нет</code></td><td class="st fail">внимание</td></tr>
+<tr><td>БД на том же сервере</td><td><code>удалённая</code></td><td class="st info">к сведению</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">🤖</span>Агенты <span>2 из 3</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Все агенты включены</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+<tr><td>Агенты без ошибок выполнения</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+<tr><td>Агенты выполняются по cron</td><td><code>N</code></td><td class="st info">к сведению</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">🧩</span>События <span>2 из 2</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Обработчики событий зарегистрированы</td><td><code>352 шт.</code></td><td class="st ok">норма</td></tr>
+<tr><td>Нет дублей обработчиков</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">⚡</span>Кеш <span>2 из 2</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Объединение CSS включено</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+<tr><td>Объединение JS включено</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">📐</span>Шаблон <span>1 из 1</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Активный шаблон найден в снимке</td><td><code>nlb_bootstrap</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">🗄️</span>База данных <span>6 из 7</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Таблицы в DDL</td><td><code>457 шт.</code></td><td class="st ok">норма</td></tr>
+<tr><td>Таблицы на InnoDB</td><td><code>все InnoDB</code></td><td class="st ok">норма</td></tr>
+<tr><td>В DDL нет данных</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+<tr><td>Размер базы известен</td><td><code>18.0 МБ, таблиц: 457, строк ≈ 8 369; крупнейшая b_location_area — 448.0 КБ</code></td><td class="st ok">норма</td></tr>
+<tr><td>Очередь событий не зависла</td><td><code>в ожидании 0 из 0</code></td><td class="st ok">норма</td></tr>
+<tr><td>Буфер InnoDB не меньше 64 МБ</td><td><code>InnoDB buffer pool 128.0 МБ, key_buffer 8.00 МБ</code></td><td class="st ok">норма</td></tr>
+<tr><td>Медленные запросы логируются</td><td><code>slow_query_log = OFF, long_query_time = 10 с</code></td><td class="st fail">внимание</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">🛒</span>Магазин <span>0 из 1</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Модули магазина установлены</td><td><code>sale и catalog не установлены</code></td><td class="st na">не применимо</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">📸</span>Снимок <span>2 из 2</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Код проекта собран</td><td><code>136 файлов</code></td><td class="st ok">норма</td></tr>
+<tr><td>Настроечный слой собран</td><td><code>да</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">🛠️</span>Инфраструктура <span>7 из 7</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Версия PHP процесса сборки поддерживается</td><td><code>8.3.36 (процесс сборки)</code></td><td class="st ok">норма</td></tr>
+<tr><td>Версия PHP веб-процесса поддерживается</td><td><code>8.3.36 (apache2handler)</code></td><td class="st ok">норма</td></tr>
+<tr><td>Ядро обновлялось за последние полгода</td><td><code>26.1200.0 от 2026-10-28: 50 дн.</code></td><td class="st ok">норма</td></tr>
+<tr><td>display_errors на сайте выключен</td><td><code>display_errors = пусто</code></td><td class="st ok">норма</td></tr>
+<tr><td>OPcache включён в веб-процессе</td><td><code>включён, память 9.83 МБ (246.2 МБ свободно)</code></td><td class="st ok">норма</td></tr>
+<tr><td>Cookie сессии защищены</td><td><code>httponly=да, use_only_cookies=да, strict_mode=да, secure=нет</code></td><td class="st ok">норма</td></tr>
+<tr><td>Хеши ключевых файлов ядра сняты</td><td><code>файлов с хешем: 6</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">🌐</span>Внешний контур <span>5 из 8</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>TLS сертификат действителен</td><td><code>неприменимо: сайт отвечает по HTTP (http://127.0.0.1/)</code></td><td class="st na">не применимо</td></tr>
+<tr><td>HTTP перенаправляется на HTTPS</td><td><code>неприменимо: сайт работает по HTTP</code></td><td class="st na">не применимо</td></tr>
+<tr><td>Защитные заголовки на месте</td><td><code>все на месте</code></td><td class="st ok">норма</td></tr>
+<tr><td>Служебные пути закрыты</td><td><code>проверено 12, открытых нет</code></td><td class="st ok">норма</td></tr>
+<tr><td>Сервер отвечает быстро</td><td><code>медиана ожидания 2425 мс из 3 запросов (подключение 0 мс отдельно)</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Статика отдаётся сжатой и кешируемой</td><td><code>css /bitrix/cache/css/s1/nlb_bootstrap/template_700cda136488195a951357aa37541e63/template_700cda136488195a951357aa37541e63_v1.css: сжатие gzip, кэш max-age=259200</code></td><td class="st ok">норма</td></tr>
+<tr><td>SEO-теги и разметка главной в порядке</td><td><code>title, description, canonical, один h1, alt у изображений</code></td><td class="st ok">норма</td></tr>
+<tr><td>Sitemap доступен по HTTP</td><td><code>код 200, URL: 15</code></td><td class="st ok">норма</td></tr>
+</tbody></table></details>
+<details class="group" open><summary><span class="dom-ico">📋</span>Не проверялось <span>0 из 5</span></summary>
+<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
+<tr><td>Сервер и ОС</td><td><code>SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере</code></td><td class="st notchk">не проверялось</td></tr>
+<tr><td>База данных</td><td><code>тюнинг MySQL, медленные запросы, репликация</code></td><td class="st notchk">не проверялось</td></tr>
+<tr><td>Резервные копии</td><td><code>наличие копий и проверка восстановления</code></td><td class="st notchk">не проверялось</td></tr>
+<tr><td>Интеграции</td><td><code>обмен с 1С, платёжные шлюзы, доставки, Битрикс24</code></td><td class="st notchk">не проверялось</td></tr>
+<tr><td>Нагрузка</td><td><code>поведение под RPS, Core Web Vitals</code></td><td class="st notchk">не проверялось</td></tr>
+</tbody></table></details>
+</section>
+<section id="deps"><h2>Индекс зависимостей</h2>
+<p class="formula">Индекс зависимостей: число связей модуля в снимке — агенты + события (входящие и исходящие) + опции. Чем больше, тем дороже ошибка в модуле.</p>
+<table><thead><tr><th>Модуль</th><th>Агенты</th><th>События →</th><th>События ←</th><th>Опции</th><th>Всего</th></tr></thead><tbody>
+<tr><td><code>main</code></td><td>12</td><td>166</td><td>69</td><td>55</td><td><b>302</b></td></tr>
+<tr><td><code>rest</code></td><td>11</td><td>37</td><td>30</td><td>4</td><td><b>82</b></td></tr>
+<tr><td><code>iblock</code></td><td>0</td><td>29</td><td>25</td><td>0</td><td><b>54</b></td></tr>
+<tr><td><code>clouds</code></td><td>2</td><td>10</td><td>24</td><td>0</td><td><b>36</b></td></tr>
+<tr><td><code>landing</code></td><td>4</td><td>1</td><td>30</td><td>1</td><td><b>36</b></td></tr>
+<tr><td><code>forum</code></td><td>2</td><td>5</td><td>27</td><td>1</td><td><b>35</b></td></tr>
+<tr><td><code>seo</code></td><td>3</td><td>1</td><td>25</td><td>0</td><td><b>29</b></td></tr>
+<tr><td><code>blog</code></td><td>0</td><td>1</td><td>26</td><td>1</td><td><b>28</b></td></tr>
+<tr><td><code>socialnetwork</code></td><td>0</td><td>24</td><td>0</td><td>0</td><td><b>24</b></td></tr>
+<tr><td><code>search</code></td><td>2</td><td>5</td><td>9</td><td>2</td><td><b>18</b></td></tr>
+<tr><td><code>socialservices</code></td><td>0</td><td>3</td><td>9</td><td>6</td><td><b>18</b></td></tr>
+<tr><td><code>security</code></td><td>2</td><td>0</td><td>11</td><td>2</td><td><b>15</b></td></tr>
+<tr><td><code>ui</code></td><td>1</td><td>1</td><td>13</td><td>0</td><td><b>15</b></td></tr>
+<tr><td><code>fileman</code></td><td>0</td><td>2</td><td>11</td><td>1</td><td><b>14</b></td></tr>
+<tr><td><code>perfmon</code></td><td>0</td><td>9</td><td>1</td><td>0</td><td><b>10</b></td></tr>
+</tbody></table>
+</section>
+<section id="passport"><h2>Паспорт снимка</h2><dl class="meta">
+<dt>Формат снимка</dt><dd>elv-bitrix-snapshot/1</dd>
+<dt>Собрано</dt><dd>17.12.2026 12:08 UTC</dd>
+<dt>Корень сайта</dt><dd>/var/www/html</dd>
+<dt>Ядро</dt><dd>26.1200.0</dd>
+<dt>PHP</dt><dd>8.3.36</dd>
+<dt>Файлов кода</dt><dd>136</dd>
+<dt>Размер кода</dt><dd>1.69 МБ</dd>
+<dt>DDL</dt><dd>mysqldump, таблиц: 457</dd>
+<dt>Настроечный слой</dt><dd>есть (data/runtime.json)</dd>
+<dt>Активный шаблон</dt><dd>nlb_bootstrap</dd>
+<dt>Формат отчёта</dt><dd>elv-bitrix-findings/1</dd>
+</dl><p class="formula">Время NEXT_EXEC агентов хранится в часовом поясе сервера, поэтому просрочка по нему не считается: проверяются только RETRY_COUNT и режим cron. Отчёт ничего не исправляет и не пишет в БД: автофикс не входит в снимок.</p></section>
+<footer><p>Отчёт собран из файлов снимка: manifest.json, data/runtime.json, db_schema.sql, code/.
+Ничего не исправлялось и не записывалось в базу сайта.</p>
+<p>data/findings.json — те же проверки и находки для машинной обработки.</p>
+<p class="formula">💡 Нужен список задач для подрядчика? Сформируйте реестр работ: <code>php make-report.php --snapshot=... --registry-csv=tasks.csv --registry-md=tasks.md</code></p>
+<p class="downloads"><b>Файлы отчёта:</b> <a href="report.doc" download>report.doc</a> · <a href="data/findings.json" download>findings.json</a> · <a href="report-editor.html">редактор статусов</a></p>
+<details class="legend glossary" id="glossary" open><summary>Глоссарий терминов</summary><dl>
+<dt>TTFB</dt><dd>время до первого байта ответа сервера: сколько ждал посетитель, пока страница начала приходить.</dd>
+<dt>CSP</dt><dd>Content-Security-Policy: заголовок, ограничивающий источники скриптов, стилей и кадров.</dd>
+<dt>HSTS</dt><dd>Strict-Transport-Security: заголовок, который заставляет браузер ходить на сайт только по HTTPS.</dd>
+<dt>InnoDB</dt><dd>основной движок таблиц MySQL: транзакции, блокировки по строкам, буферный пул.</dd>
+<dt>OPcache</dt><dd>кэш скомпилированного PHP-кода: без него каждый запрос заново разбирает файлы.</dd>
+<dt>WAF</dt><dd>Web Application Firewall: внешний фильтр запросов (Cloudflare, ModSecurity и т. п.).</dd>
+<dt>cron</dt><dd>планировщик задач сервера: запускает агентов и фоновые скрипты по расписанию.</dd>
+<dt>.htaccess</dt><dd>файл правил Apache: редиректы, ЧПУ, запрет PHP в upload и листинга каталогов.</dd>
+<dt>robots.txt</dt><dd>файл в корне сайта: какие разделы можно обходить поисковым роботам.</dd>
+<dt>sitemap</dt><dd>карта сайта для поисковиков: список адресов и дат изменения страниц.</dd>
+<dt>2FA</dt><dd>двухфакторная аутентификация администраторов: пароль плюс одноразовый код.</dd>
+<dt>CAPTCHA</dt><dd>проверка «я не робот» в формах и на странице входа.</dd>
+<dt>MyISAM</dt><dd>устаревший движок таблиц MySQL без транзакций и внешних ключей.</dd>
+</dl></details></footer>
+</div></body></html>

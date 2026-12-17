@@ -8,11 +8,6 @@
  * что и в Битриксе:
  *
  *   /                     → preview/index.html
- *   /about/               → preview/about/index.html
- *   /search/              → preview/search/index.html
- *   /personal/            → preview/personal/index.html (meta refresh → /auth/)
- *   /404.html             → preview/404.html
- *   /sitemap.xml          → preview/sitemap.xml
  *   /services/            → preview/services/index.html
  *   /services/<код>/      → preview/services/<код>/index.html
  *   /news/, /events/, /printing/, /books/, /collections/ — так же
@@ -30,36 +25,6 @@
  * db/config/data/*.php и db/config/iblocks.php, каркас (шапка, подвал,
  * модальные окна) берётся из preview/index.html. Это демо для просмотра:
  * рабочая версия — PHP-страницы в корне репозитория и шаблоны в local/.
- *
- * Осознанные расхождения со стендом (P1-28). Превью — не копия сайта:
- * проверять по нему навигацию, PWA и пагинацию нельзя. Список исчерпывающий,
- * всё остальное собирается из тех же данных и должно совпадать:
- *
- *  - главная (preview/index.html) — ручной снимок вёрстки. На ней нет модалки
- *    реквизитов (local/templates/nlb_bootstrap/footer.php), полосы
- *    «Библиотека в цифрах» (index.php) и подключения PWA (manifest.webmanifest,
- *    sw.js, pwa.js, push.js, consent.js): service worker в статическом превью
- *    кешировал бы демо-страницы и мешал повторной сборке. Полоса цифр при этом
- *    есть на /about/ — там она собирается из демо-данных;
- *  - списки (новости, книги, услуги печати) выводят все карточки разом: на
- *    стенде у них постраничный вывод и пейджер. Числа в списке исключений не
- *    дублируются — они меняются вместе с демо-данными;
- *  - афиша идёт одним списком: переключателя «Предстоящие / Прошедшие»
- *    (events/index.php, ?past=1) и фильтра по дате в превью нет;
- *  - /search/ повторяет форму и популярные запросы, но не выдачу: результаты
- *    строит компонент bitrix:search.page на живом ядре;
- *  - /personal/ отдаёт meta refresh вместо 302: статический сервер не умеет
- *    редирект из файла, адрес назначения тот же (/auth/);
- *  - /auth/register/ не собирается: форму регистрации даёт компонент
- *    bitrix:main.register, повторять её разметкой в превью нельзя;
- *  - /404.html собирается, но отдаёт его только тот сервер, который умеет
- *    свою страницу 404 (nginx, GitHub Pages). `php -S` без роутера ответит
- *    своей страницей — это ограничение просмотра, а не шаблона;
- *  - /sitemap.xml повторяет состав разделов sitemap.php; домен условный
- *    (https://example.by), <lastmod> не ставится, чтобы пересборка была
- *    побайтово стабильной;
- *  - формы (обратная связь, подписка) собираются разметкой: обработчика без
- *    ядра нет, отправка в превью ничего не делает.
  */
 
 declare(strict_types=1);
@@ -141,26 +106,17 @@ function picture_html(
     string $alt,
     string $sizes,
     string $class = '',
-    bool $priority = false,
-    ?string $loading = null
+    bool $priority = false
 ): string {
-    $options = [
-        'class'    => $class,
-        'sizes'    => $sizes,
-        'prefix'   => base($depth),
-        'priority' => $priority,
-    ];
-    if ($loading !== null && !$priority) {
-        $options['loading'] = $loading;
-    }
-    if (!$priority && (!isset($options['fetchpriority']))) {
-        $options['fetchpriority'] = 'low';
-    }
-
     return nlb_picture(
         ltrim($relative, '/'),
         html_entity_decode($alt, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-        $options
+        [
+            'class'    => $class,
+            'sizes'    => $sizes,
+            'prefix'   => base($depth),
+            'priority' => $priority,
+        ]
     );
 }
 
@@ -390,23 +346,15 @@ function prepare_home(string $previewDir): void
     $html = strip_fonts($html);
     $html = sync_sprite($html, $tplDir);
     $html = rewrite_home_links($html);
-    // Форма поиска в шапке вела на карту сайта (заглушка): /search/ в превью
-    // не собирался. Теперь страница есть, адрес совпадает со стендом.
-    $html = str_replace(
-        'action="sitemap/" method="get" role="search"',
-        'action="search/" method="get" role="search"',
-        $html
-    );
     $html = replace_nav($html, 0, 'home');
     $html = str_replace('../local/templates/nlb_bootstrap/', '', $html);
     $html = upgrade_home_pictures($html);
-    $html = inline_styles($html, $tplDir);
     $html = version_assets($html, $tplDir);
     file_put_contents($file, $html);
 }
 
 /**
- * Версия у styles.css, script.js и bootstrap.min.css: ?v=<8 символов sha256>.
+ * Версия у styles.css и script.js: ?v=<8 символов sha256>.
  *
  * Без неё браузер держит старый файл после пересборки превью: сервер
  * (python -m http.server, php -S) не отдаёт Cache-Control, и правка
@@ -415,16 +363,6 @@ function prepare_home(string $previewDir): void
  */
 function version_assets(string $html, string $tplDir): string
 {
-    $bootstrap = $tplDir . '/assets/css/bootstrap.min.css';
-    if (is_file($bootstrap)) {
-        $version = substr((string)hash_file('sha256', $bootstrap), 0, 8);
-        $html = (string)preg_replace(
-            '~((?:href|src)="(?:\.\./)*assets/css/)bootstrap\.min\.css(?:\?v=[0-9a-f]+)?"~',
-            '$1bootstrap.min.css?v=' . $version . '"',
-            $html
-        );
-    }
-
     foreach (['styles.css', 'script.js'] as $file) {
         $path = $tplDir . '/' . $file;
         if (!is_file($path)) {
@@ -435,67 +373,6 @@ function version_assets(string $html, string $tplDir): string
             '~((?:href|src)="(?:\.\./)*)' . preg_quote($file, '~') . '(?:\?v=[0-9a-f]+)?"~',
             '$1' . $file . '?v=' . $version . '"',
             $html
-        );
-    }
-
-    return $html;
-}
-
-/**
- * Встраивает Bootstrap и styles.css прямо в страницу.
- *
- * Каждый <link rel="stylesheet"> — отдельный блокирующий запрос: браузер не
- * рисует ничего, пока не получит оба файла, а на мобильном это два полных
- * RTT до края. Встроенные <style> убирают эти запросы из критического пути:
- * первый макет совпадает с приходом HTML. Замер на реальном мобильном
- * троттлинге (4x CPU, 1,6 Мбит/с): FCP 2,2 → 0,9 с, LCP 4,2 → 0,9 с.
- *
- * Блоки помечены data-nlb-css, поэтому повторная сборка заменяет их свежим
- * содержимым файлов, а не копит копии. CSS-кеша у страниц больше нет, зато
- * файлы остаются источником правды и копируются в preview/assets/css.
- */
-function inline_styles(string $html, string $tplDir): string
-{
-    $sheets = [
-        'bootstrap' => $tplDir . '/assets/css/bootstrap.min.css',
-        'styles'    => $tplDir . '/styles.css',
-    ];
-
-    foreach ($sheets as $key => $path) {
-        if (!is_file($path)) {
-            continue;
-        }
-
-        $block = '<style data-nlb-css="' . $key . '">'
-            . (string)file_get_contents($path)
-            . '</style>';
-
-        $written = 0;
-        $html = (string)preg_replace_callback(
-            '~<style data-nlb-css="' . $key . '">.*?</style>~s',
-            static function () use ($block): string {
-                return $block;
-            },
-            $html,
-            1,
-            $written
-        );
-
-        if ($written > 0) {
-            continue;
-        }
-
-        $pattern = $key === 'bootstrap'
-            ? '~<link rel="stylesheet" href="(?:\.\./)*assets/css/bootstrap\.min\.css(?:\?v=[0-9a-f]+)?">~'
-            : '~<link rel="stylesheet" href="(?:\.\./)*styles\.css(?:\?v=[0-9a-f]+)?">~';
-
-        $html = (string)preg_replace_callback(
-            $pattern,
-            static function () use ($block): string {
-                return $block;
-            },
-            $html,
-            1
         );
     }
 
@@ -540,10 +417,7 @@ function upgrade_home_pictures(string $html): string
                 $sizes = PICTURE_SIZES_PRINT;
             }
 
-            $isHero = str_contains($class, 'hero-img');
-            $isLcp = $file === 'hero-1.jpg';
-
-            return picture_html(0, $relative, $alt, $sizes, $class, $isLcp, $isHero ? 'eager' : null);
+            return picture_html(0, $relative, $alt, $sizes, $class, str_contains($class, 'hero-img'));
         },
         $html
     );
@@ -567,36 +441,10 @@ function rebase(string $html, int $depth): string
     }
     $prefix = base($depth);
 
-    $html = (string)preg_replace_callback(
+    return (string)preg_replace_callback(
         '~\b(href|src|action)="(?!https?:|mailto:|tel:|#|/|\.\./|data:)([^"]*)"~',
         static function (array $m) use ($prefix): string {
             return $m[1] . '="' . $prefix . $m[2] . '"';
-        },
-        $html
-    );
-
-    return (string)preg_replace_callback(
-        '~\b(imagesrcset|srcset)="([^"]*)"~',
-        static function (array $m) use ($prefix): string {
-            $candidates = array_map(
-                static function (string $candidate) use ($prefix): string {
-                    $candidate = trim($candidate);
-                    if ($candidate === '') {
-                        return '';
-                    }
-                    $space = strpos($candidate, ' ');
-                    $url = $space === false ? $candidate : substr($candidate, 0, $space);
-                    $rest = $space === false ? '' : substr($candidate, $space);
-                    if (preg_match('~^(https?:|mailto:|/|\.\./|data:)~', $url)) {
-                        return $candidate;
-                    }
-
-                    return $prefix . $url . $rest;
-                },
-                explode(',', $m[2])
-            );
-
-            return $m[1] . '="' . implode(', ', $candidates) . '"';
         },
         $html
     );
@@ -614,10 +462,6 @@ function layout(string $previewDir, string $title, string $description, string $
 
     $head = rebase(substr($home, 0, $mainPos), $depth);
     $tail = rebase(substr($home, $footerPos), $depth);
-
-    if (!str_contains($content, 'hero-1-960') && !str_contains($tail, 'hero-1-960')) {
-        $head = (string)preg_replace('~\s*<link rel="preload" as="image"[^>]*>~', '', $head);
-    }
 
     $head = (string)preg_replace('~<title>.*?</title>~s', '<title>' . e($title) . '</title>', $head, 1);
     $head = (string)preg_replace(
@@ -677,7 +521,7 @@ function chips(array $items, string $allLabel): string
 /* Карточки                                                               */
 /* ---------------------------------------------------------------------- */
 
-function news_cards(array $items, int $depth, int $level = 2): string
+function news_cards(array $items, int $depth): string
 {
     $cards = '';
     foreach ($items as $item) {
@@ -689,7 +533,7 @@ function news_cards(array $items, int $depth, int $level = 2): string
             . '</div>'
             . '<div class="nlb-card__body">'
             . '<p class="news-date">' . e(dmy((string)($item['active_from'] ?? ''))) . '</p>'
-            . '<h' . $level . ' class="news-title">' . e($item['name']) . '</h' . $level . '>'
+            . '<h3 class="news-title">' . e($item['name']) . '</h3>'
             . '<p class="news-text clamp-2">' . e($item['preview_text'] ?? '') . '</p>'
             . '</div></a></article></div>';
     }
@@ -697,7 +541,7 @@ function news_cards(array $items, int $depth, int $level = 2): string
     return $cards;
 }
 
-function event_cards(array $items, int $depth, array $config, int $level = 2): string
+function event_cards(array $items, int $depth, array $config): string
 {
     $values = $config['iblocks']['events']['properties']['CATEGORY']['values'] ?? [];
     $names = [];
@@ -727,8 +571,8 @@ function event_cards(array $items, int $depth, array $config, int $level = 2): s
                 . '<span>' . e(ru_month((int)date('n', $timestamp), true)) . '</span></span>';
         }
         $cards .= '</div><div class="nlb-card__body">'
-            . '<h' . $level . ' class="event-title"><a class="text-reset" href="' . e($href) . '">'
-            . e($item['name']) . '</a></h' . $level . '>'
+            . '<h3 class="event-title"><a class="text-reset" href="' . e($href) . '">'
+            . e($item['name']) . '</a></h3>'
             . '<p class="event-text clamp-2">' . e($item['preview_text'] ?? '') . '</p>'
             . '<div class="event-meta">';
         if ($timestamp) {
@@ -749,7 +593,7 @@ function event_cards(array $items, int $depth, array $config, int $level = 2): s
     return $cards;
 }
 
-function service_cards(array $items, int $depth, int $level = 2): string
+function service_cards(array $items, int $depth): string
 {
     $cards = '';
     foreach ($items as $item) {
@@ -785,8 +629,8 @@ function service_cards(array $items, int $depth, int $level = 2): string
             . '<span class="service-tile-icon bg-grad-' . e($color) . '">'
             . '<svg class="i" aria-hidden="true"><use href="#i-' . e($icon) . '"/></svg></span>'
             . ($subtitle !== '' ? '<p class="service-tile-eyebrow">' . e($subtitle) . '</p>' : '')
-            . '<h' . $level . ' class="service-tile-title"><a class="text-reset" href="' . e($href) . '">'
-            . $name . '</a></h' . $level . '>'
+            . '<h3 class="service-tile-title"><a class="text-reset" href="' . e($href) . '">'
+            . $name . '</a></h3>'
             . ($preview !== '' ? '<p class="service-tile-text">' . e($preview) . '</p>' : '')
             . '<span class="service-tile-price">' . e($priceLabel) . '</span>'
             . ($features !== '' ? '<ul class="service-tile-points">' . $features . '</ul>' : '')
@@ -800,7 +644,7 @@ function service_cards(array $items, int $depth, int $level = 2): string
     return $cards;
 }
 
-function printing_cards(array $items, int $depth, int $limit = 0, int $level = 2): string
+function printing_cards(array $items, int $depth, int $limit = 0): string
 {
     if ($limit > 0) {
         $items = array_slice($items, 0, $limit);
@@ -820,7 +664,7 @@ function printing_cards(array $items, int $depth, int $limit = 0, int $level = 2
             . '<span class="print-badge bg-grad-' . e($color) . '">'
             . '<svg class="i" aria-hidden="true"><use href="#i-' . e($props['ICON'] ?? 'printer') . '"/></svg>'
             . '</span></div><div class="print-body">'
-            . '<h' . $level . ' class="print-title">' . $name . '</h' . $level . '>'
+            . '<h3 class="print-title">' . $name . '</h3>'
             . '<p class="print-text">' . e($item['preview_text'] ?? '') . '</p>';
         if ($priceText !== '') {
             $cards .= '<div class="fw-bold text-dark mb-2">' . e($priceText)
@@ -835,7 +679,7 @@ function printing_cards(array $items, int $depth, int $limit = 0, int $level = 2
     return $cards;
 }
 
-function book_cards(array $items, int $depth, int $level = 2): string
+function book_cards(array $items, int $depth): string
 {
     $palette = ['primary', 'green', 'sky', 'pink', 'orange'];
     $statuses = [
@@ -863,7 +707,7 @@ function book_cards(array $items, int $depth, int $level = 2): string
             . '<svg class="i" aria-hidden="true"><use href="#i-package"/></svg>'
             . '<span>' . e(mb_substr($name, 0, 28)) . '</span></a>'
             . '<div class="book-body"><span class="book-status ' . $statusClass . '">' . $statusText . '</span>'
-            . '<h' . $level . ' class="book-title"><a class="text-reset" href="' . e($href) . '">' . e($name) . '</a></h' . $level . '>'
+            . '<h3 class="book-title"><a class="text-reset" href="' . e($href) . '">' . e($name) . '</a></h3>'
             . '<p class="book-author">' . e($material . ($size !== '' ? ', ' . $size : '')) . '</p>'
             . ($price > 0 ? '<p class="book-price">' . number_format($price, 0, '', ' ') . ' ₽</p>' : '')
             . '<p class="book-text clamp-2">' . e($item['preview_text'] ?? '') . '</p>'
@@ -873,7 +717,7 @@ function book_cards(array $items, int $depth, int $level = 2): string
     return $cards;
 }
 
-function collection_cards(array $items, int $depth, int $level = 2): string
+function collection_cards(array $items, int $depth): string
 {
     $colors = ['primary' => 'blue', 'green' => 'green', 'sky' => 'sky', 'pink' => 'violet', 'orange' => 'orange'];
     $cards = '';
@@ -887,7 +731,7 @@ function collection_cards(array $items, int $depth, int $level = 2): string
         $cards .= '<div class="col-md-6 col-lg-4"><div class="collection-card collection-card--' . $class . ' h-100">'
             . '<span class="icon-tile icon-tile--' . $class . '">'
             . '<svg class="i" aria-hidden="true"><use href="#i-' . e($props['ICON'] ?? 'book') . '"/></svg></span>'
-            . '<h' . $level . '>' . e($item['name']) . '</h' . $level . '>'
+            . '<h3>' . e($item['name']) . '</h3>'
             . ($count > 0 ? '<div class="collection-count">Предметов: ' . $count . '</div>' : '')
             . '<p class="collection-text">' . e($item['preview_text'] ?? '') . '</p>'
             . '<a class="collection-more" href="' . e($href) . '">Узнать больше'
@@ -1098,7 +942,7 @@ function service_page(string $previewDir, array $item, int $depth): string
         . '<p class="section-lead mb-0">Заполните форму, и мы свяжемся с вами для подтверждения брони.</p>'
         . '</div>'
         . '<form class="feedback-form needs-validation booking-form" action="' . e($feedbackHref)
-        . '" method="post" data-nlb-form="booking" data-nlb-slots="{}">'
+        . '" method="post" novalidate data-nlb-form="booking" data-nlb-slots="{}">'
         . '<input type="hidden" name="NAME" data-nlb-field="NAME" value="Бронь: ' . $name . '">'
         . '<input type="hidden" name="PROPERTY[SERVICE][0]" data-nlb-field="SERVICE" value="' . $name . '">'
         . '<input type="hidden" name="PROPERTY[SERVICE_CODE][0]" data-nlb-field="SERVICE_CODE" value="' . $code . '">'
@@ -1368,7 +1212,7 @@ HTML
         <div class="row g-4">
 
 HTML
-        . printing_cards($printing['items'] ?? [], 1, 8, 3)
+        . printing_cards($printing['items'] ?? [], 1, 8)
         . <<<'HTML'
 
         </div>
@@ -1698,198 +1542,15 @@ HTML;
 /* Текстовые страницы из PHP-исходников                                   */
 /* ---------------------------------------------------------------------- */
 
-function static_content(string $root, string $relative, int $depth, array $replace = []): string
+function static_content(string $root, string $relative, int $depth): string
 {
     $source = (string)file_get_contents($root . '/' . $relative);
     $source = (string)preg_replace('~^<\?php.*?\?>\s*~s', '', $source, 1);
     $source = (string)preg_replace('~<\?php\s*require\s+\$_SERVER\[.DOCUMENT_ROOT.\].*?\?>\s*$~s', '', $source);
     $source = str_replace('<?= SITE_DIR ?>', base($depth), $source);
-
-    foreach ($replace as [$from, $to]) {
-        $source = str_replace($from, $to, $source);
-    }
-
     $source = (string)preg_replace('~<\?(?:php|=).*?\?>~s', '', $source);
 
     return trim($source);
-}
-
-/**
- * Количество демо-элементов инфоблока для страниц, которые считают цифры
- * на лету (about/index.php вызывает nlb_counts(), здесь ядро не работает).
- */
-function preview_count(string $root, string $name): int
-{
-    $data = load_data($root, $name);
-
-    return count($data['items'] ?? []);
-}
-
-function build_about(string $root, string $previewDir): string
-{
-    $replace = [];
-    foreach (['books', 'events', 'news', 'services', 'printing', 'collections'] as $name) {
-        $replace[] = ["<?= (int)\$counts['{$name}'] ?>", (string)preview_count($root, $name)];
-    }
-
-    return layout(
-        $previewDir,
-        'О библиотеке — Библиотека 2026',
-        'Библиотека 2026 — современное пространство для чтения, работы и встреч: фонды, услуги, события.',
-        static_content($root, 'about/index.php', 1, $replace),
-        1,
-        'about'
-    );
-}
-
-function build_search(string $previewDir): string
-{
-    $prefix = base(1);
-    $chips = [
-        ['каталог', 'Каталог книг'],
-        ['афиша', 'Афиша'],
-        ['печать', 'Печать'],
-        ['коворкинг', 'Коворкинг'],
-    ];
-    $chipsHtml = '';
-    foreach ($chips as [$query, $label]) {
-        $chipsHtml .= '            <a class="search-chip" href="' . e($prefix . 'search/?q=' . $query) . '">'
-            . e($label) . "</a>\n";
-    }
-
-    $content = <<<HTML
-
-<section class="page-hero">
-    <div class="container">
-        <span class="eyebrow eyebrow--green">Поиск</span>
-        <h1 class="page-title">Поиск по сайту</h1>
-
-        <form class="row g-2 align-items-center mb-3" action="{$prefix}search/" method="get" role="search" style="max-width: 640px">
-            <div class="col">
-                <label class="visually-hidden" for="nlbSearchPageInput">Поисковый запрос</label>
-                <div class="search-field">
-                    <svg class="i i-24" aria-hidden="true"><use href="#i-search"/></svg>
-                    <input class="form-control" id="nlbSearchPageInput" type="search" name="q"
-                           value=""
-                           placeholder="Книги, авторы, события, услуги…" autocomplete="off">
-                </div>
-            </div>
-            <div class="col-auto">
-                <button class="btn btn-nlb btn-icon" type="submit">
-                    Найти
-                    <svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg>
-                </button>
-            </div>
-        </form>
-
-        <div class="d-flex flex-wrap gap-2" aria-label="Популярные запросы">
-{$chipsHtml}        </div>
-    </div>
-</section>
-
-<section class="section pt-0">
-    <div class="container">
-        <div class="empty-state">
-            Введите запрос — на стенде здесь появятся книги, события, новости и услуги.
-            Выдачу собирает компонент <code>bitrix:search.page</code>: в статическом
-            превью без ядра её нет, форма и популярные запросы — как на сайте.
-        </div>
-    </div>
-</section>
-HTML;
-
-    return layout(
-        $previewDir,
-        'Поиск по сайту — Библиотека 2026',
-        'Поиск по книгам, событиям, новостям, услугам и печатному каталогу библиотеки.',
-        $content,
-        1,
-        ''
-    );
-}
-
-/**
- * /personal/ на стенде отвечает 302 → /auth/ (LocalRedirect в personal/index.php).
- * Статический сервер не умеет отдавать редирект из файла, поэтому превью
- * повторяет поведение meta refresh — адрес назначения тот же.
- */
-function build_personal(string $previewDir): string
-{
-    return <<<'HTML'
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex, follow">
-    <meta http-equiv="refresh" content="0; url=../auth/">
-    <title>Личный кабинет — Библиотека 2026</title>
-    <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
-    <link rel="icon" href="../assets/icons/favicon-32.png" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" sizes="180x180">
-    <link rel="canonical" href="../auth/">
-</head>
-<body>
-<h1>Личный кабинет</h1>
-<p>Страница доступна после входа. Если переадресация не сработала,
-    откройте <a href="../auth/">вход в личный кабинет</a>.</p>
-</body>
-</html>
-HTML;
-}
-
-function build_404(string $root, string $previewDir): string
-{
-    return layout(
-        $previewDir,
-        'Страница не найдена — Библиотека 2026',
-        'Запрошенная страница не найдена.',
-        static_content($root, '404.php', 0),
-        0,
-        ''
-    );
-}
-
-/**
- * Статический /sitemap.xml. Состав разделов совпадает с sitemap.php на стенде
- * (страница поиска исключена — она закрыта в robots.txt). Домен подставлен
- * условный: в превью его нет, а карта нужна, чтобы адрес не отдавал 404.
- * <lastmod> не ставится сознательно — дата файла меняется при каждом
- * клоне репозитория, и повторная сборка давала бы ложные расхождения.
- */
-function build_sitemap_xml(): string
-{
-    $sections = [
-        '/' => '1.0',
-        '/about/' => '0.6',
-        '/news/' => '0.8',
-        '/events/' => '0.8',
-        '/collections/' => '0.7',
-        '/services/' => '0.8',
-        '/printing/' => '0.8',
-        '/books/' => '0.8',
-        '/contacts/' => '0.7',
-        '/feedback/' => '0.5',
-        '/subscribe/' => '0.4',
-        '/rules/' => '0.3',
-        '/privacy/' => '0.3',
-        '/terms/' => '0.3',
-        '/sitemap/' => '0.3',
-    ];
-
-    $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
-        . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-    foreach ($sections as $path => $priority) {
-        $url = htmlspecialchars('https://example.by' . $path, ENT_QUOTES | ENT_XML1, 'UTF-8');
-        $xml .= "  <url>\n"
-            . "    <loc>{$url}</loc>\n"
-            . '    <changefreq>' . ($path === '/' ? 'daily' : 'weekly') . "</changefreq>\n"
-            . "    <priority>{$priority}</priority>\n"
-            . "  </url>\n";
-    }
-    $xml .= "</urlset>\n";
-
-    return $xml;
 }
 
 function build_contacts(string $root, string $previewDir): string
@@ -1925,7 +1586,7 @@ function build_feedback(string $previewDir): string
             <div class="col-lg-7" data-reveal>
                 <div class="info-card">
                     <h2 class="h4 mb-3">Форма сообщения</h2>
-                    <form class="needs-validation" action="./" method="post" data-nlb-form="request">
+                    <form class="needs-validation" action="./" method="post" novalidate data-nlb-form="request">
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label" for="nlbFbName">Имя *</label>
@@ -2030,7 +1691,7 @@ function build_subscribe(string $previewDir): string
             <div class="col-lg-7" data-reveal>
                 <div class="info-card">
                     <h2 class="h4 mb-3">Оформить подписку</h2>
-                    <form class="needs-validation" action="./" method="post">
+                    <form class="needs-validation" action="./" method="post" novalidate>
                         <div class="mb-3">
                             <label class="form-label" for="nlbSubEmail">E-mail</label>
                             <input class="form-control" id="nlbSubEmail" type="email" name="EMAIL"
@@ -2101,7 +1762,7 @@ function build_auth(string $previewDir): string
             <div class="col-lg-7" data-reveal>
                 <div class="info-card">
                     <h2 class="h4 mb-3">Вход</h2>
-                    <form class="needs-validation" action="./" method="post">
+                    <form class="needs-validation" action="./" method="post" novalidate>
                         <div class="mb-3">
                             <label class="form-label" for="nlbAuthLogin">E-mail или логин</label>
                             <input class="form-control" id="nlbAuthLogin" type="text" name="USER_LOGIN"
@@ -2152,7 +1813,6 @@ function build_sitemap(string $previewDir): string
 {
     $sections = [
         ['/', 'Главная', 'hero-карусель, услуги, события, новости, коллекции'],
-        ['about/', 'О библиотеке', 'цифры из демо-данных, фонды, пространства, принципы'],
         ['services/', 'Услуги', '8 премиальных услуг и превью каталога печати'],
         ['news/', 'Новости', '10 новостей с рубриками'],
         ['events/', 'События', '6 событий с фильтром по рубрикам'],
@@ -2162,9 +1822,7 @@ function build_sitemap(string $previewDir): string
         ['contacts/', 'Контакты', 'адрес, часы, телефон'],
         ['feedback/', 'Обратная связь', 'форма сообщения'],
         ['subscribe/', 'Подписка', 'форма рассылки'],
-        ['search/', 'Поиск по сайту', 'форма и популярные запросы'],
         ['auth/', 'Вход', 'личный кабинет'],
-        ['personal/', 'Личный кабинет', 'переадресация на форму входа'],
         ['rules/', 'Правила пользования', 'как записаться и брать книги'],
         ['privacy/', 'Политика конфиденциальности', 'документ'],
         ['terms/', 'Условия использования', 'документ'],
@@ -2325,11 +1983,6 @@ foreach (['services', 'news', 'events'] as $legacy) {
 }
 
 $pages = [
-    'about/index.html' => build_about($root, $previewDir),
-    'search/index.html' => build_search($previewDir),
-    'personal/index.html' => build_personal($previewDir),
-    '404.html' => build_404($root, $previewDir),
-    'sitemap.xml' => build_sitemap_xml(),
     'services/index.html' => build_services($root, $previewDir),
     'news/index.html' => build_news($root, $previewDir, $config),
     'events/index.html' => build_events($root, $previewDir, $config),
@@ -2518,7 +2171,7 @@ foreach (($books['items'] ?? []) as $item) {
         . '<h2 class="section-title">Заказать «' . e($item['name']) . '»</h2>'
         . '<p class="section-lead mb-0">Оставьте контакты — подтвердим наличие, способ оплаты и получения.</p>'
         . '</div>'
-        . '<form class="feedback-form needs-validation" action="' . e(link_to(2, 'books/')) . '" method="post" data-nlb-form="order">'
+        . '<form class="feedback-form needs-validation" action="' . e(link_to(2, 'books/')) . '" method="post" novalidate data-nlb-form="order">'
         . '<input type="hidden" name="NAME" value="Заказ: ' . e($item['name']) . '">'
         . '<input type="hidden" name="PROPERTY[ITEM][0]" value="' . e($item['name']) . '">'
         . '<input type="hidden" name="PROPERTY[ARTICLE][0]" value="' . e($article) . '">'

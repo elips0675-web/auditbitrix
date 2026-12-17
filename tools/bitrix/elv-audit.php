@@ -42,6 +42,16 @@ const ELV_AUDIT_TOOLS_DIR = '';
 /** Куда складывать снимки. Пусто — рядом с корнем сайта, вне DOCUMENT_ROOT. */
 const ELV_AUDIT_DATA_DIR = '';
 
+/**
+ * Белый список адресов для внешней проверки (TTFB, заголовки, пути, TLS).
+ * Произвольный URL из формы не принимается: только адреса из этого списка.
+ * Например: ['https://site.ru/']. Пустой список — внешний контур не собирается.
+ */
+const ELV_AUDIT_EXTERNAL_URLS = [];
+
+/** Имя готового external.json в папке результатов (снят CLI check-external.php). */
+const ELV_AUDIT_EXTERNAL_FILE = 'external.json';
+
 /** Сколько прогонов показывать в списке. */
 const ELV_AUDIT_MAX_RUNS = 20;
 
@@ -166,6 +176,102 @@ function elv_audit_write_json(string $file, array $data): void
     if (!@rename($tmp, $file)) {
         @unlink($tmp);
     }
+}
+
+/** Канонический корень URL для белого списка внешней проверки. */
+function elv_audit_external_canonical_url(string $url): ?string
+{
+    return function_exists('elv_external_canonical_url') ? elv_external_canonical_url($url) : null;
+}
+
+/** Адрес входит в белый список (SSRF-гард для веб-режима). */
+function elv_audit_external_allowed(string $url, array $whitelist): bool
+{
+    return function_exists('elv_external_url_allowed') ? elv_external_url_allowed($url, $whitelist) : false;
+}
+
+/**
+ * Белый список из настроек: только корректные канонические корни без дублей.
+ *
+ * @return list<string>
+ */
+function elv_audit_external_allowed_list(array $whitelist): array
+{
+    $list = [];
+    foreach ($whitelist as $entry) {
+        if (!is_string($entry)) {
+            continue;
+        }
+        $canonical = elv_audit_external_canonical_url($entry);
+        if ($canonical !== null && !in_array($canonical, $list, true)) {
+            $list[] = $canonical;
+        }
+    }
+    return $list;
+}
+
+/** Путь к готовому external.json в папке результатов. */
+function elv_audit_external_file(string $dataDir): string
+{
+    return $dataDir === '' ? '' : elv_audit_norm($dataDir) . '/' . ELV_AUDIT_EXTERNAL_FILE;
+}
+
+/**
+ * Проверка готового external.json: битый файл не прикладывается.
+ *
+ * @return array{ok:bool,error:string,facts:?array}
+ */
+function elv_audit_external_file_state(string $path): array
+{
+    if (!function_exists('elv_external_read_file')) {
+        return ['ok' => false, 'error' => 'нет check-external.php', 'facts' => null];
+    }
+    return elv_external_read_file($path);
+}
+
+/**
+ * Выбор источника внешнего контура из формы (только белый список или файл).
+ * Возвращает url/file для make-snapshot.php или ошибку; произвольный URL из
+ * $_POST отклоняется, даже если он не похож на адрес сайта.
+ *
+ * @return array{ok:bool,error:string,url:?string,file:?string}
+ */
+function elv_audit_external_choice(string $source, array $whitelist, string $dataDir): array
+{
+    $source = trim($source);
+    $result = ['ok' => true, 'error' => '', 'url' => null, 'file' => null];
+    if ($source === '') {
+        return $result;
+    }
+    if ($source === 'file') {
+        $path = elv_audit_external_file($dataDir);
+        if ($path === '' || !is_file($path)) {
+            $result['ok'] = false;
+            $result['error'] = 'Файл external.json не найден в папке результатов.';
+            return $result;
+        }
+        $state = elv_audit_external_file_state($path);
+        if (empty($state['ok'])) {
+            $result['ok'] = false;
+            $result['error'] = 'external.json отклонён: ' . (string)($state['error'] ?? 'ошибка');
+            return $result;
+        }
+        $result['file'] = elv_audit_norm($path);
+        return $result;
+    }
+    if (str_starts_with($source, 'url:')) {
+        $url = trim(substr($source, 4));
+        if (!elv_audit_external_allowed($url, $whitelist)) {
+            $result['ok'] = false;
+            $result['error'] = 'Внешний адрес не входит в белый список ELV_AUDIT_EXTERNAL_URLS; произвольный URL из формы запрещён.';
+            return $result;
+        }
+        $result['url'] = elv_audit_external_canonical_url($url);
+        return $result;
+    }
+    $result['ok'] = false;
+    $result['error'] = 'Неизвестный источник внешнего контура.';
+    return $result;
 }
 
 /**
@@ -483,6 +589,11 @@ function elv_audit_prepare_report(string $runPath): string
     return $payload;
 }
 
+// Только функции для дымового теста: без запуска страницы и без выхода.
+if (defined('ELV_AUDIT_LIB_ONLY')) {
+    return;
+}
+
 // ---------------------------------------------------------------------------
 // Окружение: корень сайта, инструменты, папка результатов
 // ---------------------------------------------------------------------------
@@ -553,6 +664,11 @@ foreach ($toolCandidates as $candidate) {
     if ($toolsMissing === []) {
         $toolsMissing = $missing;
     }
+}
+
+if ($toolsDir !== '') {
+    // Канонизация URL и проверка готового external.json живут в check-external.php.
+    require_once $toolsDir . '/check-external.php';
 }
 
 $dataDir = '';
@@ -769,6 +885,21 @@ if ($logged && $method === 'POST' && in_array($postDo, ['snapshot', 'report'], t
         $error = 'Папка результатов недоступна для записи.';
     } else {
         $action = ['kind' => $postDo, 'run' => (string)($_POST['run'] ?? '')];
+        if ($postDo === 'snapshot') {
+            // Внешний контур: только готовый файл или URL из белого списка,
+            // произвольный URL из формы отклоняется (SSRF).
+            $external = elv_audit_external_choice(
+                (string)($_POST['external_source'] ?? ''),
+                ELV_AUDIT_EXTERNAL_URLS,
+                $dataDir
+            );
+            if (empty($external['ok'])) {
+                $action = null;
+                $error = (string)$external['error'];
+            } else {
+                $action['external'] = $external;
+            }
+        }
     }
 }
 
@@ -893,6 +1024,11 @@ if ($action !== null) {
                 $meta['flags'][] = $flag;
             }
         }
+        if (!empty($action['external']['url'])) {
+            $meta['external'] = ['source' => 'url', 'url' => (string)$action['external']['url']];
+        } elseif (!empty($action['external']['file'])) {
+            $meta['external'] = ['source' => 'file', 'file' => basename((string)$action['external']['file'])];
+        }
     } else {
         $runName = $action['run'];
         if (!preg_match('/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d+)?$/', $runName)
@@ -955,6 +1091,13 @@ if ($action !== null) {
                         // В meta.json флаги уже записаны до запуска — второй раз не добавляем.
                         $args[] = $flag;
                     }
+                }
+                // Внешний контур: разрешённый URL (белый список) или готовый
+                // external.json из папки результатов (проверен выше).
+                if (!empty($action['external']['url'])) {
+                    $args[] = '--url=' . (string)$action['external']['url'];
+                } elseif (!empty($action['external']['file'])) {
+                    $args[] = '--external-file=' . (string)$action['external']['file'];
                 }
                 // Веб-настройки PHP (SAPI, OPcache, display_errors, сессии)
                 // собираем здесь, в веб-процессе: CLI-сборщик их не видит.
@@ -1067,6 +1210,17 @@ foreach ($runs as $run) {
     $totalSize += $run['size'];
 }
 $phpCli = $logged ? elv_audit_php_cli() : null;
+$externalAllowed = $logged ? elv_audit_external_allowed_list(ELV_AUDIT_EXTERNAL_URLS) : [];
+$externalFile = $logged ? elv_audit_external_file($dataDir) : '';
+$externalFileState = $externalFile !== '' && is_file($externalFile)
+    ? elv_audit_external_file_state($externalFile)
+    : null;
+$defaultExternalSource = '';
+if ($externalFileState !== null && !empty($externalFileState['ok'])) {
+    $defaultExternalSource = 'file';
+} elseif ($externalAllowed !== []) {
+    $defaultExternalSource = 'url:' . $externalAllowed[0];
+}
 
 elv_audit_head('Снимок и отчёт — Elv Kit');
 ?>
@@ -1116,6 +1270,24 @@ elv_audit_head('Снимок и отчёт — Elv Kit');
                     <label><input type="checkbox" name="skip_runtime"> без настроечного слоя</label>
                     <label><input type="checkbox" name="no_report"> без отчёта <span class="muted">— собрать отдельно кнопкой 2</span></label>
                 </details>
+                <?php if ($externalFileState !== null || $externalAllowed !== []): ?>
+                    <p><label for="external_source">Внешний контур</label>
+                    <select id="external_source" name="external_source">
+                        <option value="">не прикладывать</option>
+                        <?php if ($externalFileState !== null && !empty($externalFileState['ok'])): ?>
+                            <option value="file"<?= $defaultExternalSource === 'file' ? ' selected' : '' ?>>external.json из папки результатов (<?= elv_audit_h((string)($externalFileState['facts']['url'] ?? '')) ?>)</option>
+                        <?php endif; ?>
+                        <?php foreach ($externalAllowed as $allowedUrl): ?>
+                            <option value="url:<?= elv_audit_h($allowedUrl) ?>"<?= $defaultExternalSource === 'url:' . $allowedUrl ? ' selected' : '' ?>>проверить по URL: <?= elv_audit_h($allowedUrl) ?></option>
+                        <?php endforeach; ?>
+                    </select></p>
+                    <?php if ($externalFileState !== null && empty($externalFileState['ok'])): ?>
+                        <p class="muted">Файл <code><?= elv_audit_h(ELV_AUDIT_EXTERNAL_FILE) ?></code> в папке результатов отклонён: <?= elv_audit_h((string)($externalFileState['error'] ?? 'ошибка')) ?></p>
+                    <?php endif; ?>
+                    <p class="muted">URL берётся только из белого списка <code>ELV_AUDIT_EXTERNAL_URLS</code> в <code>elv-audit.php</code>. Готовый файл кладут в папку результатов командой <code>check-external.php --url=… --out=…</code>.</p>
+                <?php else: ?>
+                    <p class="muted">Внешний контур не настроен: добавьте адрес в <code>ELV_AUDIT_EXTERNAL_URLS</code> или положите готовый <code><?= elv_audit_h(ELV_AUDIT_EXTERNAL_FILE) ?></code> в папку результатов.</p>
+                <?php endif; ?>
                 <p class="muted">Если в коде найдутся секреты, снимок не упакуется: сборка секретов из веба не отключается. На стенде — запустите <code>make-snapshot.php --no-secret-check</code> в CLI.</p>
                 <p><button type="submit">Сделать снимок</button></p>
                 <p class="muted">Большой сайт собирается минутами. Не закрывайте вкладку до конца журнала.</p>

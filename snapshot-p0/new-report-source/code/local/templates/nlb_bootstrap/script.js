@@ -13,15 +13,12 @@
      * 1. Тень у «прилипшей» шапки
      * ------------------------------------------------------------------ */
     const header = doc.getElementById('siteHeader');
-    let headerScrolled = false;
     const onScrollHeader = function () {
         if (!header) return;
-        const scrolled = window.scrollY > 8;
-        if (scrolled === headerScrolled) return;
-        headerScrolled = scrolled;
-        header.classList.toggle('is-scrolled', scrolled);
+        header.classList.toggle('is-scrolled', window.scrollY > 8);
     };
     window.addEventListener('scroll', onScrollHeader, { passive: true });
+    onScrollHeader();
 
     /* ------------------------------------------------------------------
      * 2. Появление блоков при прокрутке
@@ -81,21 +78,7 @@
 
         track.addEventListener('scroll', updateButtons, { passive: true });
         window.addEventListener('resize', updateButtons);
-
-        if (prev || next) {
-            const initButtons = function () {
-                if (typeof window.requestAnimationFrame === 'function') {
-                    window.requestAnimationFrame(updateButtons);
-                } else {
-                    window.setTimeout(updateButtons, 0);
-                }
-            };
-            if (doc.readyState === 'complete') {
-                initButtons();
-            } else {
-                window.addEventListener('load', initButtons, { once: true });
-            }
-        }
+        updateButtons();
     });
 
     /* ------------------------------------------------------------------
@@ -420,13 +403,7 @@
                 button.className = 'nlb-chat__rate-btn';
                 button.setAttribute('aria-label', item.label);
                 button.setAttribute('aria-pressed', 'false');
-                const icon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                icon.setAttribute('class', 'i');
-                icon.setAttribute('aria-hidden', 'true');
-                const use = doc.createElementNS('http://www.w3.org/2000/svg', 'use');
-                use.setAttribute('href', item.icon);
-                icon.appendChild(use);
-                button.appendChild(icon);
+                button.innerHTML = '<svg class="i" aria-hidden="true"><use href="' + item.icon + '"/></svg>';
                 button.addEventListener('click', function () {
                     if (wrap.classList.contains('is-rated')) return;
                     wrap.classList.add('is-rated');
@@ -546,12 +523,7 @@
             const stick = chatNearBottom();
             const row = doc.createElement('div');
             row.className = 'nlb-chat__msg nlb-chat__msg--bot nlb-chat__typing';
-            const bubble = doc.createElement('div');
-            bubble.className = 'nlb-chat__bubble';
-            for (let i = 0; i < 3; i += 1) {
-                bubble.appendChild(doc.createElement('span'));
-            }
-            row.appendChild(bubble);
+            row.innerHTML = '<div class="nlb-chat__bubble"><span></span><span></span><span></span></div>';
             chatLog.appendChild(row);
             chatTyping = row;
             scrollChat({ stick: stick });
@@ -981,7 +953,7 @@
             hideChatTyping();
             hideChatError();
             clearChatChips();
-            chatLog.replaceChildren();
+            chatLog.innerHTML = '';
             chatLog.scrollTop = 0;
             chatInput.value = '';
             chatInput.placeholder = 'Напишите сообщение…';
@@ -1259,12 +1231,8 @@
      * ------------------------------------------------------------------ */
     const toTop = doc.querySelector('.to-top');
     if (toTop) {
-        let toTopVisible = false;
         const onScrollTop = function () {
-            const visible = window.scrollY > 480;
-            if (visible === toTopVisible) return;
-            toTopVisible = visible;
-            toTop.classList.toggle('is-visible', visible);
+            toTop.classList.toggle('is-visible', window.scrollY > 480);
         };
         window.addEventListener('scroll', onScrollTop, { passive: true });
         onScrollTop();
@@ -1400,10 +1368,6 @@
      * 8. Bootstrap-валидация форм
      * ------------------------------------------------------------------ */
     doc.querySelectorAll('form.needs-validation').forEach(function (form) {
-        /* Без JavaScript в разметке нет novalidate, поэтому пустые required-
-           поля отбивает сам браузер. Здесь проверку берёт на себя Bootstrap:
-           он показывает .was-validated вместо нативных подсказок. */
-        form.noValidate = true;
         form.addEventListener('submit', function (event) {
             if (!form.checkValidity()) {
                 event.preventDefault();
@@ -1536,15 +1500,14 @@
     };
 
     if (noticeStack) {
+        window.nlbSyncNotices();
         window.addEventListener('resize', window.nlbSyncNotices, { passive: true });
 
         if (typeof window.ResizeObserver === 'function') {
             new window.ResizeObserver(window.nlbSyncNotices).observe(noticeStack);
-        } else if (doc.readyState === 'complete') {
-            window.nlbSyncNotices();
-        } else {
-            window.addEventListener('load', window.nlbSyncNotices, { once: true });
         }
     }
 
+    // Помечаем, что JS загрузился: CSS может опираться на html.js
+    root.classList.add('js');
 })();

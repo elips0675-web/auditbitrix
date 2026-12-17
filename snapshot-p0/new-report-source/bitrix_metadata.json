@@ -1,12 +1,12 @@
 {
-    "collected_at": "2026-12-15T07:48:12+00:00",
+    "collected_at": "2026-12-17T12:08:31+00:00",
     "docroot": "/var/www/html",
-    "bitrix_version": "26.150.0",
+    "bitrix_version": "26.1200.0",
     "php_version": "8.3.36",
     "modules": [
         {
             "ID": "b24connector",
-            "VERSION": "25.0.0"
+            "VERSION": "26.0.0"
         },
         {
             "ID": "bitrix.sitecorporate",
@@ -14,19 +14,19 @@
         },
         {
             "ID": "bitrixcloud",
-            "VERSION": "25.100.0"
+            "VERSION": "26.0.0"
         },
         {
             "ID": "blog",
-            "VERSION": "26.400.0"
+            "VERSION": "26.700.0"
         },
         {
             "ID": "clouds",
-            "VERSION": "25.100.0"
+            "VERSION": "26.200.0"
         },
         {
             "ID": "fileman",
-            "VERSION": "25.200.200"
+            "VERSION": "26.100.0"
         },
         {
             "ID": "form",
@@ -34,7 +34,7 @@
         },
         {
             "ID": "forum",
-            "VERSION": "26.0.0"
+            "VERSION": "26.200.0"
         },
         {
             "ID": "highloadblock",
@@ -42,31 +42,31 @@
         },
         {
             "ID": "iblock",
-            "VERSION": "25.300.0"
-        },
-        {
-            "ID": "landing",
-            "VERSION": "26.200.0"
-        },
-        {
-            "ID": "location",
             "VERSION": "25.400.0"
         },
         {
+            "ID": "landing",
+            "VERSION": "26.500.0"
+        },
+        {
+            "ID": "location",
+            "VERSION": "26.700.0"
+        },
+        {
             "ID": "main",
-            "VERSION": "26.150.0"
+            "VERSION": "26.1200.0"
         },
         {
             "ID": "messageservice",
-            "VERSION": "25.200.100"
+            "VERSION": "26.200.0"
         },
         {
             "ID": "mobileapp",
-            "VERSION": "25.0.100"
+            "VERSION": "25.100.0"
         },
         {
             "ID": "perfmon",
-            "VERSION": "25.300.0"
+            "VERSION": "26.100.0"
         },
         {
             "ID": "photogallery",
@@ -74,23 +74,23 @@
         },
         {
             "ID": "rest",
-            "VERSION": "26.0.0"
+            "VERSION": "26.1500.0"
         },
         {
             "ID": "search",
-            "VERSION": "25.200.0"
+            "VERSION": "26.100.0"
         },
         {
             "ID": "security",
-            "VERSION": "25.0.0"
+            "VERSION": "26.300.0"
         },
         {
             "ID": "seo",
-            "VERSION": "25.100.400"
+            "VERSION": "26.100.0"
         },
         {
             "ID": "socialservices",
-            "VERSION": "26.0.0"
+            "VERSION": "26.400.0"
         },
         {
             "ID": "subscribe",
@@ -98,15 +98,15 @@
         },
         {
             "ID": "translate",
-            "VERSION": "25.100.0"
+            "VERSION": "26.100.100"
         },
         {
             "ID": "ui",
-            "VERSION": "26.150.0"
+            "VERSION": "26.1000.0"
         },
         {
             "ID": "vote",
-            "VERSION": "26.0.0"
+            "VERSION": "26.500.0"
         }
     ],
     "iblock_types": [

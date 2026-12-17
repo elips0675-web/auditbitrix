@@ -1,8 +1,8 @@
 {
     "format": "elv-bitrix-runtime/2",
-    "collected_at": "2026-12-15T07:48:12+00:00",
+    "collected_at": "2026-12-17T12:08:32+00:00",
     "docroot": "/var/www/html",
-    "bitrix_version": "26.150.0",
+    "bitrix_version": "26.1200.0",
     "sites": [
         {
             "LID": "s1",
@@ -15,7 +15,7 @@
             "ACTIVE_TEMPLATE": "nlb_bootstrap",
             "TEMPLATES": [
                 {
-                    "ID": 1,
+                    "ID": 2,
                     "TEMPLATE": "nlb_bootstrap",
                     "SORT": 1,
                     "CONDITION": null
@@ -26,19 +26,18 @@
     "options": {
         "total_by_module": {
             "blog": 1,
-            "fileman": 2,
+            "fileman": 1,
             "forum": 1,
             "landing": 1,
             "location": 1,
-            "main": 59,
+            "main": 55,
             "main_sec": 2,
-            "messageservice": 2,
-            "perfmon": 17,
-            "rest": 2,
+            "messageservice": 1,
+            "rest": 4,
             "search": 2,
-            "security": 4,
-            "socialservices": 1,
-            "vote": 2
+            "security": 2,
+            "socialservices": 6,
+            "vote": 3
         },
         "items": [
             {
@@ -79,22 +78,12 @@
             {
                 "MODULE_ID": "main_sec",
                 "NAME": "sec_actualize_vendor_notifications",
-                "VALUE": "1797269913"
+                "VALUE": "1797506949"
             },
             {
                 "MODULE_ID": "main_sec",
                 "NAME": "wwall_actualize_rules",
-                "VALUE": "1797313144"
-            },
-            {
-                "MODULE_ID": "security",
-                "NAME": "antivirus_action",
-                "VALUE": "notify_only"
-            },
-            {
-                "MODULE_ID": "security",
-                "NAME": "antivirus_timeout",
-                "VALUE": "10"
+                "VALUE": "1797506950"
             }
         ],
         "known_absent": [
@@ -129,6 +118,8 @@
             "security.otp_allow_recovery_codes",
             "security.otp_mandatory_using",
             "security.otp_default_algo",
+            "security.antivirus_action",
+            "security.antivirus_timeout",
             "security.session",
             "security.redirect_action",
             "security.redirect_log",
@@ -161,6 +152,12 @@
                 "ok": true
             },
             {
+                "key": "otp_allow_recovery_codes",
+                "label": "Резервные коды 2FA разрешены",
+                "value": "N",
+                "ok": false
+            },
+            {
                 "key": "otp_enabled",
                 "label": "Двухфакторная авторизация включена",
                 "value": "N",
@@ -169,12 +166,6 @@
             {
                 "key": "otp_mandatory_using",
                 "label": "2FA обязательна для админов",
-                "value": "N",
-                "ok": false
-            },
-            {
-                "key": "otp_allow_recovery_codes",
-                "label": "Резервные коды 2FA разрешены",
                 "value": "N",
                 "ok": false
             },
@@ -313,7 +304,7 @@
             "redirect_sid_set": true,
             "ipcheck_disable_file_set": true,
             "admin_lid_set": true,
-            "signer_default_key_set": true
+            "signer_default_key_set": false
         },
         "defaulted": [
             "security.filter_action",
@@ -326,6 +317,8 @@
             "security.otp_allow_recovery_codes",
             "security.otp_mandatory_using",
             "security.otp_default_algo",
+            "security.antivirus_action",
+            "security.antivirus_timeout",
             "security.session",
             "security.redirect_action",
             "security.redirect_log",
@@ -376,7 +369,7 @@
             "users_with_2fa": 0,
             "recovery_codes": 0,
             "antivirus_findings": 0,
-            "sitecheck_results": 2,
+            "sitecheck_results": 0,
             "xscan_results": 0,
             "users_total": 1,
             "users_active": 1,
@@ -397,7 +390,7 @@
     "cache": {
         "optimize_css_files": "Y",
         "optimize_js_files": "Y",
-        "agents_use_crontab": null,
+        "agents_use_crontab": "N",
         "notes": [
             "cache.type и session.* берутся из bitrix/.settings.php — в разделе settings_php видно, какие секции заданы",
             "композитный кеш включается настройками сайта/компонентов и в b_option не хранится"
@@ -405,8 +398,8 @@
     },
     "robots": {
         "present": true,
-        "bytes": 656,
-        "sha256": "ef7de88defbc1fb6c853f7ebda1ab7a799f5d2c3e1a29e244027331e9bbafcf3",
+        "bytes": 677,
+        "sha256": "b4e8ed9c966e97fb7e75074f911b405d9698f39f20923fa71fc754d83369eaa5",
         "lines": 19,
         "comments": 5,
         "user_agents": [
@@ -431,7 +424,33 @@
         ],
         "host": [],
         "clean_param": 1,
+        "groups": [
+            {
+                "user_agents": [
+                    "*"
+                ],
+                "allow": [
+                    "/"
+                ],
+                "disallow": [
+                    "/bitrix/",
+                    "/db/",
+                    "/tools/",
+                    "/search/",
+                    "/auth/",
+                    "/personal/",
+                    "/*?section=",
+                    "/*?past=",
+                    "/*?PAGEN"
+                ],
+                "blocks_all": false
+            }
+        ],
+        "primary_user_agents": [
+            "*"
+        ],
         "blocks_all": false,
+        "blocks_all_bots": 0,
         "closes_admin": true,
         "closes_service": true,
         "closes_dynamic": true
@@ -454,8 +473,8 @@
         "root": {
             "file": ".htaccess",
             "present": true,
-            "bytes": 825,
-            "sha256": "0371b0c0bf3de7eba3219433fd6252f2a54d94f41cd587d844d4f6845ac5b2e1",
+            "bytes": 855,
+            "sha256": "271cc5bc83a0da25039be807498f6474e10525275a668e5867369eeb720834b9",
             "php_disabled": false,
             "deny_all": false,
             "no_indexes": true,
@@ -463,13 +482,13 @@
             "https_redirect": false,
             "rewrite_rules": 2,
             "headers": [],
-            "content": "Options -Indexes\nErrorDocument 404 /404.php\n\n<IfModule mod_rewrite.c>\n\tOptions +FollowSymLinks\n\tRewriteEngine On\n\tRewriteCond %{REQUEST_FILENAME} !-f\n\tRewriteCond %{REQUEST_FILENAME} !-l\n\tRewriteCond %{REQUEST_FILENAME} !-d\n\tRewriteCond %{REQUEST_FILENAME} !/bitrix/urlrewrite.php$\n\tRewriteRule ^(.*)$ /bitrix/urlrewrite.php [L]\n\tRewriteRule .* - [E=REMOTE_USER:%{HTTP:Authorization}]\n</IfModule>\n\n<IfModule mod_dir.c>\n\tDirectoryIndex index.php index.html\n</IfModule>\n\n<IfModule mod_negotiation.c>\n\tOptions -MultiViews\n</IfModule>\n\n<IfModule mod_expires.c>\n\tExpiresActive on\n\tExpiresByType image/jpeg \"access plus 3 day\"\n\tExpiresByType image/gif \"access plus 3 day\"\n\tExpiresByType image/png \"access plus 3 day\"\n\tExpiresByType text/css \"access plus 3 day\"\n\tExpiresByType application/javascript \"access plus 3 day\"\n</IfModule>\n"
+            "content": "Options -Indexes\r\nErrorDocument 404 /404.php\r\n\r\n<IfModule mod_rewrite.c>\r\n\tOptions +FollowSymLinks\r\n\tRewriteEngine On\r\n\tRewriteCond %{REQUEST_FILENAME} !-f\r\n\tRewriteCond %{REQUEST_FILENAME} !-l\r\n\tRewriteCond %{REQUEST_FILENAME} !-d\r\n\tRewriteCond %{REQUEST_FILENAME} !/bitrix/urlrewrite.php$\r\n\tRewriteRule ^(.*)$ /bitrix/urlrewrite.php [L]\r\n\tRewriteRule .* - [E=REMOTE_USER:%{HTTP:Authorization}]\r\n</IfModule>\r\n\r\n<IfModule mod_dir.c>\r\n\tDirectoryIndex index.php index.html\r\n</IfModule>\r\n\r\n<IfModule mod_negotiation.c>\r\n\tOptions -MultiViews\r\n</IfModule>\r\n\r\n<IfModule mod_expires.c>\r\n\tExpiresActive on\r\n\tExpiresByType image/jpeg \"access plus 3 day\"\r\n\tExpiresByType image/gif \"access plus 3 day\"\r\n\tExpiresByType image/png \"access plus 3 day\"\r\n\tExpiresByType text/css \"access plus 3 day\"\r\n\tExpiresByType application/javascript \"access plus 3 day\"\r\n</IfModule>\r\n"
         },
         "upload": {
             "file": "upload/.htaccess",
             "present": true,
-            "bytes": 271,
-            "sha256": "3a05b5de9432121338661c2282f1bbe163e0bd7e71bd077eff5d4cd73037a11a",
+            "bytes": 280,
+            "sha256": "b594707ee860180230d67ba39e6d2da7ff3888a89c727b37032fa66f7d3f4b14",
             "php_disabled": true,
             "deny_all": false,
             "no_indexes": false,
@@ -477,7 +496,7 @@
             "https_redirect": false,
             "rewrite_rules": 0,
             "headers": [],
-            "content": "<IfModule mod_mime.c>\n\t<Files ~ \\.(php|php3|php4|php5|php6|php7|phtm|phtml|pl|asp|aspx|cgi|dll|exe|shtm|shtml|fcg|fcgi|fpl|asmx|pht|py|psp|rb|var)>\n\t\tSetHandler text/plain\n\t\tForceType text/plain\n\t</Files>\n</IfModule>\n<IfModule mod_php.c>\n\tphp_flag engine off\n</IfModule>\n"
+            "content": "<IfModule mod_mime.c>\r\n\t<Files ~ \\.(php|php3|php4|php5|php6|php7|phtm|phtml|pl|asp|aspx|cgi|dll|exe|shtm|shtml|fcg|fcgi|fpl|asmx|pht|py|psp|rb|var)>\r\n\t\tSetHandler text/plain\r\n\t\tForceType text/plain\r\n\t</Files>\r\n</IfModule>\r\n<IfModule mod_php.c>\r\n\tphp_flag engine off\r\n</IfModule>\r\n"
         },
         "bitrix": {
             "file": "bitrix/.htaccess",
@@ -535,22 +554,331 @@
             "crypto.crypto_key"
         ]
     },
+    "dbconn": {
+        "present": true,
+        "file": "bitrix/php_interface/dbconn.php",
+        "constants": [
+            {
+                "name": "BX_FILE_PERMISSIONS",
+                "literal": "0644",
+                "value": 420
+            }
+        ]
+    },
+    "db": {
+        "size": {
+            "available": true,
+            "database": "bitrix",
+            "tables": 457,
+            "rows_approx": 8369,
+            "data_bytes": 8863744,
+            "index_bytes": 9994240,
+            "total_bytes": 18857984,
+            "top": [
+                {
+                    "name": "b_location_area",
+                    "engine": "InnoDB",
+                    "rows": 6,
+                    "data_bytes": 442368,
+                    "index_bytes": 16384,
+                    "total_bytes": 458752
+                },
+                {
+                    "name": "b_search_content_stem",
+                    "engine": "InnoDB",
+                    "rows": 2461,
+                    "data_bytes": 163840,
+                    "index_bytes": 131072,
+                    "total_bytes": 294912
+                },
+                {
+                    "name": "b_iblock_element",
+                    "engine": "InnoDB",
+                    "rows": 91,
+                    "data_bytes": 163840,
+                    "index_bytes": 81920,
+                    "total_bytes": 245760
+                },
+                {
+                    "name": "b_rest_free_app",
+                    "engine": "InnoDB",
+                    "rows": 1621,
+                    "data_bytes": 131072,
+                    "index_bytes": 114688,
+                    "total_bytes": 245760
+                },
+                {
+                    "name": "b_forum_message",
+                    "engine": "InnoDB",
+                    "rows": 0,
+                    "data_bytes": 16384,
+                    "index_bytes": 180224,
+                    "total_bytes": 196608
+                },
+                {
+                    "name": "b_forum_topic",
+                    "engine": "InnoDB",
+                    "rows": 0,
+                    "data_bytes": 16384,
+                    "index_bytes": 180224,
+                    "total_bytes": 196608
+                },
+                {
+                    "name": "b_landing",
+                    "engine": "InnoDB",
+                    "rows": 0,
+                    "data_bytes": 16384,
+                    "index_bytes": 163840,
+                    "total_bytes": 180224
+                },
+                {
+                    "name": "b_rating_vote",
+                    "engine": "InnoDB",
+                    "rows": 0,
+                    "data_bytes": 16384,
+                    "index_bytes": 147456,
+                    "total_bytes": 163840
+                },
+                {
+                    "name": "b_search_content",
+                    "engine": "InnoDB",
+                    "rows": 103,
+                    "data_bytes": 114688,
+                    "index_bytes": 49152,
+                    "total_bytes": 163840
+                },
+                {
+                    "name": "b_module_to_module",
+                    "engine": "InnoDB",
+                    "rows": 326,
+                    "data_bytes": 81920,
+                    "index_bytes": 65536,
+                    "total_bytes": 147456
+                }
+            ]
+        },
+        "event_queue": {
+            "present": true,
+            "total": 0,
+            "pending": 0,
+            "stuck": 0,
+            "older_than_hours": 24,
+            "oldest_pending": null
+        },
+        "admins": {
+            "available": true,
+            "admins": 1,
+            "never_logged_in": [
+                1
+            ],
+            "stale": [],
+            "stale_days": 180
+        },
+        "variables": {
+            "available": true,
+            "variables": {
+                "character_set_server": "utf8mb4",
+                "collation_server": "utf8mb4_unicode_ci",
+                "innodb_buffer_pool_size": "134217728",
+                "join_buffer_size": "262144",
+                "key_buffer_size": "8388608",
+                "long_query_time": "10.000000",
+                "max_allowed_packet": "67108864",
+                "max_connections": "151",
+                "max_heap_table_size": "16777216",
+                "slow_query_log": "OFF",
+                "sort_buffer_size": "262144",
+                "sql_mode": "",
+                "tmp_table_size": "16777216",
+                "version": "8.4.11",
+                "wait_timeout": "28800"
+            },
+            "innodb_buffer_pool_bytes": 134217728,
+            "key_buffer_bytes": 8388608,
+            "slow_query_log": false,
+            "long_query_time": 10,
+            "max_connections": 151,
+            "sql_mode": "",
+            "error": null
+        }
+    },
+    "tree": {
+        "exposed": {
+            "checked": [
+                ".git",
+                ".svn",
+                ".hg",
+                ".bzr",
+                ".env"
+            ],
+            "found": [],
+            "closed_by_htaccess": false,
+            "htaccess_bytes": 855
+        },
+        "code": {
+            "present": true,
+            "scanned": 24,
+            "files_with_hits": 1,
+            "matches": [
+                {
+                    "path": "local/php_interface/include/nlb_push.php",
+                    "tokens": {
+                        "base64_decode": 1
+                    }
+                }
+            ],
+            "skipped_large": 0,
+            "truncated": false
+        },
+        "init": [
+            {
+                "file": "local/php_interface/init.php",
+                "present": true,
+                "bytes": 1038,
+                "lines": 26,
+                "includes": 12,
+                "sha256": "15d18c4a4368b81d009c432d226b356eb8ad5557762290dff49f826e2dde3338"
+            },
+            {
+                "file": "bitrix/php_interface/init.php",
+                "present": false,
+                "bytes": 0,
+                "lines": 0,
+                "includes": 0,
+                "sha256": null
+            }
+        ],
+        "hygiene": {
+            "world_writable": [
+                ".access.php",
+                ".bottom.menu.php",
+                ".htaccess",
+                ".section.php",
+                ".top.menu.php",
+                "404.php",
+                "about",
+                "api",
+                "auth",
+                "bitrix",
+                "books",
+                "collections",
+                "contacts",
+                "db",
+                "demo",
+                "events",
+                "favicon.ico",
+                "feedback",
+                "index.php",
+                "install.config",
+                "local",
+                "manifest.webmanifest",
+                "menu",
+                "news",
+                "offline.html",
+                "personal",
+                "preview",
+                "printing",
+                "privacy",
+                "readme.html",
+                "robots.txt",
+                "rules",
+                "search",
+                "services",
+                "sitemap",
+                "sitemap.php",
+                "subscribe",
+                "sw.js",
+                "terms",
+                "tools",
+                "upload",
+                "urlrewrite.php",
+                "upload/.htaccess",
+                "upload/iblock",
+                "local/ajax",
+                "local/php_interface",
+                "local/templates",
+                "bitrix/.config.php",
+                "bitrix/images",
+                "bitrix/legal"
+            ],
+            "world_writable_truncated": true,
+            "dumps": [],
+            "dumps_truncated": false,
+            "cache": {
+                "bitrix/cache": {
+                    "bytes": 386352,
+                    "files": 18,
+                    "truncated": false
+                },
+                "bitrix/managed_cache": {
+                    "bytes": 291363,
+                    "files": 152,
+                    "truncated": false
+                }
+            },
+            "cache_total_bytes": 677715,
+            "disk_free_bytes": 176672206848,
+            "disk_total_bytes": 366999498752,
+            "disk_free_percent": 48.1
+        }
+    },
+    "php": {
+        "sapi": "apache2handler",
+        "version": "8.3.36",
+        "version_id": 80336,
+        "is_web": true,
+        "opcache": {
+            "available": true,
+            "enabled": true,
+            "memory_used_bytes": 10306320,
+            "memory_free_bytes": 258129136,
+            "wasted_percentage": 0,
+            "hit_rate": null
+        },
+        "display_errors": "",
+        "session": {
+            "save_path": "",
+            "cookie_httponly": true,
+            "cookie_secure": false,
+            "use_only_cookies": true,
+            "use_strict_mode": true
+        }
+    },
+    "core": {
+        "version": "26.1200.0",
+        "date": "2026-10-28",
+        "age_days": 50,
+        "source": "SM_VERSION_DATE",
+        "hashes": {
+            "files": {
+                "bitrix/modules/main/classes/general/version.php": "56faaa23751741fb2fe546c4281e8a17a63ef78a32f02c17aa1c128cb0d04300",
+                "bitrix/modules/main/include.php": "a9edff6612376b03060666d9cc2d35ea0dfd1c8d2ac4b34a3269dc2686184338",
+                "bitrix/modules/main/classes/general/main.php": "1fd6ee005d5e2d1a147681d68b5371f4d70e6b7fc1252a3661e0b56d329aad3c",
+                "bitrix/modules/main/tools.php": "449e78db2f1c86735efa8311c5d895cf32100eb3a4186537a4b6079f47c3527a",
+                "bitrix/modules/main/classes/general/module.php": "fb0ec316f275ac3d1d0e30c1a7c46db377fb2190a9ba7145f7bc4c9040362ef3",
+                "bitrix/php_interface/dbconn.php": "c79da8e35f9337744efe9f9e450b95c1e716a4d8ea4ea2e7859e658efeb32860"
+            },
+            "collected": 6,
+            "missing": []
+        }
+    },
     "agents": {
-        "total": 40,
-        "active": 40,
+        "total": 44,
+        "active": 44,
         "by_module": {
-            "clouds": 1,
+            "clouds": 2,
             "forum": 2,
             "landing": 4,
             "location": 1,
-            "main": 11,
+            "main": 12,
             "messageservice": 2,
-            "rest": 10,
+            "rest": 11,
             "search": 2,
             "security": 2,
             "seo": 3,
             "subscribe": 1,
-            "ui": 1
+            "ui": 1,
+            "vote": 1
         },
         "items": [
             {
@@ -559,10 +887,21 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "CCloudStorage::CleanUp();"
+            },
+            {
+                "ID": 48,
+                "MODULE_ID": "clouds",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 3600,
+                "NEXT_EXEC": "2027-02-13 13:13:21",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "CCloudStorage::ResizeImageCleanAgent();"
             },
             {
                 "ID": 13,
@@ -570,7 +909,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "CForumStat::CleanUp();"
@@ -581,7 +920,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "CForumFiles::CleanUp();"
@@ -592,7 +931,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 7200,
-                "NEXT_EXEC": "2026-12-15 12:40:02",
+                "NEXT_EXEC": "2026-12-17 16:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Landing\\Agent::clearRecycle();"
@@ -603,7 +942,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 3600,
-                "NEXT_EXEC": "2026-12-15 11:40:02",
+                "NEXT_EXEC": "2026-12-17 15:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Landing\\Agent::clearFiles(30);"
@@ -614,7 +953,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:37",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Landing\\Agent::sendRestStatistic();"
@@ -625,7 +964,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:37",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Landing\\Agent::clearTempFiles();"
@@ -636,7 +975,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Location\\Infrastructure\\Service\\RecentAddressesService::cleanUp();"
@@ -647,10 +986,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 3600,
-                "NEXT_EXEC": "2026-12-15 11:40:02",
+                "NEXT_EXEC": "2026-12-17 15:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CCaptchaAgent::DeleteOldCaptcha(3600);"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CCaptchaAgent\",\"DeleteOldCaptcha\"],\"arguments\":[3600]}"
             },
             {
                 "ID": 2,
@@ -658,10 +997,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CSiteCheckerTest::CommonTest();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CSiteCheckerTest\",\"CommonTest\"],\"arguments\":[]}"
             },
             {
                 "ID": 3,
@@ -669,10 +1008,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CEvent::CleanUpAgent();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CEvent\",\"CleanUpAgent\"],\"arguments\":[]}"
             },
             {
                 "ID": 4,
@@ -680,10 +1019,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CUser::CleanUpHitAuthAgent();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CUser\",\"CleanUpHitAuthAgent\"],\"arguments\":[]}"
             },
             {
                 "ID": 5,
@@ -691,10 +1030,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CUndo::CleanUpOld();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CUndo\",\"CleanUpOld\"],\"arguments\":[]}"
             },
             {
                 "ID": 6,
@@ -702,10 +1041,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CUserCounter::DeleteOld();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CUserCounter\",\"DeleteOld\"],\"arguments\":[]}"
             },
             {
                 "ID": 7,
@@ -713,10 +1052,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "\\Bitrix\\Main\\UI\\Viewer\\FilePreviewTable::deleteOldAgent(22, 20);"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"Bitrix\\\\Main\\\\UI\\\\Viewer\\\\FilePreviewTable\",\"deleteOldAgent\"],\"arguments\":[22,20]}"
             },
             {
                 "ID": 8,
@@ -724,10 +1063,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CUser::AuthActionsCleanUpAgent();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CUser\",\"AuthActionsCleanUpAgent\"],\"arguments\":[]}"
             },
             {
                 "ID": 9,
@@ -735,10 +1074,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CUser::CleanUpAgent();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CUser\",\"CleanUpAgent\"],\"arguments\":[]}"
             },
             {
                 "ID": 10,
@@ -746,10 +1085,10 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CUser::DeactivateAgent();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CUser\",\"DeactivateAgent\"],\"arguments\":[]}"
             },
             {
                 "ID": 11,
@@ -757,10 +1096,21 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:36",
+                "NEXT_EXEC": "2026-12-18 14:29:13",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
-                "NAME": "CEventLog::CleanUpAgent();"
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"CEventLog\",\"CleanUpAgent\"],\"arguments\":[]}"
+            },
+            {
+                "ID": 46,
+                "MODULE_ID": "main",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-18 04:35:00",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"Bitrix\\\\Main\\\\UI\\\\EntitySelector\\\\EntityUsageCleanupAgent\",\"run\"],\"arguments\":[]}"
             },
             {
                 "ID": 21,
@@ -768,7 +1118,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "Y",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 00:00:00",
+                "NEXT_EXEC": "2026-12-18 00:00:00",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\MessageService\\Queue::cleanUpAgent();"
@@ -779,7 +1129,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "Y",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 00:00:00",
+                "NEXT_EXEC": "2026-12-18 00:00:00",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\MessageService\\IncomingMessage::cleanUpAgent();"
@@ -790,7 +1140,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:12",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Rest\\Marketplace\\Client::getNumUpdates();"
@@ -801,7 +1151,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\EventOfflineTable::cleanProcessAgent();"
@@ -812,7 +1162,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\LogTable::cleanUpAgent();"
@@ -823,7 +1173,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\Configuration\\Helper::sendStatisticAgent();"
@@ -834,7 +1184,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 3600,
-                "NEXT_EXEC": "2026-12-15 11:40:02",
+                "NEXT_EXEC": "2026-12-17 15:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\UsageStatTable::sendAgent();"
@@ -845,7 +1195,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 3600,
-                "NEXT_EXEC": "2026-12-15 11:40:02",
+                "NEXT_EXEC": "2026-12-17 15:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\UsageStatTable::cleanUpAgent();"
@@ -856,7 +1206,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\Marketplace\\Notification::checkAgent();"
@@ -867,7 +1217,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:11",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\Marketplace\\Immune::load();"
@@ -878,7 +1228,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:12",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\Configuration\\Structure::clearContentAgent();"
@@ -889,10 +1239,21 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 604800,
-                "NEXT_EXEC": "2026-12-17 08:54:05",
+                "NEXT_EXEC": "2026-12-22 13:35:22",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\Rest\\Helper::recoveryAgents();"
+            },
+            {
+                "ID": 49,
+                "MODULE_ID": "rest",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 86400,
+                "NEXT_EXEC": "2026-12-18 14:29:12",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "\\Bitrix\\Rest\\Infrastructure\\Agent\\DeferredBatch\\Cleanup::execute();"
             },
             {
                 "ID": 33,
@@ -900,7 +1261,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:37",
+                "NEXT_EXEC": "2026-12-18 14:29:14",
                 "SORT": 10,
                 "RETRY_COUNT": 0,
                 "NAME": "CSearchSuggest::CleanUpAgent();"
@@ -911,7 +1272,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:37",
+                "NEXT_EXEC": "2026-12-18 14:29:14",
                 "SORT": 10,
                 "RETRY_COUNT": 0,
                 "NAME": "CSearchStatistic::CleanUpAgent();"
@@ -922,7 +1283,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 1800,
-                "NEXT_EXEC": "2026-12-15 11:10:02",
+                "NEXT_EXEC": "2026-12-17 15:31:23",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "CSecuritySession::CleanUpAgent();"
@@ -933,7 +1294,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 3600,
-                "NEXT_EXEC": "2026-12-15 11:40:02",
+                "NEXT_EXEC": "2026-12-17 15:29:12",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "CSecurityIPRule::CleanUpAgent();"
@@ -944,7 +1305,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 3600,
-                "NEXT_EXEC": "2026-12-15 11:40:02",
+                "NEXT_EXEC": "2026-12-17 15:29:12",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Seo\\Engine\\YandexDirect::updateAgent();"
@@ -955,7 +1316,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 20:38:35",
+                "NEXT_EXEC": "2026-12-18 14:29:12",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Seo\\Adv\\LogTable::clean();"
@@ -966,7 +1327,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 3600,
-                "NEXT_EXEC": "2026-12-15 11:40:02",
+                "NEXT_EXEC": "2026-12-17 15:29:12",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "Bitrix\\Seo\\Adv\\Auto::checkQuantityAgent();"
@@ -977,7 +1338,7 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "Y",
                 "AGENT_INTERVAL": 86400,
-                "NEXT_EXEC": "2026-12-15 03:00:00",
+                "NEXT_EXEC": "2026-12-18 03:00:00",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "CSubscription::CleanUp();"
@@ -988,15 +1349,26 @@
                 "ACTIVE": "Y",
                 "IS_PERIOD": "N",
                 "AGENT_INTERVAL": 1800,
-                "NEXT_EXEC": "2026-12-15 11:10:02",
+                "NEXT_EXEC": "2026-12-17 15:31:24",
                 "SORT": 100,
                 "RETRY_COUNT": 0,
                 "NAME": "\\Bitrix\\UI\\FileUploader\\TempFileAgent::clearOldRecords();"
+            },
+            {
+                "ID": 53,
+                "MODULE_ID": "vote",
+                "ACTIVE": "Y",
+                "IS_PERIOD": "N",
+                "AGENT_INTERVAL": 60,
+                "NEXT_EXEC": "2026-12-17 15:08:02",
+                "SORT": 100,
+                "RETRY_COUNT": 0,
+                "NAME": "{\"type\":\"agent.callback.v1\",\"callback\":[\"Bitrix\\\\Vote\\\\Integration\\\\Im\\\\PollLifecycleDeliveryAgent\",\"run\"],\"arguments\":[]}"
             }
         ]
     },
     "events": {
-        "total": 348,
+        "total": 352,
         "by_from_module": {
             "ai": 4,
             "bitrix24": 2,
@@ -1012,15 +1384,15 @@
             "iblock": 29,
             "im": 9,
             "imconnector": 2,
-            "intranet": 1,
+            "intranet": 2,
             "landing": 1,
             "mail": 3,
-            "main": 164,
+            "main": 166,
             "mobile": 2,
             "mobileapp": 1,
             "perfmon": 9,
             "pull": 1,
-            "rest": 36,
+            "rest": 37,
             "sale": 10,
             "search": 5,
             "sender": 4,
@@ -1107,6 +1479,38 @@
                 "FROM_MODULE_ID": "clouds",
                 "MESSAGE_ID": "OnGetStorageService",
                 "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_HotBox",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_AmazonS3",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_GoogleStorage",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
+                "TO_CLASS": "CCloudStorageService_OpenStackStorage",
+                "TO_METHOD": "GetObjectInstance",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "clouds",
+                "MESSAGE_ID": "OnGetStorageService",
+                "TO_MODULE_ID": "clouds",
                 "TO_CLASS": "CCloudStorageService_S3",
                 "TO_METHOD": "GetObjectInstance",
                 "SORT": 100
@@ -1123,23 +1527,7 @@
                 "FROM_MODULE_ID": "clouds",
                 "MESSAGE_ID": "OnGetStorageService",
                 "TO_MODULE_ID": "clouds",
-                "TO_CLASS": "CCloudStorageService_HotBox",
-                "TO_METHOD": "GetObjectInstance",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "clouds",
-                "MESSAGE_ID": "OnGetStorageService",
-                "TO_MODULE_ID": "clouds",
-                "TO_CLASS": "CCloudStorageService_Selectel_S3",
-                "TO_METHOD": "GetObjectInstance",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "clouds",
-                "MESSAGE_ID": "OnGetStorageService",
-                "TO_MODULE_ID": "clouds",
-                "TO_CLASS": "CCloudStorageService_Selectel",
+                "TO_CLASS": "CCloudStorageService_RackSpaceCloudFiles",
                 "TO_METHOD": "GetObjectInstance",
                 "SORT": 100
             },
@@ -1155,7 +1543,7 @@
                 "FROM_MODULE_ID": "clouds",
                 "MESSAGE_ID": "OnGetStorageService",
                 "TO_MODULE_ID": "clouds",
-                "TO_CLASS": "CCloudStorageService_RackSpaceCloudFiles",
+                "TO_CLASS": "CCloudStorageService_Selectel",
                 "TO_METHOD": "GetObjectInstance",
                 "SORT": 100
             },
@@ -1163,23 +1551,7 @@
                 "FROM_MODULE_ID": "clouds",
                 "MESSAGE_ID": "OnGetStorageService",
                 "TO_MODULE_ID": "clouds",
-                "TO_CLASS": "CCloudStorageService_OpenStackStorage",
-                "TO_METHOD": "GetObjectInstance",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "clouds",
-                "MESSAGE_ID": "OnGetStorageService",
-                "TO_MODULE_ID": "clouds",
-                "TO_CLASS": "CCloudStorageService_GoogleStorage",
-                "TO_METHOD": "GetObjectInstance",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "clouds",
-                "MESSAGE_ID": "OnGetStorageService",
-                "TO_MODULE_ID": "clouds",
-                "TO_CLASS": "CCloudStorageService_AmazonS3",
+                "TO_CLASS": "CCloudStorageService_Selectel_S3",
                 "TO_METHOD": "GetObjectInstance",
                 "SORT": 100
             },
@@ -1451,6 +1823,14 @@
                 "FROM_MODULE_ID": "iblock",
                 "MESSAGE_ID": "OnIBlockPropertyBuildList",
                 "TO_MODULE_ID": "fileman",
+                "TO_CLASS": "CIBlockPropertyMapGoogle",
+                "TO_METHOD": "GetUserTypeDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "iblock",
+                "MESSAGE_ID": "OnIBlockPropertyBuildList",
+                "TO_MODULE_ID": "fileman",
                 "TO_CLASS": "CIBlockPropertyVideo",
                 "TO_METHOD": "GetUserTypeDescription",
                 "SORT": 100
@@ -1460,14 +1840,6 @@
                 "MESSAGE_ID": "OnIBlockPropertyBuildList",
                 "TO_MODULE_ID": "fileman",
                 "TO_CLASS": "CIBlockPropertyMapYandex",
-                "TO_METHOD": "GetUserTypeDescription",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "iblock",
-                "MESSAGE_ID": "OnIBlockPropertyBuildList",
-                "TO_MODULE_ID": "fileman",
-                "TO_CLASS": "CIBlockPropertyMapGoogle",
                 "TO_METHOD": "GetUserTypeDescription",
                 "SORT": 100
             },
@@ -1563,7 +1935,7 @@
                 "FROM_MODULE_ID": "iblock",
                 "MESSAGE_ID": "OnIBlockPropertyBuildList",
                 "TO_MODULE_ID": "main",
-                "TO_CLASS": "CIBlockPropertyTopicID",
+                "TO_CLASS": "CIBlockPropertyUserID",
                 "TO_METHOD": "GetUserTypeDescription",
                 "SORT": 100
             },
@@ -1571,7 +1943,7 @@
                 "FROM_MODULE_ID": "iblock",
                 "MESSAGE_ID": "OnIBlockPropertyBuildList",
                 "TO_MODULE_ID": "main",
-                "TO_CLASS": "CIBlockPropertyUserID",
+                "TO_CLASS": "CIBlockPropertyTopicID",
                 "TO_METHOD": "GetUserTypeDescription",
                 "SORT": 100
             },
@@ -1669,6 +2041,14 @@
                 "TO_MODULE_ID": "landing",
                 "TO_CLASS": "\\Bitrix\\Landing\\Connector\\Intranet",
                 "TO_METHOD": "onBuildBindingMenu",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "intranet",
+                "MESSAGE_ID": "onSettingsProvidersCollect",
+                "TO_MODULE_ID": "landing",
+                "TO_CLASS": "Bitrix\\Landing\\Vibe\\Integration\\Intranet\\EventHandler",
+                "TO_METHOD": "onSettingsProvidersCollect",
                 "SORT": 100
             },
             {
@@ -1809,14 +2189,6 @@
             },
             {
                 "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnAfterEpilog",
-                "TO_MODULE_ID": "security",
-                "TO_CLASS": "CSecurityAntiVirus",
-                "TO_METHOD": "OnAfterEpilog",
-                "SORT": 10001
-            },
-            {
-                "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnAfterFileDeleteDuplicate",
                 "TO_MODULE_ID": "clouds",
                 "TO_CLASS": "CCloudStorage",
@@ -1851,6 +2223,14 @@
                 "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnAfterRegisterModule",
                 "TO_MODULE_ID": "main",
+                "TO_CLASS": "blog",
+                "TO_METHOD": "installUserFields",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterRegisterModule",
+                "TO_MODULE_ID": "main",
                 "TO_CLASS": "forum",
                 "TO_METHOD": "InstallUserFields",
                 "SORT": 100
@@ -1858,9 +2238,9 @@
             {
                 "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnAfterRegisterModule",
-                "TO_MODULE_ID": "main",
-                "TO_CLASS": "blog",
-                "TO_METHOD": "installUserFields",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Engine\\ScopeManager",
+                "TO_METHOD": "onChangeRegisterModule",
                 "SORT": 100
             },
             {
@@ -1873,14 +2253,6 @@
             },
             {
                 "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnAfterRegisterModule",
-                "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\Engine\\ScopeManager",
-                "TO_METHOD": "onChangeRegisterModule",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnAfterResizeImage",
                 "TO_MODULE_ID": "clouds",
                 "TO_CLASS": "CCloudStorage",
@@ -1889,10 +2261,10 @@
             },
             {
                 "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid_date",
+                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid",
                 "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\Integration\\Main\\EventHandler",
-                "TO_METHOD": "onSubscriptionChange",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Main\\EventHandlers\\MarketTrialNotificationEventHandler",
+                "TO_METHOD": "onSubscriptionStatusChanged",
                 "SORT": 100
             },
             {
@@ -1905,10 +2277,18 @@
             },
             {
                 "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnAfterUnRegisterModule",
+                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid_date",
                 "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\Marketplace\\TagTable",
-                "TO_METHOD": "onAfterUnRegisterModule",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Main\\EventHandlers\\MarketTrialNotificationEventHandler",
+                "TO_METHOD": "onSubscriptionActivationCompleted",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterSetOption_~mp24_paid_date",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Integration\\Main\\EventHandler",
+                "TO_METHOD": "onSubscriptionChange",
                 "SORT": 100
             },
             {
@@ -1917,6 +2297,14 @@
                 "TO_MODULE_ID": "rest",
                 "TO_CLASS": "\\Bitrix\\Rest\\Engine\\ScopeManager",
                 "TO_METHOD": "onChangeRegisterModule",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUnRegisterModule",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Marketplace\\TagTable",
+                "TO_METHOD": "onAfterUnRegisterModule",
                 "SORT": 100
             },
             {
@@ -1961,6 +2349,22 @@
             },
             {
                 "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserDelete",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Main\\EventHandlers\\UserEventHandler",
+                "TO_METHOD": "onAfterUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserDelete",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityUser",
+                "TO_METHOD": "onUserDelete",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnAfterUserLogout",
                 "TO_MODULE_ID": "socialservices",
                 "TO_CLASS": "CSocServEventHandlers",
@@ -1979,16 +2383,16 @@
                 "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnAfterUserTypeAdd",
                 "TO_MODULE_ID": "main",
-                "TO_CLASS": "\\Bitrix\\Main\\ORM\\Entity",
-                "TO_METHOD": "onUserTypeChange",
+                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
+                "TO_METHOD": "onAfterUserTypeAdd",
                 "SORT": 100
             },
             {
                 "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnAfterUserTypeAdd",
                 "TO_MODULE_ID": "main",
-                "TO_CLASS": "\\Bitrix\\Main\\UserField\\Internal\\UserFieldHelper",
-                "TO_METHOD": "onAfterUserTypeAdd",
+                "TO_CLASS": "\\Bitrix\\Main\\ORM\\Entity",
+                "TO_METHOD": "onUserTypeChange",
                 "SORT": 100
             },
             {
@@ -2029,6 +2433,14 @@
                 "TO_MODULE_ID": "search",
                 "TO_CLASS": "CSearchUser",
                 "TO_METHOD": "OnAfterUserUpdate",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnAfterUserUpdate",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "CSecurityUser",
+                "TO_METHOD": "onAfterUserUpdate",
                 "SORT": 100
             },
             {
@@ -2265,14 +2677,6 @@
             },
             {
                 "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnEndBufferContent",
-                "TO_MODULE_ID": "security",
-                "TO_CLASS": "CSecurityAntiVirus",
-                "TO_METHOD": "OnEndBufferContent",
-                "SORT": 10000
-            },
-            {
-                "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnEpilog",
                 "TO_MODULE_ID": "search",
                 "TO_CLASS": "CSearchStatistic",
@@ -2357,6 +2761,14 @@
                 "TO_MODULE_ID": "security",
                 "TO_CLASS": "CSecurityFilter",
                 "TO_METHOD": "GetAuditTypes",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnEventLogGetAuditTypes",
+                "TO_MODULE_ID": "security",
+                "TO_CLASS": "\\Bitrix\\Security\\Mfa\\Otp",
+                "TO_METHOD": "getAuditTypes",
                 "SORT": 100
             },
             {
@@ -2547,7 +2959,7 @@
                 "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnGroupDelete",
                 "TO_MODULE_ID": "iblock",
-                "TO_CLASS": "CIBlock",
+                "TO_CLASS": "CIBlockRightsStorage",
                 "TO_METHOD": "OnGroupDelete",
                 "SORT": 100
             },
@@ -2555,7 +2967,7 @@
                 "FROM_MODULE_ID": "main",
                 "MESSAGE_ID": "OnGroupDelete",
                 "TO_MODULE_ID": "iblock",
-                "TO_CLASS": "CIBlockRightsStorage",
+                "TO_CLASS": "CIBlock",
                 "TO_METHOD": "OnGroupDelete",
                 "SORT": 100
             },
@@ -2630,22 +3042,6 @@
                 "TO_CLASS": "UpdateTools",
                 "TO_METHOD": "SetUpdateResult",
                 "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnPageStart",
-                "TO_MODULE_ID": "security",
-                "TO_CLASS": "CSecurityAntiVirus",
-                "TO_METHOD": "OnPageStart",
-                "SORT": -1
-            },
-            {
-                "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnPageStart",
-                "TO_MODULE_ID": "security",
-                "TO_CLASS": "CSecurityFrame",
-                "TO_METHOD": "SetHeader",
-                "SORT": 0
             },
             {
                 "FROM_MODULE_ID": "main",
@@ -2797,14 +3193,6 @@
                 "TO_MODULE_ID": "search",
                 "TO_CLASS": "CSearchUser",
                 "TO_METHOD": "DeleteByUserID",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "main",
-                "MESSAGE_ID": "OnUserDelete",
-                "TO_MODULE_ID": "security",
-                "TO_CLASS": "CSecurityUser",
-                "TO_METHOD": "OnUserDelete",
                 "SORT": 100
             },
             {
@@ -2982,6 +3370,14 @@
                 "TO_CLASS": "\\Bitrix\\Main\\UrlPreview\\UrlPreviewUserType",
                 "TO_METHOD": "getUserTypeDescription",
                 "SORT": 210
+            },
+            {
+                "FROM_MODULE_ID": "main",
+                "MESSAGE_ID": "OnUserTypeBuildList",
+                "TO_MODULE_ID": "ui",
+                "TO_CLASS": "Bitrix\\UI\\UserField\\Types\\RichTextType",
+                "TO_METHOD": "getUserTypeDescription",
+                "SORT": 100
             },
             {
                 "FROM_MODULE_ID": "main",
@@ -3170,6 +3566,14 @@
             {
                 "FROM_MODULE_ID": "rest",
                 "MESSAGE_ID": "OnRestAppInstall",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "Bitrix\\Rest\\Internal\\Integration\\Rest\\EventHandlers\\RestAppInstall\\ResolveAppInstallRequestHandler",
+                "TO_METHOD": "handle",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestAppInstall",
                 "TO_MODULE_ID": "ui",
                 "TO_CLASS": "\\Bitrix\\UI\\Integration\\Rest\\App",
                 "TO_METHOD": "OnRestAppInstall",
@@ -3315,7 +3719,7 @@
                 "FROM_MODULE_ID": "rest",
                 "MESSAGE_ID": "onRestCheckAuth",
                 "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\SessionAuth\\Auth",
+                "TO_CLASS": "\\Bitrix\\Rest\\OAuth\\Auth",
                 "TO_METHOD": "onRestCheckAuth",
                 "SORT": 100
             },
@@ -3323,7 +3727,7 @@
                 "FROM_MODULE_ID": "rest",
                 "MESSAGE_ID": "onRestCheckAuth",
                 "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\OAuth\\Auth",
+                "TO_CLASS": "\\Bitrix\\Rest\\SessionAuth\\Auth",
                 "TO_METHOD": "onRestCheckAuth",
                 "SORT": 100
             },
@@ -3371,7 +3775,7 @@
                 "FROM_MODULE_ID": "rest",
                 "MESSAGE_ID": "OnRestServiceBuildDescription",
                 "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\Api\\UserFieldType",
+                "TO_CLASS": "\\Bitrix\\Rest\\Api\\User",
                 "TO_METHOD": "onRestServiceBuildDescription",
                 "SORT": 100
             },
@@ -3387,14 +3791,6 @@
                 "FROM_MODULE_ID": "rest",
                 "MESSAGE_ID": "OnRestServiceBuildDescription",
                 "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\Api\\Event",
-                "TO_METHOD": "onRestServiceBuildDescription",
-                "SORT": 100
-            },
-            {
-                "FROM_MODULE_ID": "rest",
-                "MESSAGE_ID": "OnRestServiceBuildDescription",
-                "TO_MODULE_ID": "rest",
                 "TO_CLASS": "\\Bitrix\\Rest\\Api\\Placement",
                 "TO_METHOD": "onRestServiceBuildDescription",
                 "SORT": 100
@@ -3403,7 +3799,15 @@
                 "FROM_MODULE_ID": "rest",
                 "MESSAGE_ID": "OnRestServiceBuildDescription",
                 "TO_MODULE_ID": "rest",
-                "TO_CLASS": "\\Bitrix\\Rest\\Api\\User",
+                "TO_CLASS": "\\Bitrix\\Rest\\Api\\UserFieldType",
+                "TO_METHOD": "onRestServiceBuildDescription",
+                "SORT": 100
+            },
+            {
+                "FROM_MODULE_ID": "rest",
+                "MESSAGE_ID": "OnRestServiceBuildDescription",
+                "TO_MODULE_ID": "rest",
+                "TO_CLASS": "\\Bitrix\\Rest\\Api\\Event",
                 "TO_METHOD": "onRestServiceBuildDescription",
                 "SORT": 100
             },
@@ -3764,7 +4168,7 @@
                 "MESSAGE_ID": "OnFindSocialservicesUser",
                 "TO_MODULE_ID": "socialservices",
                 "TO_CLASS": "CSocServAuthManager",
-                "TO_METHOD": "checkOldUser",
+                "TO_METHOD": "checkAbandonedUser",
                 "SORT": 100
             },
             {
@@ -3772,7 +4176,7 @@
                 "MESSAGE_ID": "OnFindSocialservicesUser",
                 "TO_MODULE_ID": "socialservices",
                 "TO_CLASS": "CSocServAuthManager",
-                "TO_METHOD": "checkAbandonedUser",
+                "TO_METHOD": "checkOldUser",
                 "SORT": 100
             },
             {
@@ -3818,139 +4222,42 @@
         ]
     },
     "warnings": [],
-    "db": {
-        "size": {
-            "available": true,
-            "database": "bitrix",
-            "tables": 436,
-            "rows_approx": 8990,
-            "data_bytes": 8667136,
-            "index_bytes": 9601024,
-            "total_bytes": 18268160,
-            "top": [
-                {
-                    "name": "b_location_area",
-                    "engine": "InnoDB",
-                    "rows": 6,
-                    "data_bytes": 442368,
-                    "index_bytes": 16384,
-                    "total_bytes": 458752
-                },
-                {
-                    "name": "b_search_content_stem",
-                    "engine": "InnoDB",
-                    "rows": 2542,
-                    "data_bytes": 163840,
-                    "index_bytes": 114688,
-                    "total_bytes": 278528
-                },
-                {
-                    "name": "b_iblock_element",
-                    "engine": "InnoDB",
-                    "rows": 91,
-                    "data_bytes": 163840,
-                    "index_bytes": 81920,
-                    "total_bytes": 245760
-                },
-                {
-                    "name": "b_rest_free_app",
-                    "engine": "InnoDB",
-                    "rows": 1616,
-                    "data_bytes": 131072,
-                    "index_bytes": 114688,
-                    "total_bytes": 245760
-                },
-                {
-                    "name": "b_forum_message",
-                    "engine": "InnoDB",
-                    "rows": 0,
-                    "data_bytes": 16384,
-                    "index_bytes": 180224,
-                    "total_bytes": 196608
-                },
-                {
-                    "name": "b_forum_topic",
-                    "engine": "InnoDB",
-                    "rows": 0,
-                    "data_bytes": 16384,
-                    "index_bytes": 180224,
-                    "total_bytes": 196608
-                },
-                {
-                    "name": "b_landing",
-                    "engine": "InnoDB",
-                    "rows": 0,
-                    "data_bytes": 16384,
-                    "index_bytes": 163840,
-                    "total_bytes": 180224
-                },
-                {
-                    "name": "b_rating_vote",
-                    "engine": "InnoDB",
-                    "rows": 0,
-                    "data_bytes": 16384,
-                    "index_bytes": 147456,
-                    "total_bytes": 163840
-                },
-                {
-                    "name": "b_search_content",
-                    "engine": "InnoDB",
-                    "rows": 103,
-                    "data_bytes": 114688,
-                    "index_bytes": 49152,
-                    "total_bytes": 163840
-                },
-                {
-                    "name": "b_module_to_module",
-                    "engine": "InnoDB",
-                    "rows": 338,
-                    "data_bytes": 81920,
-                    "index_bytes": 65536,
-                    "total_bytes": 147456
-                }
-            ]
-        },
-        "event_queue": {
-            "present": true,
+    "upload": {
+        "present": true,
+        "scanned": 127,
+        "count": 0,
+        "php": [],
+        "truncated": false
+    },
+    "shop": {
+        "orders": {
+            "table": false,
             "total": 0,
-            "pending": 0,
-            "stuck": 0,
-            "older_than_hours": 24,
-            "oldest_pending": null
+            "last_date": null,
+            "last_30_days": 0,
+            "unpaid": 0,
+            "unpaid_days": 7,
+            "canceled": 0
         },
-        "admins": {
-            "available": true,
-            "admins": 1,
-            "never_logged_in": [],
-            "stale": [],
-            "stale_days": 180
+        "pay_systems": {
+            "table": false,
+            "total": 0,
+            "active": 0
         },
-        "variables": {
-            "available": true,
-            "variables": {
-                "character_set_server": "utf8mb4",
-                "collation_server": "utf8mb4_unicode_ci",
-                "innodb_buffer_pool_size": "134217728",
-                "join_buffer_size": "262144",
-                "key_buffer_size": "8388608",
-                "long_query_time": "10.000000",
-                "max_allowed_packet": "67108864",
-                "max_connections": "151",
-                "max_heap_table_size": "16777216",
-                "slow_query_log": "OFF",
-                "sort_buffer_size": "262144",
-                "sql_mode": "STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
-                "tmp_table_size": "16777216",
-                "version": "8.4.11",
-                "wait_timeout": "28800"
-            },
-            "innodb_buffer_pool_bytes": 134217728,
-            "key_buffer_bytes": 8388608,
-            "slow_query_log": false,
-            "long_query_time": 10,
-            "max_connections": 151,
-            "sql_mode": "STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
-            "error": null
+        "delivery": {
+            "table": null,
+            "total": 0,
+            "active": 0
+        },
+        "catalog": {
+            "products": null,
+            "priced": null
+        },
+        "exchange": {
+            "table": false,
+            "rows": 0,
+            "last_date": null,
+            "stale_days": 7
         }
     }
 }

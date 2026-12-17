@@ -102,6 +102,9 @@ public/events/index.php
 public/feedback/index.php
 public/index.php
 public/manifest.webmanifest
+public/marketplace/.left.menu_ext.php
+public/menu/bottom.menu.php
+public/menu/top.menu.php
 public/news/detail.php
 public/news/index.php
 public/offline.html

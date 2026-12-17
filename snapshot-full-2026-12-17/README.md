@@ -16,6 +16,7 @@
 | `bitrix-snapshot\` | полный снимок: `make-snapshot.php --docroot=/var/www/html --out=/tmp/site-full2.tar.gz --url=http://127.0.0.1/ --web-php=/tmp/web-php.json` без `--skip-db/--skip-meta/--skip-runtime` | 88 проверок, 21/100, 0 критичных, 14 `warning`, 9 `info`; `no_data` = **0**, `pass` = 55, `not_checked` = 5, `not_applicable` = 3 (`shop.modules`, `http.tls`, `http.redirect` — сайт по HTTP) |
 | `site-full.tar.gz` | тот же снимок в архиве (465 187 байт, `tar`) | SHA-256 `2ab3e0bd90f04aacde0cfaaa4618920c9576df4397b3f7575fb3ba073439c850` |
 | `web-run\` | полный прогон `elv-audit.php` в Apache (`runner: spawn`, флагов `--skip-*` нет, `meta.flags = []`) | 88 проверок, 26/100, `no_data` = 8 (только `http.*`: веб-страница не передаёт `--url=`), `php.*` = pass, `agents.crontab` = `N` (info) |
+| `web-run-external\` | прогон `elv-audit.php` с `ELV_AUDIT_EXTERNAL_URLS=['http://127.0.0.1/']` (`runner: spawn`, `meta.flags = []`) | 88 проверок, 21/100, `no_data` = 0, статусы `http.*` совпадают с CLI (`headers/paths/static/seo/sitemap` — `pass`, `ttfb` — `warning`, `tls/redirect` — `not_applicable`) |
 | `web-php.json` | веб-раздел `php` из `web-run` (apache2handler, OPcache, `display_errors`, сессии), переданный в CLI через `--web-php=` | `php.web_version`, `php.opcache`, `php.display_errors`, `php.session` — `pass` |
 
 ## Закрытые `no_data`

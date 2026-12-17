@@ -1,37 +1,37 @@
 {
     "format": "elv-bitrix-findings/1",
-    "generated_at": "2026-12-17T11:52:44+00:00",
+    "generated_at": "2026-12-17T12:09:17+00:00",
     "snapshot": {
         "format": "elv-bitrix-snapshot/1",
-        "collected_at": "2026-12-15T07:48:11+00:00",
+        "collected_at": "2026-12-17T12:08:30+00:00",
         "docroot": "/var/www/html",
-        "bitrix_version": "26.150.0",
+        "bitrix_version": "26.1200.0",
         "php_version": "8.3.36",
-        "files": 133,
-        "code_bytes": 1614094,
-        "db_tables": 436,
+        "files": 136,
+        "code_bytes": 1767596,
+        "db_tables": 457,
         "db_schema": "mysqldump",
         "runtime": true,
         "active_template": "nlb_bootstrap"
     },
     "summary": {
-        "score": 43,
-        "penalty": 57,
+        "score": 21,
+        "penalty": 79,
         "critical": 0,
-        "warning": 10,
-        "info": 7,
-        "checks": 87,
-        "checks_ok": 40,
+        "warning": 14,
+        "info": 9,
+        "checks": 88,
+        "checks_ok": 55,
         "coverage": {
-            "checked": 59,
-            "total": 87,
+            "checked": 80,
+            "total": 88,
             "critical": 0,
-            "warning": 10,
-            "info": 9,
-            "pass": 40,
-            "no_data": 22,
+            "warning": 14,
+            "info": 11,
+            "pass": 55,
+            "no_data": 0,
             "not_checked": 5,
-            "not_applicable": 1
+            "not_applicable": 3
         }
     },
     "domains": [
@@ -40,14 +40,14 @@
             "label": "Безопасность",
             "checks": 26,
             "checked": 26,
-            "pass": 14,
+            "pass": 12,
             "no_data": 0,
             "not_checked": 0,
             "not_applicable": 0,
             "critical": 0,
-            "warning": 7,
-            "info": 3,
-            "score": 62
+            "warning": 8,
+            "info": 4,
+            "score": 56
         },
         {
             "domain": "seo",
@@ -66,30 +66,30 @@
         {
             "domain": "files",
             "label": "Файлы и веб-сервер",
-            "checks": 12,
-            "checked": 8,
-            "pass": 5,
-            "no_data": 4,
+            "checks": 13,
+            "checked": 13,
+            "pass": 9,
+            "no_data": 0,
             "not_checked": 0,
             "not_applicable": 0,
             "critical": 0,
-            "warning": 0,
+            "warning": 1,
             "info": 3,
-            "score": 97
+            "score": 92
         },
         {
             "domain": "code",
             "label": "Код проекта",
             "checks": 3,
-            "checked": 0,
-            "pass": 0,
-            "no_data": 3,
+            "checked": 3,
+            "pass": 2,
+            "no_data": 0,
             "not_checked": 0,
             "not_applicable": 0,
             "critical": 0,
-            "warning": 0,
+            "warning": 1,
             "info": 0,
-            "score": null
+            "score": 95
         },
         {
             "domain": "config",
@@ -109,15 +109,15 @@
             "domain": "agents",
             "label": "Агенты и cron",
             "checks": 3,
-            "checked": 2,
+            "checked": 3,
             "pass": 2,
-            "no_data": 1,
+            "no_data": 0,
             "not_checked": 0,
             "not_applicable": 0,
             "critical": 0,
             "warning": 0,
-            "info": 0,
-            "score": 100
+            "info": 1,
+            "score": 99
         },
         {
             "domain": "events",
@@ -207,9 +207,9 @@
             "domain": "infrastructure",
             "label": "Инфраструктура",
             "checks": 7,
-            "checked": 1,
-            "pass": 1,
-            "no_data": 6,
+            "checked": 7,
+            "pass": 7,
+            "no_data": 0,
             "not_checked": 0,
             "not_applicable": 0,
             "critical": 0,
@@ -221,15 +221,15 @@
             "domain": "external",
             "label": "Внешний контур",
             "checks": 8,
-            "checked": 0,
-            "pass": 0,
-            "no_data": 8,
+            "checked": 6,
+            "pass": 5,
+            "no_data": 0,
             "not_checked": 0,
-            "not_applicable": 0,
+            "not_applicable": 2,
             "critical": 0,
-            "warning": 0,
+            "warning": 1,
             "info": 0,
-            "score": null
+            "score": 95
         },
         {
             "domain": "manual",
@@ -483,7 +483,7 @@
             "domain": "seo",
             "group": "Индексация",
             "label": "robots.txt найден",
-            "value": "да, 656 байт",
+            "value": "да, 677 байт",
             "ok": true,
             "status": "pass",
             "severity": null,
@@ -527,7 +527,7 @@
             "domain": "files",
             "group": "Файлы и веб-сервер",
             "label": "Корневой .htaccess",
-            "value": "825 байт",
+            "value": "855 байт",
             "ok": true,
             "status": "pass",
             "severity": null,
@@ -600,6 +600,17 @@
             "reason": ""
         },
         {
+            "id": "upload.php_files",
+            "domain": "files",
+            "group": "Файлы и веб-сервер",
+            "label": "В upload нет PHP-файлов",
+            "value": "нет",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
+        },
+        {
             "id": "htaccess.bitrix",
             "domain": "files",
             "group": "Файлы и веб-сервер",
@@ -615,77 +626,77 @@
             "domain": "files",
             "group": "Файлы и веб-сервер",
             "label": "В корне и штатных каталогах нет прав 777",
-            "value": "нет данных: раздел tree.hygiene отсутствует",
+            "value": "50 шт. (список частичный): .access.php, .bottom.menu.php, .htaccess, .section.php, .top.menu.php",
             "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
         },
         {
             "id": "tree.dumps",
             "domain": "files",
             "group": "Файлы и веб-сервер",
             "label": "В корне сайта нет дампов и архивов",
-            "value": "нет данных: раздел tree.hygiene отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+            "value": "не найдено",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "tree.cache_size",
             "domain": "files",
             "group": "Файлы и веб-сервер",
             "label": "Размеры каталогов кеша",
-            "value": "нет данных: раздел tree.hygiene отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+            "value": "661.8 КБ всего: bitrix/cache 377.3 КБ (18 файлов), bitrix/managed_cache 284.5 КБ (152 файлов)",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "tree.disk_free",
             "domain": "files",
             "group": "Файлы и веб-сервер",
             "label": "На диске достаточно свободного места",
-            "value": "нет данных: раздел tree.hygiene отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+            "value": "свободно 164.5 ГБ (48.1%)",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "code.exposed",
             "domain": "code",
             "group": "Код проекта",
-            "label": "Служебные пути в корне: данные получены",
-            "value": "нет данных: раздел tree.exposed отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела tree"
+            "label": "Служебных путей в корне нет",
+            "value": "нет",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "code.suspicious",
             "domain": "code",
             "group": "Код проекта",
-            "label": "Код в local/: данные получены",
-            "value": "нет данных: раздел tree.code отсутствует",
+            "label": "В local/ нет eval, base64_decode и gzinflate",
+            "value": "файлов: 1, вызовов: 1",
             "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела tree"
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
         },
         {
             "id": "code.init_size",
             "domain": "code",
             "group": "Код проекта",
-            "label": "Размер init.php: данные получены",
-            "value": "нет данных: раздел tree.init отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела tree"
+            "label": "init.php не разросся",
+            "value": "local/php_interface/init.php — 1.01 КБ",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "settings_php.present",
@@ -758,18 +769,18 @@
             "domain": "agents",
             "group": "Агенты",
             "label": "Агенты выполняются по cron",
-            "value": "нет данных: agents_use_crontab не задано",
+            "value": "N",
             "ok": false,
-            "status": "no_data",
+            "status": "info",
             "severity": "info",
-            "reason": "в снимке нет опции agents_use_crontab (null): обновите export-runtime.php или соберите снимок заново"
+            "reason": ""
         },
         {
             "id": "events.total",
             "domain": "events",
             "group": "События",
             "label": "Обработчики событий зарегистрированы",
-            "value": "348 шт.",
+            "value": "352 шт.",
             "ok": true,
             "status": "pass",
             "severity": null,
@@ -824,7 +835,7 @@
             "domain": "data",
             "group": "База данных",
             "label": "Таблицы в DDL",
-            "value": "436 шт.",
+            "value": "457 шт.",
             "ok": true,
             "status": "pass",
             "severity": null,
@@ -857,7 +868,7 @@
             "domain": "data",
             "group": "База данных",
             "label": "Размер базы известен",
-            "value": "17.4 МБ, таблиц: 436, строк ≈ 8 990; крупнейшая b_location_area — 448.0 КБ",
+            "value": "18.0 МБ, таблиц: 457, строк ≈ 8 369; крупнейшая b_location_area — 448.0 КБ",
             "ok": true,
             "status": "pass",
             "severity": null,
@@ -879,10 +890,10 @@
             "domain": "security",
             "group": "Безопасность",
             "label": "Администраторы входят в панель",
-            "value": "активных администраторов: 1",
-            "ok": true,
-            "status": "pass",
-            "severity": null,
+            "value": "активных администраторов: 1; без входа: 1",
+            "ok": false,
+            "status": "warning",
+            "severity": "warning",
             "reason": ""
         },
         {
@@ -934,10 +945,10 @@
             "domain": "security",
             "group": "Безопасность",
             "label": "«Проверка системы» запускалась",
-            "value": "2 записей",
-            "ok": true,
-            "status": "pass",
-            "severity": null,
+            "value": "0 записей",
+            "ok": false,
+            "status": "info",
+            "severity": "info",
             "reason": ""
         },
         {
@@ -967,7 +978,7 @@
             "domain": "snapshot",
             "group": "Снимок",
             "label": "Код проекта собран",
-            "value": "133 файлов",
+            "value": "136 файлов",
             "ok": true,
             "status": "pass",
             "severity": null,
@@ -999,155 +1010,155 @@
             "id": "php.web_version",
             "domain": "infrastructure",
             "group": "Инфраструктура",
-            "label": "Версия PHP веб-процесса: данные получены",
-            "value": "нет данных: раздел php отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела php"
+            "label": "Версия PHP веб-процесса поддерживается",
+            "value": "8.3.36 (apache2handler)",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "core.age",
             "domain": "infrastructure",
             "group": "Инфраструктура",
-            "label": "Дата сборки ядра известна",
-            "value": "нет данных: SM_VERSION_DATE не определён",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "константа SM_VERSION_DATE не определена, а bitrix/modules/main/classes/general/version.php не прочитан"
+            "label": "Ядро обновлялось за последние полгода",
+            "value": "26.1200.0 от 2026-10-28: 50 дн.",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "php.display_errors",
             "domain": "infrastructure",
             "group": "Инфраструктура",
             "label": "display_errors на сайте выключен",
-            "value": "нет данных: раздел php отсутствует в runtime.json",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "раздел php отсутствует в runtime.json"
+            "value": "display_errors = пусто",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "php.opcache",
             "domain": "infrastructure",
             "group": "Инфраструктура",
             "label": "OPcache включён в веб-процессе",
-            "value": "нет данных: раздел php отсутствует в runtime.json",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "раздел php отсутствует в runtime.json"
+            "value": "включён, память 9.83 МБ (246.2 МБ свободно)",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "php.session",
             "domain": "infrastructure",
             "group": "Инфраструктура",
             "label": "Cookie сессии защищены",
-            "value": "нет данных: раздел php отсутствует в runtime.json",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "раздел php отсутствует в runtime.json"
+            "value": "httponly=да, use_only_cookies=да, strict_mode=да, secure=нет",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "core.hashes",
             "domain": "infrastructure",
             "group": "Инфраструктура",
             "label": "Хеши ключевых файлов ядра сняты",
-            "value": "нет данных: раздел core.hashes отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела core.hashes"
+            "value": "файлов с хешем: 6",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "http.tls",
             "domain": "external",
             "group": "Внешний контур",
             "label": "TLS сертификат действителен",
-            "value": "нет данных: раздел external отсутствует",
+            "value": "неприменимо: сайт отвечает по HTTP (http://127.0.0.1/)",
             "ok": false,
-            "status": "no_data",
+            "status": "not_applicable",
             "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "reason": ""
         },
         {
             "id": "http.redirect",
             "domain": "external",
             "group": "Внешний контур",
             "label": "HTTP перенаправляется на HTTPS",
-            "value": "нет данных: раздел external отсутствует",
+            "value": "неприменимо: сайт работает по HTTP",
             "ok": false,
-            "status": "no_data",
+            "status": "not_applicable",
             "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "reason": ""
         },
         {
             "id": "http.headers",
             "domain": "external",
             "group": "Внешний контур",
             "label": "Защитные заголовки на месте",
-            "value": "нет данных: раздел external отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "value": "все на месте",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "http.paths",
             "domain": "external",
             "group": "Внешний контур",
             "label": "Служебные пути закрыты",
-            "value": "нет данных: раздел external отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "value": "проверено 12, открытых нет",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "http.ttfb",
             "domain": "external",
             "group": "Внешний контур",
             "label": "Сервер отвечает быстро",
-            "value": "нет данных: раздел external отсутствует",
+            "value": "медиана ожидания 2425 мс из 3 запросов (подключение 0 мс отдельно)",
             "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
         },
         {
             "id": "http.static",
             "domain": "external",
             "group": "Внешний контур",
             "label": "Статика отдаётся сжатой и кешируемой",
-            "value": "нет данных: раздел external отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "value": "css /bitrix/cache/css/s1/nlb_bootstrap/template_700cda136488195a951357aa37541e63/template_700cda136488195a951357aa37541e63_v1.css: сжатие gzip, кэш max-age=259200",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "http.seo",
             "domain": "external",
             "group": "Внешний контур",
             "label": "SEO-теги и разметка главной в порядке",
-            "value": "нет данных: раздел external отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "value": "title, description, canonical, один h1, alt у изображений",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "http.sitemap",
             "domain": "external",
             "group": "Внешний контур",
             "label": "Sitemap доступен по HTTP",
-            "value": "нет данных: раздел external отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+            "value": "код 200, URL: 15",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "not_checked.server",
@@ -1376,6 +1387,32 @@
             "recheck": "Проверить на тестовом стенде: сайт, админка и публичные формы работают; закрытые служебные подкаталоги отдают 403."
         },
         {
+            "id": "tree.world_writable",
+            "domain": "files",
+            "group": "Файлы и веб-сервер",
+            "severity": "warning",
+            "title": "Есть файлы или каталоги с правом записи для всех",
+            "object": ".access.php",
+            "evidence": "world-writable: .access.php, .bottom.menu.php, .htaccess, .section.php, .top.menu.php, 404.php, about, api, auth, bitrix",
+            "recommendation": "Исправить права (chmod 755 для каталогов, 644 для файлов) и убрать запись для others: иначе любой процесс или пользователь может подменить файл сайта.",
+            "effect": "Конфигурация веб-сервера отличается от штатной: лишний доступ к файлам или неверные ЧПУ.",
+            "effort": "≈0,5 ч DevOps",
+            "recheck": "find . -maxdepth 2 -perm -0002 -ls"
+        },
+        {
+            "id": "code.suspicious",
+            "domain": "code",
+            "group": "Код проекта",
+            "severity": "warning",
+            "title": "В local/ есть eval, base64_decode или gzinflate",
+            "object": "local/",
+            "evidence": "local/php_interface/include/nlb_push.php: base64_decode ×1",
+            "recommendation": "Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».",
+            "effect": "В коде сайта есть следы, которых не должно быть: утечка исходников, обфускация или чуждая вставка.",
+            "effort": "≈1–2 ч разработчика",
+            "recheck": "grep -RnE \"\\b(eval|base64_decode|gzinflate)\\s*\\(\" local/"
+        },
+        {
             "id": "settings_php.cookies_secure",
             "domain": "config",
             "group": "Настройки PHP",
@@ -1402,6 +1439,32 @@
             "recheck": "Замер TTFB и время запросов"
         },
         {
+            "id": "agents.crontab",
+            "domain": "agents",
+            "group": "Агенты",
+            "severity": "info",
+            "title": "Агенты работают на хитах",
+            "object": "Настройки → Агенты → «Выполнять по cron»",
+            "evidence": "agents_use_crontab = N",
+            "recommendation": "Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.",
+            "effect": "К сведению. Фоновые задачи идут на хитах или падают: рассылки, очистка и обмен нестабильны, ответ зависит от посетителя.",
+            "effort": "≈1 ч разработчика",
+            "recheck": "Настройки → Агенты"
+        },
+        {
+            "id": "db.admins_login",
+            "domain": "security",
+            "group": "Безопасность",
+            "severity": "warning",
+            "title": "Администратор без входа",
+            "object": "b_user + b_user_group.GROUP_ID = 1",
+            "evidence": "ни разу не входили: ID 1",
+            "recommendation": "Отключить или понизить права учётным записям администраторов, которыми не пользуются: это лишний вход в панель. Если аккаунт нужен — проверить, что у него включена 2FA.",
+            "effect": "Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
+            "effort": "≈0,5 ч администратора",
+            "recheck": "Настройки → Пользователи → группа «Администраторы» → дата последнего входа"
+        },
+        {
             "id": "db.slow_log",
             "domain": "data",
             "group": "База данных",
@@ -1415,6 +1478,19 @@
             "recheck": "SHOW VARIABLES LIKE 'slow_query_log'"
         },
         {
+            "id": "security.sitecheck",
+            "domain": "security",
+            "group": "Безопасность",
+            "severity": "info",
+            "title": "«Проверка системы» не запускалась",
+            "object": "Модуль main → Проверка системы",
+            "evidence": "sitecheck_results = 0",
+            "recommendation": "Запустить штатную проверку: она находит расхождения версий и прав.",
+            "effect": "К сведению. Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
+            "effort": "≈0,5 ч администратора",
+            "recheck": "Настройки → Инструменты → Проверка системы"
+        },
+        {
             "id": "security.admin_policy",
             "domain": "security",
             "group": "Безопасность",
@@ -1426,6 +1502,19 @@
             "effect": "Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
             "effort": "≈0,5 ч администратора",
             "recheck": "Настройки → Пользователи → Группы → Политика безопасности"
+        },
+        {
+            "id": "http.ttfb",
+            "domain": "external",
+            "group": "Внешний контур",
+            "severity": "warning",
+            "title": "Сервер отвечает медленно",
+            "object": "http://127.0.0.1/",
+            "evidence": "TTFB (без времени подключения) 2425 мс, p90 2451 мс, подключение (DNS+TCP+TLS) 0 мс",
+            "recommendation": "Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции. Замер зависит от расстояния до точки проверки; время подключения смотрите отдельно.",
+            "effect": "Снаружи сайт отдаёт лишнее или отвечает медленно: это видно любому посетителю и сканеру.",
+            "effort": "≈0,5–1 ч DevOps",
+            "recheck": "curl -o /dev/null -s -w \"%{time_starttransfer}\\n\" http://127.0.0.1/"
         }
     ],
     "manual": {
@@ -1603,19 +1692,19 @@
     "dependencies": [
         {
             "name": "main",
-            "agents": 11,
-            "events_from": 164,
+            "agents": 12,
+            "events_from": 166,
             "events_to": 69,
-            "options": 59,
-            "total": 303
+            "options": 55,
+            "total": 302
         },
         {
             "name": "rest",
-            "agents": 10,
-            "events_from": 36,
-            "events_to": 26,
-            "options": 2,
-            "total": 74
+            "agents": 11,
+            "events_from": 37,
+            "events_to": 30,
+            "options": 4,
+            "total": 82
         },
         {
             "name": "iblock",
@@ -1627,25 +1716,25 @@
         },
         {
             "name": "clouds",
-            "agents": 1,
+            "agents": 2,
             "events_from": 10,
             "events_to": 24,
             "options": 0,
-            "total": 35
+            "total": 36
+        },
+        {
+            "name": "landing",
+            "agents": 4,
+            "events_from": 1,
+            "events_to": 30,
+            "options": 1,
+            "total": 36
         },
         {
             "name": "forum",
             "agents": 2,
             "events_from": 5,
             "events_to": 27,
-            "options": 1,
-            "total": 35
-        },
-        {
-            "name": "landing",
-            "agents": 4,
-            "events_from": 1,
-            "events_to": 29,
             "options": 1,
             "total": 35
         },
@@ -1666,28 +1755,12 @@
             "total": 28
         },
         {
-            "name": "perfmon",
-            "agents": 0,
-            "events_from": 9,
-            "events_to": 1,
-            "options": 17,
-            "total": 27
-        },
-        {
             "name": "socialnetwork",
             "agents": 0,
             "events_from": 24,
             "events_to": 0,
             "options": 0,
             "total": 24
-        },
-        {
-            "name": "security",
-            "agents": 2,
-            "events_from": 0,
-            "events_to": 13,
-            "options": 4,
-            "total": 19
         },
         {
             "name": "search",
@@ -1698,9 +1771,17 @@
             "total": 18
         },
         {
-            "name": "fileman",
+            "name": "socialservices",
             "agents": 0,
-            "events_from": 2,
+            "events_from": 3,
+            "events_to": 9,
+            "options": 6,
+            "total": 18
+        },
+        {
+            "name": "security",
+            "agents": 2,
+            "events_from": 0,
             "events_to": 11,
             "options": 2,
             "total": 15
@@ -1709,24 +1790,24 @@
             "name": "ui",
             "agents": 1,
             "events_from": 1,
-            "events_to": 12,
+            "events_to": 13,
             "options": 0,
+            "total": 15
+        },
+        {
+            "name": "fileman",
+            "agents": 0,
+            "events_from": 2,
+            "events_to": 11,
+            "options": 1,
             "total": 14
         },
         {
-            "name": "socialservices",
+            "name": "perfmon",
             "agents": 0,
-            "events_from": 3,
-            "events_to": 9,
-            "options": 1,
-            "total": 13
-        },
-        {
-            "name": "messageservice",
-            "agents": 2,
-            "events_from": 0,
-            "events_to": 6,
-            "options": 2,
+            "events_from": 9,
+            "events_to": 1,
+            "options": 0,
             "total": 10
         },
         {
@@ -1736,6 +1817,22 @@
             "events_to": 0,
             "options": 0,
             "total": 10
+        },
+        {
+            "name": "messageservice",
+            "agents": 2,
+            "events_from": 0,
+            "events_to": 6,
+            "options": 1,
+            "total": 9
+        },
+        {
+            "name": "vote",
+            "agents": 1,
+            "events_from": 0,
+            "events_to": 5,
+            "options": 3,
+            "total": 9
         },
         {
             "name": "im",
@@ -1751,14 +1848,6 @@
             "events_from": 0,
             "events_to": 6,
             "options": 0,
-            "total": 7
-        },
-        {
-            "name": "vote",
-            "agents": 0,
-            "events_from": 0,
-            "events_to": 5,
-            "options": 2,
             "total": 7
         },
         {
@@ -1826,6 +1915,14 @@
             "total": 3
         },
         {
+            "name": "intranet",
+            "agents": 0,
+            "events_from": 2,
+            "events_to": 1,
+            "options": 0,
+            "total": 3
+        },
+        {
             "name": "mail",
             "agents": 0,
             "events_from": 3,
@@ -1870,14 +1967,6 @@
             "agents": 0,
             "events_from": 2,
             "events_to": 0,
-            "options": 0,
-            "total": 2
-        },
-        {
-            "name": "intranet",
-            "agents": 0,
-            "events_from": 1,
-            "events_to": 1,
             "options": 0,
             "total": 2
         },
@@ -1962,5 +2051,5 @@
         "Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.",
         "Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту."
     ],
-    "ai_summary": "Сайт на 1С-Битрикс 26.150.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 133, таблиц БД 436. Оценка 43/100: критично 0, внимание 10, к сведению 7. Покрытие: проверено 59 из 87 проверок, нет данных 22, не проверялось 5.\n\nГлавные находки (5 из 10): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
+    "ai_summary": "Сайт на 1С-Битрикс 26.1200.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 136, таблиц БД 457. Оценка 21/100: критично 0, внимание 14, к сведению 9. Покрытие: проверено 80 из 88 проверок, нет данных 0, не проверялось 5.\n\nГлавные находки (5 из 14): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
 }
