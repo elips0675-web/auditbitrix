@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — ALL-IN-ONE для AI-анализа
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 Витрина продаж: https://github.com/elips0675-web/elvstudio
 Репозиторий аудита: https://github.com/elips0675-web/auditbitrix
@@ -28,7 +28,7 @@
 
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -81,7 +81,7 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 веб-процесса с возрастом ядра, внешний контур, перенос всех доменов в
 провайдеры, проверки магазина на фикстурах и 14 пунктов внешних оценок
 (`D:\Анализ info\161226`): полный набор для сайта (`scripts\pack-web.php`),
-404 при прямом веб-вызове всех шести инструментов, разбор TLS в PHP 8,
+404 при прямом веб-вызове всех семи инструментов, разбор TLS в PHP 8,
 точные вердикты внешних путей и пометка WAF/CDN, TTFB без времени
 подключения, мягкие CSP/Referrer-Policy, `orders_unpaid` без статуса `F` и
 адаптивная схема магазина, плейсхолдеры секретов по значению, CSV-инъекция,
@@ -102,24 +102,38 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 получить полный отчёт», `--statuses` в HTML, веб-сборка PHP-runtime через
 `--web-php`, `report.doc` и `--csv-dir=tasks/` (6 CSV), якоря/видимый ID,
 разбивка формулы оценки и sticky TOC, отдельный `report-editor.html` с
-`statuses.json`. Сейчас открыто 2 пункта: 1×P0 (негативные сценарии
-Linux-ветки `proc_open` — таймаут, `kill -9 php-fpm`, большой архив) и 1×P1
-(стенд с магазином `sale`/`catalog`). Блокеры: базовый `web-linux` зелёный
-(`runner=spawn`), но негативные сценарии Linux-страницы вживую не
-проверялись; стенда с модулями `sale`/`catalog` нет. Веб-сборка PHP-runtime
-проверена фикстурами и smoke, её живое подтверждение на Linux входит в P0-1.
+`statuses.json`. 17.12.2026 выполнены 2 пункта по Lighthouse
+(`D:\Анализ info\171226\Экспорт и улучшения отчёта\generate lighthouse
+report`): CLI-сборщик `check-lighthouse.php` (1–9 прогонов, медиана по
+`performance`, таймаут, понятные ошибки, 404 в вебе, не входит в `pack-web`) с
+флагом `make-snapshot.php --lighthouse` (`data/lighthouse.json`) и отдельный
+блок «Скорость (лабораторный замер)» в отчёте (URL/дата/устройство/версия,
+оценки категорий, FCP/LCP/TBT/CLS, пороги LCP/CLS/TBT, desktop TBT
+справочно, предупреждение о лабораторном замере; битый JSON не валит отчёт;
+87 проверок, 48/100, находки, реестр и `compare-reports.php` не меняются).
+Сейчас открыто 2 пункта: 1×P0 (негативные сценарии Linux-ветки `proc_open` —
+таймаут, `kill -9 php-fpm`, большой архив) и 1×P1 (стенд с магазином
+`sale`/`catalog`). Блокеры: базовый `web-linux` зелёный (`runner=spawn`), но
+негативные сценарии Linux-страницы вживую не проверялись; стенда с модулями
+`sale`/`catalog` нет. Живой прогон Lighthouse на Windows/стенде не
+выполнялся: в PATH нет `lighthouse` (Node.js есть), проверены фикстуры и
+фейковый `lighthouse` в smoke. Веб-сборка PHP-runtime проверена фикстурами и
+smoke, её живое подтверждение на Linux входит в P0-1.
 Эталонный снимок на диске остаётся прежним (73 проверки, 47/100, пересборка
 — только с подтверждением владельца); текущие инструменты собирают по нему
 87 проверок, 48/100, 0 критичных, 9 `warning`, 7 `info`, 16 находок,
 36 в норме, покрытие 54 из 87 (`no_data` 27, `not_checked` 5,
 `not_applicable` 1), 15 доменов (у 4 с `checked = 0` балл `null`),
-`ai_summary` заполнен. Дымовой тест — 227 проверок.
+`ai_summary` заполнен. Дымовой тест — 249 проверок.
 Карточка находки, реестр на 34 строки (16 находок + 18 ручных пунктов),
 сравнение «до/после» и ручной чек-лист (18 пунктов по четырём слоям) на
 месте; `report.html` — без JS, с блоком «Как получить полный отчёт»,
 формулой оценки, якорями находок и ссылками подвала на `report.doc`,
 `findings.json`, `tasks/summary.csv`, `report-editor.html` и `report.pdf`
 (если файл есть); `report-editor.html` — отдельный компаньон статусов.
+При наличии `data/lighthouse.json` в отчёте есть блок «Скорость (лабораторный
+замер)» (данные также в `findings.json.lighthouse`), без файла блок, CSS и
+TOC не добавляются.
 `data/runtime.json` содержит разделы `dbconn`, `db` (размеры,
 очередь `b_event`, администраторы, `variables` MySQL), `tree` (служебные
 пути, код в `local/`, `init.php`, `hygiene`), `shop`, `php` (SAPI, версия,
@@ -174,13 +188,14 @@ HTML-отчёт с оценкой и находками.
 | Платформа | 1С-Битрикс: Управление сайтом 26.150.0 |
 | БД | MySQL 8.4; доступ через API Битрикса, запросы read-only |
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
-| Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
-| Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 227 проверок |
+| Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен); `lighthouse` + Node.js 22+ + Chrome — необязательно, только для лабораторного замера скорости из CLI |
+| Пакетные менеджеры | нет: ни Composer, ни npm (для необязательного Lighthouse — `npm install -g lighthouse` вручную) |
+| Тесты | собственный дымовой тест на PHP, 249 проверок |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
-каталог.
+каталог. Необязательный лабораторный Lighthouse (`check-lighthouse.php`) —
+только CLI локальной машины/CI, в веб-набор не входит.
 
 ## 3. Структура
 
@@ -191,13 +206,14 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события, магазин (заказы, оплата, доставка, каталог, обмен с 1С), `SHOW VARIABLES`, гигиена дерева, веб-настройки PHP, хеши ядра |
 | `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: сборка контекста, порядок доменов, сводка, покрытие, `ai_summary` и оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\report\providers.php` | реестр провайдеров проверок: загрузка, проверка формата, применение к сборщику |
-| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, ручные пункты); новый домен — новый файл |
+| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, ручные пункты, Lighthouse — провайдер без проверок, только отдельный блок отчёта); новый домен — новый файл |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json` |
+| `tools\bitrix\check-lighthouse.php` | лабораторный замер скорости: 1–9 прогонов Lighthouse (по умолчанию 3), медиана по `performance`, таймаут и понятные ошибки, компактный JSON `data/lighthouse.json`; прямой веб-вызов — 404, в веб-набор не входит |
 | `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
 | `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` (`spawn`/`inline`) в `meta.json` |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
-| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, магазин, внешний контур, реестр, сравнение, guard'ы CLI |
+| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, магазин, внешний контур, Lighthouse, реестр, сравнение, guard'ы CLI |
 | `snapshot-2026-12-15\` | эталонный снимок стенда 04 (данные, не код) |
 | `scripts\gate.php`, `gate.bat` | гейт проекта: состав, `php -l`, smoke, отчёт, зеркало, счётчики документов, `pack-web` |
 | `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия, SHA-256, `--check`, `--prune` |
@@ -217,6 +233,7 @@ DOCUMENT_ROOT
    ├─ DDL (mysqldump / SHOW CREATE TABLE) ─► db_schema.sql (без INSERT)
    ├─ копия кастомного кода ─► code/ (без upload, медиа, .git, дампов)
    ├─ check-external.php ──► data/external.json (TLS, заголовки, TTFB, статика, SEO, sitemap)
+   ├─ check-lighthouse.php (--lighthouse) ─► data/lighthouse.json (лабораторный замер, необязательно)
    └─ manifest.json + file_tree.txt
    │
    ▼
@@ -241,8 +258,9 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | `db_schema.sql` | SQL | только DDL; `INSERT INTO` быть не должно |
 | `file_tree.txt` | текст | относительные пути скопированного кода |
 | `data/external.json` | JSON | `format: elv-bitrix-external/1`, `url`, `host`, `scheme`, `tls` (протокол, шифр, CN, издатель, даты, `days_left`, `verified`), `redirect`, `headers` (+`missing`), `paths` (items с вердиктами, `exposed`, `baseline`, `inconclusive`, `waf_suspected`), `ttfb` (`ttfb_ms`, `connect_ms`), `static`, `seo`, `sitemap`, `errors` |
-| `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok, `coverage`), `domains`, `ai_summary`, `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck, `ai_summary`), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes` |
-| `report.html` | HTML | самодостаточный отчёт без внешних ресурсов |
+| `data/lighthouse.json` | JSON | `format: elv-bitrix-lighthouse/1`, `url`, `collected_at`, `device` (`mobile`/`desktop`), `runs_ok`, `runs_failed`, `errors`, `median` (`version`, `final_url`, `scores`, `metrics`: `fcp_ms`, `lcp_ms`, `tbt_ms`, `cls`, `speed_index_ms`); только при `--lighthouse --url=` |
+| `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok, `coverage`), `domains`, `ai_summary`, `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck, `ai_summary`), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes`, `lighthouse` (только если есть `data/lighthouse.json`: нормализованные данные, `ok`/`error` или оценки/метрики/вердикты `verdicts`; в `summary` и `findings` не попадает) |
+| `report.html` | HTML | самодостаточный отчёт без внешних ресурсов; блок «Скорость (лабораторный замер)» появляется только при `data/lighthouse.json` |
 | `registry.csv` / `registry.md` | CSV / Markdown | реестр работ: № , раздел (`Авто`/`Вручную`), id, проблема, место, блок, критичность, рекомендация, последствие, трудозатраты, перепроверка, статус |
 | `comparison.json` | JSON | `format: elv-bitrix-comparison/1`, `before`/`after` (дата, docroot, summary), `delta`, `findings` (new, closed, remaining, severity_changed), `checks` (appeared, disappeared, status_changed), `domains` |
 | `compare.html` | HTML | сравнение «до/после» для человека: оценка, находки, проверки, домены |
@@ -261,6 +279,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | Сравнение | `php tools\bitrix\compare-reports.php --before=… --after=…` | `compare.html`, `data/comparison.json` рядом с отчётом «после» |
 | Реестр | `make-report.php --registry-csv=… --registry-md=…` | CSV для Excel и Markdown для акта |
 | Внешний контур | `php tools\bitrix\check-external.php --url=https://…` | `data/external.json` в снимке или по `--out=` |
+| Lighthouse | `php tools\bitrix\check-lighthouse.php --url=… --out=… [--runs=3] [--desktop]` или `make-snapshot.php --url=… --lighthouse` | `data/lighthouse.json` → блок «Скорость (лабораторный замер)» в отчёте (баллы вне оценки) |
 | PDF | `php tools\bitrix\make-pdf.php --html=…\report.html` | `report.pdf` рядом с HTML |
 | Зеркало | `php scripts\mirror.php` (`--check` — без записи) | копия в `D:\info-main\00-Общее\tools\bitrix` |
 | Набор для сайта | `php scripts\pack-web.php --out=<каталог>` | `elv-audit.php` + `elv-audit/tools/` для выкладки |
@@ -295,6 +314,11 @@ CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от п
 - `report.pdf` — печать `report.html` браузером (`make-pdf.php`), поэтому
   разрывы страниц и колонтитулы зависят от версии Chrome/Edge; файл
   пересобирается после правки шаблона отчёта.
+- Лабораторный Lighthouse (`check-lighthouse.php`, `--lighthouse`) требует
+  Node.js 22+, Chrome и `lighthouse` в PATH; в веб-режим и `pack-web.php` не
+  входит, его баллы и метрики не входят в оценку, `summary.checks`, находки и
+  `compare-reports.php`. Живой прогон на Windows/стенде не проверялся —
+  проверены фикстуры и фейковый `lighthouse` в smoke.
 
 ## 9. Зеркало
 
@@ -342,9 +366,9 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | Язык | PHP 8.0+ (проверено на 8.3.30/8.3.36; код использует `str_starts_with`, `PharData`, `json`) |
 | Платформа | 1С-Битрикс: Управление сайтом 26.150.0 (стенд 04) |
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
-| Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
+| Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки; необязательный Lighthouse — только CLI (`npm install -g lighthouse`, Node.js 22+ и Chrome), в веб-набор не входит |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 227 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 249 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -357,7 +381,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (227 проверок, живой сайт не нужен)
+rem Только дымовой тест (249 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -372,6 +396,9 @@ php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot 
 
 rem Снимок живого сайта (архив — вне DOCUMENT_ROOT)
 php tools\bitrix\make-snapshot.php --docroot="D:\bitrix doker\www" --out=%TEMP%\site.tar.gz
+
+rem Лабораторный замер Lighthouse (необязательно; Node.js 22+, Chrome, lighthouse в PATH)
+php tools\bitrix\check-lighthouse.php --url=http://localhost:8081/ --out=%TEMP%\lighthouse.json
 
 rem Синтаксис одного файла
 php -l tools\bitrix\make-report.php
@@ -409,7 +436,7 @@ D:\Аудит сайта bitrix\
   `UPDATE`, `DELETE` или запись в `DOCUMENT_ROOT` — дефект.
 - **Библиотечный режим.** `export-meta.php`, `export-runtime.php`,
   `make-snapshot.php`, `make-report.php`, `compare-reports.php`,
-  `check-external.php` подключаются и
+  `check-external.php`, `check-lighthouse.php` подключаются и
   не завершают процесс на `require`. Прямой вход — в конце файла под
   `realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)`;
   первая строка блока — `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`,
@@ -606,9 +633,9 @@ findings.json и report.html руками.
 
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1686.
+Отслеживаемые файлы (`git ls-files`), всего 1690.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -630,6 +657,7 @@ findings.json и report.html руками.
 
 - `tools/bitrix/README.md`
 - `tools/bitrix/check-external.php`
+- `tools/bitrix/check-lighthouse.php`
 - `tools/bitrix/compare-reports.php`
 - `tools/bitrix/elv-audit.php`
 - `tools/bitrix/export-meta.php`
@@ -646,6 +674,7 @@ findings.json и report.html руками.
 - `tools/bitrix/report/checks-files.php`
 - `tools/bitrix/report/checks-indexing.php`
 - `tools/bitrix/report/checks-infrastructure.php`
+- `tools/bitrix/report/checks-lighthouse.php`
 - `tools/bitrix/report/checks-manual.php`
 - `tools/bitrix/report/checks-security.php`
 - `tools/bitrix/report/checks-settings-php.php`
@@ -723,7 +752,7 @@ findings.json и report.html руками.
 - `snapshot-p0/debug62.tar.gz` — 1 файл(ов)
 - `snapshot-p0/myisam` — 143 файл(ов)
 - `snapshot-p0/myisam.tar.gz` — 1 файл(ов)
-- `snapshot-p0/new-report` — 5 файл(ов)
+- `snapshot-p0/new-report` — 7 файл(ов)
 - `snapshot-p0/robots` — 143 файл(ов)
 - `snapshot-p0/robots.tar.gz` — 1 файл(ов)
 - `snapshot-p0/robots62` — 143 файл(ов)
@@ -745,7 +774,7 @@ findings.json и report.html руками.
 
 # Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: tools/bitrix/make-report.php =====
 
@@ -787,6 +816,7 @@ const ELV_REPORT_SEVERITY_LABEL = [
 
 require_once __DIR__ . '/check-external.php';
 require_once __DIR__ . '/report/providers.php';
+require_once __DIR__ . '/report/checks-lighthouse.php';
 
 function elv_report_usage(): void
 {
@@ -2309,6 +2339,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     $b = new ElvReportBuilder();
     $counts = is_array($manifest['counts'] ?? null) ? $manifest['counts'] : [];
     $runtimeCounts = is_array($runtime['security']['counts'] ?? null) ? $runtime['security']['counts'] : [];
+    $lighthouse = elv_report_lighthouse_load($dir);
 
     // Контекст провайдеров проверок: факты снимка, без сборщика и без записи.
     $ctx = [
@@ -2319,6 +2350,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         'external' => $external,
         'counts' => $counts,
         'runtime_counts' => $runtimeCounts,
+        'lighthouse' => $lighthouse,
     ];
 
     // 1. Безопасность: галки панели — report/checks-security.php.
@@ -2387,6 +2419,10 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
 
     // 16. Ручные направления — report/checks-manual.php.
     elv_report_apply_checks($b, elv_report_provider_checks('manual', $ctx));
+
+    // 17. Скорость (лабораторный Lighthouse) — report/checks-lighthouse.php.
+    // Проверок и находок не добавляет: только отдельный блок отчёта.
+    elv_report_apply_checks($b, elv_report_provider_checks('lighthouse', $ctx));
 
     // Зависимости: сколько связей у каждого модуля в снимке.
     $dependencies = [];
@@ -2553,6 +2589,9 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.',
         ],
     ];
+    if ($lighthouse !== null) {
+        $report['lighthouse'] = $lighthouse;
+    }
     $report['ai_summary'] = elv_report_ai_summary($report);
 
     return $report;
@@ -2624,6 +2663,7 @@ function elv_report_render_html(array $report, array $statuses = [], array $link
     $findings = $report['findings'];
     $checks = $report['checks'];
     $deps = $report['dependencies'];
+    $lighthouse = is_array($report['lighthouse'] ?? null) ? $report['lighthouse'] : null;
     $score = (int)$sum['score'];
 
     usort($findings, static function (array $a, array $b): int {
@@ -2806,6 +2846,10 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 }
 CSS;
 
+    if ($lighthouse !== null) {
+        $css .= "\n" . elv_report_lighthouse_css();
+    }
+
     $chips = [
         'Ядро: ' . ($snap['bitrix_version'] ?: '—'),
         'PHP: ' . ($snap['php_version'] ?: '—'),
@@ -2839,6 +2883,9 @@ CSS;
     }
     if ($actionPlanHtml !== '') {
         $toc[] = '<a href="#action-plan">План работ</a>';
+    }
+    if ($lighthouse !== null) {
+        $toc[] = '<a href="#lighthouse">Скорость</a>';
     }
     $toc[] = '<a href="#findings">Находки</a>';
     $toc[] = '<a href="#manual">Ручной чек-лист</a>';
@@ -3003,6 +3050,9 @@ CSS;
     }
     if ($actionPlanHtml !== '') {
         $out[] = $actionPlanHtml;
+    }
+    if ($lighthouse !== null) {
+        $out[] = elv_report_lighthouse_html($lighthouse);
     }
 
     // Находки.
@@ -3516,6 +3566,11 @@ function elv_report_providers(): array
             'file' => __DIR__ . '/checks-manual.php',
             'function' => 'elv_report_checks_manual',
             'title' => 'Не проверялось',
+        ],
+        'lighthouse' => [
+            'file' => __DIR__ . '/checks-lighthouse.php',
+            'function' => 'elv_report_checks_lighthouse',
+            'title' => 'Скорость (лабораторный замер)',
         ],
     ];
 }
@@ -5994,13 +6049,347 @@ function elv_report_checks_manual(array $ctx): array
     return $checks;
 }
 
+===== FILE: tools/bitrix/report/checks-lighthouse.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Скорость: лабораторный замер Lighthouse.
+ *
+ * Это не проверка конфигурации и не часть оценки: баллы Lighthouse и метрики
+ * не входят в `summary.checks`, находки, штрафы и реестр. Провайдер объявлен
+ * в реестре, чтобы домен был виден, но проверок не добавляет (возвращает []).
+ * Отдельный блок отчёта строится из `data/lighthouse.json` (формат
+ * `elv-bitrix-lighthouse/1`), который пишет `check-lighthouse.php` или
+ * `make-snapshot.php --lighthouse --url=...`.
+ *
+ *   elv_report_checks_lighthouse(array $ctx): array
+ *   elv_report_lighthouse_load(string $dir): ?array
+ *   elv_report_lighthouse_normalize(array $data): array
+ *   elv_report_lighthouse_html(array $lighthouse): string
+ *   elv_report_lighthouse_css(): string
+ */
+
+function elv_report_lighthouse_h(mixed $value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * Провайдер домена: проверок нет, данные идут отдельным блоком отчёта.
+ *
+ * @param array<string,mixed> $ctx
+ * @return list<array<string,mixed>>
+ */
+function elv_report_checks_lighthouse(array $ctx): array
+{
+    return [];
+}
+
+/**
+ * Читает data/lighthouse.json из каталога снимка. Нет файла — null (блока в
+ * отчёте нет). Файл есть, но битый/неполный — ok=false с причиной.
+ *
+ * @return array<string,mixed>|null
+ */
+function elv_report_lighthouse_load(string $dir): ?array
+{
+    $path = rtrim(str_replace('\\', '/', $dir), '/') . '/data/lighthouse.json';
+    if (!is_file($path)) {
+        return null;
+    }
+    $raw = @file_get_contents($path);
+    if ($raw === false) {
+        return ['ok' => false, 'error' => 'data/lighthouse.json не читается'];
+    }
+    if (trim($raw) === '') {
+        return ['ok' => false, 'error' => 'data/lighthouse.json пуст'];
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return ['ok' => false, 'error' => 'data/lighthouse.json — не JSON: ' . json_last_error_msg()];
+    }
+
+    return elv_report_lighthouse_normalize($data);
+}
+
+/**
+ * Порог LCP: ≤2500 мс — норма, ≤4000 — внимание, больше — плохо.
+ *
+ * @return array{level:string,label:string}
+ */
+function elv_report_lighthouse_verdict_lcp(float $ms): array
+{
+    if ($ms <= 2500.0) {
+        return ['level' => 'ok', 'label' => 'норма'];
+    }
+    if ($ms <= 4000.0) {
+        return ['level' => 'warn', 'label' => 'внимание'];
+    }
+
+    return ['level' => 'bad', 'label' => 'плохо'];
+}
+
+/**
+ * Порог CLS: ≤0.1 — норма, ≤0.25 — внимание, больше — плохо.
+ *
+ * @return array{level:string,label:string}
+ */
+function elv_report_lighthouse_verdict_cls(float $cls): array
+{
+    if ($cls <= 0.1) {
+        return ['level' => 'ok', 'label' => 'норма'];
+    }
+    if ($cls <= 0.25) {
+        return ['level' => 'warn', 'label' => 'внимание'];
+    }
+
+    return ['level' => 'bad', 'label' => 'плохо'];
+}
+
+/**
+ * Порог TBT: для mobile ≤200 мс — норма, ≤600 — внимание, больше — плохо.
+ * Для desktop TBT справочный, без вердикта.
+ *
+ * @return array{level:string,label:string}
+ */
+function elv_report_lighthouse_verdict_tbt(float $ms, string $device): array
+{
+    if ($device === 'desktop') {
+        return ['level' => 'na', 'label' => 'справочно'];
+    }
+    if ($ms <= 200.0) {
+        return ['level' => 'ok', 'label' => 'норма'];
+    }
+    if ($ms <= 600.0) {
+        return ['level' => 'warn', 'label' => 'внимание'];
+    }
+
+    return ['level' => 'bad', 'label' => 'плохо'];
+}
+
+/**
+ * Проверяет и нормализует компактный JSON Lighthouse. Битый или неполный
+ * файл не валит отчёт: возвращается ok=false и причина для блока.
+ *
+ * @param array<string,mixed> $data
+ * @return array<string,mixed>
+ */
+function elv_report_lighthouse_normalize(array $data): array
+{
+    $fail = static function (string $message): array {
+        return ['ok' => false, 'error' => $message];
+    };
+
+    if (($data['format'] ?? null) !== 'elv-bitrix-lighthouse/1') {
+        return $fail('неизвестный формат (нужен elv-bitrix-lighthouse/1)');
+    }
+    $url = $data['url'] ?? null;
+    if (!is_string($url) || preg_match('~^https?://\S+$~i', $url) !== 1) {
+        return $fail('не указан адрес http(s)://');
+    }
+    $collectedAt = $data['collected_at'] ?? null;
+    if (!is_string($collectedAt) || trim($collectedAt) === '') {
+        return $fail('не указана дата замера (collected_at)');
+    }
+    $device = $data['device'] ?? null;
+    if ($device !== 'mobile' && $device !== 'desktop') {
+        return $fail('неизвестное устройство (нужно mobile или desktop)');
+    }
+    $runsOk = $data['runs_ok'] ?? null;
+    if ((!is_int($runsOk) && !is_float($runsOk)) || (int)$runsOk < 1) {
+        return $fail('нет удачных прогонов (runs_ok)');
+    }
+    $runsFailed = $data['runs_failed'] ?? null;
+    if ((!is_int($runsFailed) && !is_float($runsFailed)) || (int)$runsFailed < 0) {
+        return $fail('не указано число неудачных прогонов (runs_failed)');
+    }
+    $errors = [];
+    if (isset($data['errors'])) {
+        if (!is_array($data['errors'])) {
+            return $fail('поле errors должно быть списком');
+        }
+        foreach ($data['errors'] as $error) {
+            if (is_scalar($error)) {
+                $errors[] = (string)$error;
+            }
+        }
+    }
+    $median = $data['median'] ?? null;
+    if (!is_array($median)) {
+        return $fail('нет медианы прогонов (median)');
+    }
+    $version = $median['version'] ?? null;
+    if (!is_string($version) || trim($version) === '') {
+        return $fail('не указана версия Lighthouse (median.version)');
+    }
+    $rawScores = $median['scores'] ?? null;
+    if (!is_array($rawScores) || !isset($rawScores['performance'])
+        || (!is_int($rawScores['performance']) && !is_float($rawScores['performance']))) {
+        return $fail('нет оценки performance (median.scores.performance)');
+    }
+    $scores = [];
+    foreach ($rawScores as $id => $score) {
+        $scores[(string)$id] = (is_int($score) || is_float($score))
+            ? max(0, min(100, (int)round((float)$score)))
+            : null;
+    }
+    $rawMetrics = $median['metrics'] ?? null;
+    if (!is_array($rawMetrics)) {
+        return $fail('нет метрик замера (median.metrics)');
+    }
+    $metrics = [];
+    foreach (['fcp_ms', 'lcp_ms', 'tbt_ms', 'cls', 'speed_index_ms'] as $key) {
+        if (!array_key_exists($key, $rawMetrics)
+            || (!is_int($rawMetrics[$key]) && !is_float($rawMetrics[$key]))) {
+            return $fail('нет метрики median.metrics.' . $key);
+        }
+        $metrics[$key] = (float)$rawMetrics[$key];
+    }
+    $verdicts = [
+        'lcp' => elv_report_lighthouse_verdict_lcp($metrics['lcp_ms']),
+        'cls' => elv_report_lighthouse_verdict_cls($metrics['cls']),
+        'tbt' => elv_report_lighthouse_verdict_tbt($metrics['tbt_ms'], $device),
+    ];
+
+    return [
+        'ok' => true,
+        'format' => 'elv-bitrix-lighthouse/1',
+        'url' => $url,
+        'collected_at' => $collectedAt,
+        'device' => $device,
+        'version' => $version,
+        'runs_ok' => (int)$runsOk,
+        'runs_failed' => (int)$runsFailed,
+        'errors' => $errors,
+        'scores' => $scores,
+        'metrics' => $metrics,
+        'verdicts' => $verdicts,
+    ];
+}
+
+function elv_report_lighthouse_ms(float $ms): string
+{
+    return number_format($ms, 0, '.', ' ') . ' мс';
+}
+
+function elv_report_lighthouse_cls(float $cls): string
+{
+    return number_format($cls, 3, '.', '');
+}
+
+/**
+ * CSS блока скорости. Добавляется в отчёт только при наличии lighthouse:
+ * без файла report.html остаётся прежним.
+ */
+function elv_report_lighthouse_css(): string
+{
+    return <<<'CSS'
+.lh-note{margin:0 0 14px;padding:10px 12px;border-left:4px solid var(--warn);border-radius:0 6px 6px 0;background:#fff8ee;font-size:13px;color:var(--ink)}
+.lh-error{margin:0;padding:12px 14px;border-left:4px solid var(--crit);border-radius:0 6px 6px 0;background:#fff4f3;font-size:14px}
+.lh-num{text-align:right;white-space:nowrap}
+.lh-verdict{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.lh-verdict.ok{background:#f2faf5;color:var(--ok);border-color:#c7e3d2}
+.lh-verdict.warn{background:#fff8ee;color:var(--warn);border-color:#f5d6a8}
+.lh-verdict.bad{background:#fff4f3;color:var(--crit);border-color:#f3c2bd}
+.lh-verdict.na{background:#f7f9fb;color:var(--muted);border-color:#d7dde5}
+.lh-threshold{color:var(--muted);font-size:13px}
+@media print{.lh-note,.lh-error,.lh-verdict{background:#fff !important;color:#000 !important;border-color:#888 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+CSS;
+}
+
+/**
+ * HTML-блок «Скорость (лабораторный замер)» для отчёта.
+ *
+ * @param array<string,mixed> $lighthouse результат elv_report_lighthouse_normalize/load
+ */
+function elv_report_lighthouse_html(array $lighthouse): string
+{
+    $h = 'elv_report_lighthouse_h';
+    $out = [];
+    $out[] = '<section id="lighthouse"><h2>Скорость (лабораторный замер)</h2>';
+    $out[] = '<p class="lh-note"><b>Лабораторный замер.</b> Lighthouse запускается на одной машине и '
+        . 'зависит от её загрузки и сети: это ориентир, а не полевые данные посетителей (CrUX). '
+        . 'Баллы и метрики не входят в оценку, проверки, находки и реестр — смотрите блок отдельно.</p>';
+
+    if (empty($lighthouse['ok'])) {
+        $out[] = '<p class="lh-error"><b>Замер не разобран:</b> '
+            . $h($lighthouse['error'] ?? 'причина неизвестна') . '</p>';
+        $out[] = '</section>';
+
+        return implode("\n", $out);
+    }
+
+    $device = (string)$lighthouse['device'];
+    $deviceLabel = $device === 'desktop' ? 'desktop (компьютер)' : 'mobile (смартфон)';
+    $collectedAt = (string)$lighthouse['collected_at'];
+    $collectedLabel = function_exists('elv_report_date') ? elv_report_date($collectedAt) : $collectedAt;
+
+    $out[] = '<dl class="meta">';
+    $out[] = '<dt>Адрес</dt><dd><code>' . $h($lighthouse['url']) . '</code></dd>';
+    $out[] = '<dt>Дата замера</dt><dd>' . $h($collectedLabel) . '</dd>';
+    $out[] = '<dt>Устройство</dt><dd>' . $h($deviceLabel) . '</dd>';
+    $out[] = '<dt>Версия Lighthouse</dt><dd>' . $h($lighthouse['version']) . '</dd>';
+    $out[] = '<dt>Прогоны</dt><dd>удачных: ' . (int)$lighthouse['runs_ok']
+        . ', неудачных: ' . (int)$lighthouse['runs_failed'] . '</dd>';
+    if (($lighthouse['errors'] ?? []) !== []) {
+        $out[] = '<dt>Ошибки прогонов</dt><dd>' . $h(implode('; ', (array)$lighthouse['errors'])) . '</dd>';
+    }
+    $out[] = '</dl>';
+
+    $categoryLabels = [
+        'performance' => 'Производительность',
+        'accessibility' => 'Доступность',
+        'best-practices' => 'Лучшие практики',
+        'seo' => 'SEO',
+    ];
+    $out[] = '<h3>Оценки категорий</h3>';
+    $out[] = '<table class="lh-scores"><thead><tr><th>Категория</th><th>Код</th><th class="lh-num">Оценка</th></tr></thead><tbody>';
+    foreach ((array)($lighthouse['scores'] ?? []) as $id => $score) {
+        $label = $categoryLabels[(string)$id] ?? (string)$id;
+        $out[] = '<tr><td>' . $h($label) . '</td><td><code>' . $h((string)$id) . '</code></td>'
+            . '<td class="lh-num">' . ($score === null ? '—' : (int)$score) . '</td></tr>';
+    }
+    $out[] = '</tbody></table>';
+
+    $metrics = (array)($lighthouse['metrics'] ?? []);
+    $verdicts = (array)($lighthouse['verdicts'] ?? []);
+    $verdictCell = static function (string $key) use ($verdicts, $h): string {
+        $v = $verdicts[$key] ?? ['level' => 'na', 'label' => ''];
+        return '<span class="lh-verdict ' . $h($v['level'] ?? 'na') . '">' . $h($v['label'] ?? '') . '</span>';
+    };
+    $out[] = '<h3>Метрики</h3>';
+    $out[] = '<table class="lh-metrics"><thead><tr><th>Метрика</th><th class="lh-num">Значение</th>'
+        . '<th>Порог</th><th>Вердикт</th></tr></thead><tbody>';
+    $out[] = '<tr><td>FCP</td><td class="lh-num">' . $h(elv_report_lighthouse_ms((float)$metrics['fcp_ms']))
+        . '</td><td class="lh-threshold">справочно</td><td>—</td></tr>';
+    $out[] = '<tr><td>LCP</td><td class="lh-num">' . $h(elv_report_lighthouse_ms((float)$metrics['lcp_ms']))
+        . '</td><td class="lh-threshold">≤ 2 500 мс — норма, ≤ 4 000 мс — внимание</td>'
+        . '<td>' . $verdictCell('lcp') . '</td></tr>';
+    $tbtThreshold = $device === 'desktop'
+        ? 'desktop — справочно, без вердикта'
+        : '≤ 200 мс — норма, ≤ 600 мс — внимание';
+    $out[] = '<tr><td>TBT</td><td class="lh-num">' . $h(elv_report_lighthouse_ms((float)$metrics['tbt_ms']))
+        . '</td><td class="lh-threshold">' . $h($tbtThreshold) . '</td>'
+        . '<td>' . $verdictCell('tbt') . '</td></tr>';
+    $out[] = '<tr><td>CLS</td><td class="lh-num">' . $h(elv_report_lighthouse_cls((float)$metrics['cls']))
+        . '</td><td class="lh-threshold">≤ 0,1 — норма, ≤ 0,25 — внимание</td>'
+        . '<td>' . $verdictCell('cls') . '</td></tr>';
+    $out[] = '</tbody></table>';
+    $out[] = '</section>';
+
+    return implode("\n", $out);
+}
+
 ==============================================================================
 04-collect.txt
 ==============================================================================
 
 # Сбор снимка: оркестратор, метаданные и настройки
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -6084,7 +6473,7 @@ function elv_snapshot_usage(): void
   php make-snapshot.php --docroot=/path/to/site [--out=/tmp/bitrix-snapshot.tar.gz]
                         [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
                         [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
-                        [--url=https://site.example/] [--skip-external]
+                        [--url=https://site.example/] [--skip-external] [--lighthouse]
                         [--web-php=/path/to/web-php.json]
 
   --docroot=        корень сайта (где лежит bitrix/), обязателен
@@ -6098,6 +6487,9 @@ function elv_snapshot_usage(): void
   --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
                     пути, TTFB → data/external.json; без него проверка пропускается
   --skip-external   не выполнять внешнюю проверку, даже если --url= указан
+  --lighthouse      лабораторный замер Lighthouse по --url= → data/lighthouse.json
+                    (3 прогона, медиана; нужны Node.js, Chrome и lighthouse в PATH;
+                    ошибка замера — предупреждение, снимок собирается дальше)
   --no-report       не собирать report.html и data/findings.json
   --no-secret-check не падать на найденных секретах (только предупредить)
   --exclude=        путь (файл или каталог), который не попадает в снимок; можно повторять
@@ -6730,6 +7122,7 @@ function elv_snapshot_main(array $argv): int
         'skip-meta' => false,
         'skip-runtime' => false,
         'skip-external' => false,
+        'lighthouse' => false,
         'external-url' => null,
         'web-php' => null,
         'no-report' => false,
@@ -6760,6 +7153,10 @@ function elv_snapshot_main(array $argv): int
         }
         if ($arg === '--skip-external') {
             $options['skip-external'] = true;
+            continue;
+        }
+        if ($arg === '--lighthouse') {
+            $options['lighthouse'] = true;
             continue;
         }
         if ($arg === '--no-report') {
@@ -6995,6 +7392,41 @@ function elv_snapshot_main(array $argv): int
                 }
             } catch (Throwable $e) {
                 $warnings[] = 'внешняя проверка не выполнена: ' . $e->getMessage();
+            }
+        }
+
+        // 2c. Лабораторный замер Lighthouse: только по --lighthouse и --url=.
+        // Сборщик не входит в веб-набор, поэтому подключается лениво.
+        if ($options['lighthouse']) {
+            if (PHP_SAPI !== 'cli') {
+                $warnings[] = 'Lighthouse пропущен: замер работает только из CLI (сборщик check-lighthouse.php)';
+            } elseif ($options['external-url'] === null || trim((string)$options['external-url']) === '') {
+                $warnings[] = 'Lighthouse пропущен: не указан --url=';
+            } else {
+                elv_snapshot_info('2c. Лабораторный замер Lighthouse (3 прогона, медиана)...');
+                try {
+                    $collector = __DIR__ . '/check-lighthouse.php';
+                    if (!is_file($collector)) {
+                        throw new RuntimeException('нет сборщика check-lighthouse.php рядом с make-snapshot.php');
+                    }
+                    require_once $collector;
+                    $lighthouse = elv_lighthouse_collect(
+                        (string)$options['external-url'],
+                        $payload . '/data/lighthouse.json',
+                        3,
+                        false,
+                        ELV_LIGHTHOUSE_TIMEOUT
+                    );
+                    $manifest['lighthouse'] = [
+                        'url' => $lighthouse['url'],
+                        'device' => $lighthouse['device'],
+                        'runs_ok' => $lighthouse['runs_ok'],
+                        'runs_failed' => $lighthouse['runs_failed'],
+                        'performance' => $lighthouse['median']['scores']['performance'] ?? null,
+                    ];
+                } catch (Throwable $e) {
+                    $warnings[] = 'Lighthouse не выполнен: ' . $e->getMessage();
+                }
             }
         }
 
@@ -9654,7 +10086,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
 
 # Внешний контур, веб-страница сбора и PDF
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: tools/bitrix/check-external.php =====
 
@@ -11287,6 +11719,489 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     exit(elv_external_cli($argv ?? []));
 }
 
+===== FILE: tools/bitrix/check-lighthouse.php =====
+
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Сбор результатов Lighthouse в компактный JSON (лабораторный замер скорости).
+ *
+ * Запуск только из CLI: нужны Node.js 22+, Chrome и `lighthouse` в PATH
+ * (`npm install -g lighthouse`). На хостинге и в веб-режиме не используется.
+ *
+ *   php check-lighthouse.php --url=http://localhost:8081/ --out=data/lighthouse.json
+ *       [--runs=3] [--desktop] [--timeout=120]
+ *
+ * Несколько прогонов (1–9, по умолчанию 3), медиана по performance, компактный
+ * JSON формата `elv-bitrix-lighthouse/1`. Если все прогоны не удались, код 1 и
+ * файл не пишется. Прямой веб-вызов получает 404.
+ */
+
+const ELV_LIGHTHOUSE_FORMAT = 'elv-bitrix-lighthouse/1';
+const ELV_LIGHTHOUSE_TIMEOUT = 120;
+
+function elv_lighthouse_valid_url(string $url): bool
+{
+    return preg_match('~^https?://[^\s"&|<>^%]+$~i', $url) === 1;
+}
+
+/**
+ * Разбирает JSON-отчёт Lighthouse в компактный вид: версия, оценки категорий
+ * (0–100), метрики FCP/LCP/TBT/CLS/speed-index.
+ *
+ * @return array{version:?string,final_url:?string,scores:array<string,int|null>,metrics:array<string,float|null>}
+ */
+function elv_lighthouse_parse(string $raw): array
+{
+    $d = json_decode($raw, true);
+    if (!is_array($d) || !is_array($d['categories'] ?? null)) {
+        throw new RuntimeException('это не JSON-отчёт Lighthouse');
+    }
+    if (!empty($d['runtimeError']['code']) && $d['runtimeError']['code'] !== 'NO_ERROR') {
+        throw new RuntimeException((string)($d['runtimeError']['message'] ?? $d['runtimeError']['code']));
+    }
+    $scores = [];
+    foreach ($d['categories'] as $id => $category) {
+        if (!is_array($category)) {
+            continue;
+        }
+        $s = $category['score'] ?? null;
+        $scores[(string)$id] = is_numeric($s) ? (int)round((float)$s * 100) : null;
+    }
+    if (!isset($scores['performance']) || !is_int($scores['performance'])) {
+        throw new RuntimeException('нет оценки performance');
+    }
+    $metrics = [];
+    foreach ([
+        'fcp_ms' => 'first-contentful-paint',
+        'lcp_ms' => 'largest-contentful-paint',
+        'tbt_ms' => 'total-blocking-time',
+        'cls' => 'cumulative-layout-shift',
+        'speed_index_ms' => 'speed-index',
+    ] as $key => $id) {
+        $v = $d['audits'][$id]['numericValue'] ?? null;
+        $metrics[$key] = is_numeric($v) ? round((float)$v, $key === 'cls' ? 3 : 0) : null;
+    }
+    $version = $d['lighthouseVersion'] ?? null;
+    $finalUrl = $d['finalDisplayedUrl'] ?? ($d['finalUrl'] ?? null);
+
+    return [
+        'version' => is_string($version) && $version !== '' ? $version : null,
+        'final_url' => is_string($finalUrl) && $finalUrl !== '' ? $finalUrl : null,
+        'scores' => $scores,
+        'metrics' => $metrics,
+    ];
+}
+
+/**
+ * Подсказка по выводу неудачного запуска: чего не хватает (lighthouse, Node,
+ * Chrome) или адрес недоступен. Пустая строка — вывод не распознан.
+ */
+function elv_lighthouse_error_hint(string $output): string
+{
+    $lower = strtolower($output);
+    if ($lower === '') {
+        return '';
+    }
+    if (str_contains($lower, 'not recognized')
+        || str_contains($lower, 'command not found')
+        || str_contains($lower, 'enoent')
+        || str_contains($lower, 'no such file or directory')
+        || str_contains($lower, 'не является внутренней или внешней')
+        || str_contains($lower, 'lighthouse: not found')
+        || str_contains($lower, 'lighthouse не найден')
+    ) {
+        return 'lighthouse не найден в PATH: установите Node.js 22+, Chrome и выполните npm install -g lighthouse';
+    }
+    if (str_contains($lower, 'chrome')
+        && (str_contains($lower, 'not found')
+            || str_contains($lower, 'could not find')
+            || str_contains($lower, 'could not be found')
+            || str_contains($lower, 'cannot find')
+            || str_contains($lower, 'failed to launch')
+            || str_contains($lower, 'no chrome')
+            || str_contains($lower, 'chrome-launcher')
+            || str_contains($lower, 'не найден'))
+    ) {
+        return 'Chrome не найден: установите Google Chrome или задайте путь в CHROME_PATH';
+    }
+    if (str_contains($lower, 'econnrefused') || str_contains($lower, 'err_connection_refused')) {
+        return 'адрес недоступен (ECONNREFUSED): проверьте, что страница открывается в браузере';
+    }
+
+    return '';
+}
+
+/**
+ * Команда запуска Lighthouse массивом аргументов (без shell-склейки URL).
+ *
+ * @return list<string>
+ */
+function elv_lighthouse_command(string $url, bool $desktop, string $outputPath): array
+{
+    $bin = getenv('ELV_LIGHTHOUSE_BIN');
+    if (is_string($bin) && trim($bin) !== '') {
+        $cmd = [trim($bin)];
+    } else {
+        $cmd = PHP_OS_FAMILY === 'Windows' ? ['cmd', '/c', 'lighthouse'] : ['lighthouse'];
+    }
+    array_push(
+        $cmd,
+        $url,
+        '--output=json',
+        '--output-path=' . $outputPath,
+        '--quiet',
+        '--chrome-flags=--headless=new'
+    );
+    if ($desktop) {
+        $cmd[] = '--preset=desktop';
+    }
+
+    return $cmd;
+}
+
+/**
+ * Останавливает зависший процесс (на Windows вместе с дочерними).
+ *
+ * @param resource $process
+ */
+function elv_lighthouse_terminate($process, int $pid): void
+{
+    if (PHP_OS_FAMILY === 'Windows' && $pid > 0 && function_exists('exec')) {
+        $disabled = array_map('trim', explode(',', (string)ini_get('disable_functions')));
+        if (!in_array('exec', $disabled, true)) {
+            @exec('taskkill /F /T /PID ' . $pid . ' 2>NUL');
+        }
+    }
+    @proc_terminate($process);
+    usleep(100000);
+    $status = @proc_get_status($process);
+    if (is_array($status) && !empty($status['running'])) {
+        @proc_terminate($process, 9);
+    }
+}
+
+/**
+ * Запуск внешней команды с таймаутом; stdout и stderr пишутся в файлы.
+ *
+ * @param list<string> $command
+ * @return array{code:int,output:string,error:string,timed_out:bool}
+ */
+function elv_lighthouse_exec(array $command, string $logPath, float $timeoutSeconds): array
+{
+    $result = ['code' => -1, 'output' => '', 'error' => '', 'timed_out' => false];
+    if (!function_exists('proc_open')) {
+        $result['error'] = 'proc_open недоступен: нужен PHP CLI с разрешённым proc_open';
+        return $result;
+    }
+    $errPath = $logPath . '.err';
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['file', $logPath, 'w'],
+        2 => ['file', $errPath, 'w'],
+    ];
+    $pipes = [];
+    $process = @proc_open($command, $descriptors, $pipes);
+    if (!is_resource($process)) {
+        $result['error'] = 'не удалось запустить ' . ($command[0] ?? 'процесс')
+            . ': проверьте Node.js, Chrome и lighthouse в PATH';
+        @unlink($errPath);
+        return $result;
+    }
+    if (isset($pipes[0]) && is_resource($pipes[0])) {
+        @fclose($pipes[0]);
+    }
+    $deadline = microtime(true) + max(0.05, $timeoutSeconds);
+    $exitCode = -1;
+    while (true) {
+        $status = proc_get_status($process);
+        if (!is_array($status) || empty($status['running'])) {
+            $exitCode = is_array($status) ? (int)($status['exitcode'] ?? -1) : -1;
+            break;
+        }
+        if (microtime(true) >= $deadline) {
+            $result['timed_out'] = true;
+            elv_lighthouse_terminate($process, (int)($status['pid'] ?? 0));
+            break;
+        }
+        usleep(50000);
+    }
+    $closeCode = proc_close($process);
+    if (!$result['timed_out'] && $exitCode < 0) {
+        $exitCode = $closeCode;
+    }
+    $result['code'] = $result['timed_out'] ? -1 : $exitCode;
+    $stdout = @file_get_contents($logPath);
+    $stderr = @file_get_contents($errPath);
+    $result['output'] = trim((string)$stdout . "\n" . (string)$stderr);
+    @unlink($errPath);
+
+    return $result;
+}
+
+/**
+ * Один прогон Lighthouse для URL. Возвращает разобранный результат или
+ * бросает RuntimeException с понятной причиной (нет lighthouse/Chrome, таймаут,
+ * ошибка Lighthouse).
+ *
+ * @return array{version:?string,final_url:?string,scores:array<string,int|null>,metrics:array<string,float|null>}
+ */
+function elv_lighthouse_run(string $url, bool $desktop, int $timeoutSeconds = ELV_LIGHTHOUSE_TIMEOUT): array
+{
+    $tmp = tempnam(sys_get_temp_dir(), 'elv-lh-');
+    $log = tempnam(sys_get_temp_dir(), 'elv-lh-log-');
+    if ($tmp === false || $log === false) {
+        throw new RuntimeException('не удалось создать временный файл для Lighthouse');
+    }
+    $command = elv_lighthouse_command($url, $desktop, $tmp);
+    try {
+        $run = elv_lighthouse_exec($command, $log, (float)$timeoutSeconds);
+        if ($run['timed_out']) {
+            throw new RuntimeException('таймаут Lighthouse (' . $timeoutSeconds . ' с): прогон остановлен');
+        }
+        if ($run['code'] !== 0) {
+            $hint = elv_lighthouse_error_hint($run['output']);
+            $tail = trim(substr($run['output'], -800));
+            if ($hint !== '') {
+                throw new RuntimeException($hint . ($tail !== '' ? ' (' . $tail . ')' : ''));
+            }
+            if ($run['error'] !== '' && $run['code'] < 0) {
+                throw new RuntimeException($run['error']);
+            }
+            throw new RuntimeException('Lighthouse завершился с кодом ' . $run['code']
+                . ($tail !== '' ? ': ' . $tail : ''));
+        }
+        $raw = @file_get_contents($tmp);
+        if ($raw === false || trim($raw) === '') {
+            $hint = elv_lighthouse_error_hint($run['output']);
+            throw new RuntimeException(
+                $hint !== ''
+                    ? $hint
+                    : 'Lighthouse не записал JSON-отчёт'
+                        . ($run['output'] !== '' ? ': ' . substr($run['output'], -400) : ' (пустой вывод)')
+            );
+        }
+        return elv_lighthouse_parse($raw);
+    } finally {
+        @unlink($tmp);
+        @unlink($log);
+        @unlink($log . '.err');
+    }
+}
+
+/**
+ * Медиана прогонов по оценке performance: берётся весь прогон, ближайший
+ * снизу при чётном числе прогонов (как в рецензии).
+ *
+ * @param list<array<string,mixed>> $runs
+ * @return array<string,mixed>
+ */
+function elv_lighthouse_median(array $runs): array
+{
+    if ($runs === []) {
+        throw new RuntimeException('нет удачных прогонов Lighthouse');
+    }
+    $sorted = array_values($runs);
+    usort($sorted, static function (array $a, array $b): int {
+        return ((int)($a['scores']['performance'] ?? 0)) <=> ((int)($b['scores']['performance'] ?? 0));
+    });
+    return $sorted[intdiv(count($sorted) - 1, 2)];
+}
+
+/**
+ * Несколько прогонов подряд, медиана и запись компактного JSON.
+ *
+ * @param callable(string,bool,int):array<string,mixed>|null $runner подмена для тестов
+ * @param callable(int,int,?array,?string):void|null $onRun прогресс по прогону
+ * @return array<string,mixed> записанный результат
+ */
+function elv_lighthouse_collect(
+    string $url,
+    string $out,
+    int $runs = 3,
+    bool $desktop = false,
+    int $timeoutSeconds = ELV_LIGHTHOUSE_TIMEOUT,
+    ?callable $runner = null,
+    ?callable $onRun = null
+): array {
+    if (!elv_lighthouse_valid_url($url)) {
+        throw new InvalidArgumentException('нужен --url=http(s)://... (без пробелов, &, |, <, >, ^, %)');
+    }
+    if (trim($out) === '') {
+        throw new InvalidArgumentException('нужен путь --out=файл.json');
+    }
+    $count = max(1, min(9, $runs));
+    if ($runner === null) {
+        $runner = static function (string $u, bool $d, int $t): array {
+            return elv_lighthouse_run($u, $d, $t);
+        };
+    }
+    $ok = [];
+    $errors = [];
+    for ($i = 1; $i <= $count; $i++) {
+        try {
+            $result = $runner($url, $desktop, $timeoutSeconds);
+            if (!is_array($result) || !isset($result['scores']['performance'])) {
+                throw new RuntimeException('прогон вернул неполный результат');
+            }
+            $ok[] = $result;
+            if ($onRun !== null) {
+                $onRun($i, $count, $result, null);
+            }
+        } catch (Throwable $e) {
+            $errors[] = $e->getMessage();
+            if ($onRun !== null) {
+                $onRun($i, $count, null, $e->getMessage());
+            }
+        }
+    }
+    if ($ok === []) {
+        throw new RuntimeException(
+            'Ни один прогон не удался, файл не записан'
+            . ($errors !== [] ? ': ' . implode('; ', array_slice($errors, 0, 3)) : '')
+        );
+    }
+    $result = [
+        'format' => ELV_LIGHTHOUSE_FORMAT,
+        'collected_at' => gmdate('c'),
+        'url' => $url,
+        'device' => $desktop ? 'desktop' : 'mobile',
+        'runs_ok' => count($ok),
+        'runs_failed' => count($errors),
+        'median' => elv_lighthouse_median($ok),
+        'errors' => $errors,
+    ];
+    $dir = dirname($out);
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+        throw new RuntimeException('Не удалось создать каталог: ' . $dir);
+    }
+    $json = json_encode(
+        $result,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false || @file_put_contents($out, $json . "\n") === false) {
+        throw new RuntimeException('Не удалось записать ' . $out);
+    }
+
+    return $result;
+}
+
+function elv_lighthouse_usage(): void
+{
+    fwrite(STDOUT, <<<TXT
+Лабораторный замер скорости сайта через Lighthouse (нужны Node.js 22+, Chrome
+и `lighthouse` в PATH: npm install -g lighthouse).
+
+  php check-lighthouse.php --url=http(s)://... --out=файл.json
+      [--runs=3] [--desktop] [--timeout=120]
+
+  --url=      адрес страницы (http или https, без пробелов, &, %, |, <, >)
+  --out=      куда записать компактный JSON (формат elv-bitrix-lighthouse/1)
+  --runs=     число прогонов, 1–9 (по умолчанию 3); берётся медиана по performance
+  --desktop   десктопный пресет (--preset=desktop); не смешивается с mobile
+  --timeout=  таймаут одного прогона в секундах (по умолчанию 120)
+  --help      эта справка
+
+Если все прогоны не удались, файл не пишется, код выхода 1.
+Прямой веб-вызов получает 404: инструмент только для CLI.
+
+TXT);
+}
+
+/**
+ * CLI-точка входа: разбор аргументов, прогоны, запись файла.
+ *
+ * @param list<string> $argv
+ */
+function elv_lighthouse_cli(array $argv): int
+{
+    $url = '';
+    $out = '';
+    $runs = 3;
+    $timeout = ELV_LIGHTHOUSE_TIMEOUT;
+    $desktop = false;
+    foreach (array_slice($argv, 1) as $arg) {
+        if ($arg === '--help' || $arg === '-h') {
+            elv_lighthouse_usage();
+            return 0;
+        }
+        if ($arg === '--desktop') {
+            $desktop = true;
+            continue;
+        }
+        if (str_starts_with($arg, '--url=')) {
+            $url = substr($arg, strlen('--url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--out=')) {
+            $out = substr($arg, strlen('--out='));
+            continue;
+        }
+        if (str_starts_with($arg, '--runs=')) {
+            $value = substr($arg, strlen('--runs='));
+            if (!preg_match('/^\d+$/', $value) || (int)$value < 1 || (int)$value > 9) {
+                fwrite(STDERR, "--runs= должен быть целым числом 1–9\n");
+                return 2;
+            }
+            $runs = (int)$value;
+            continue;
+        }
+        if (str_starts_with($arg, '--timeout=')) {
+            $value = substr($arg, strlen('--timeout='));
+            if (!preg_match('/^\d+$/', $value) || (int)$value < 1 || (int)$value > 3600) {
+                fwrite(STDERR, "--timeout= должен быть целым числом секунд 1–3600\n");
+                return 2;
+            }
+            $timeout = (int)$value;
+            continue;
+        }
+        fwrite(STDERR, 'Неизвестный аргумент: ' . $arg . " (см. --help)\n");
+        return 2;
+    }
+    if (!elv_lighthouse_valid_url($url) || trim($out) === '') {
+        fwrite(STDERR, "Нужны --url=http(s)://... (без пробелов, &, %, |, <, >) и --out=файл.json\n");
+        return 2;
+    }
+    try {
+        $result = elv_lighthouse_collect(
+            $url,
+            $out,
+            $runs,
+            $desktop,
+            $timeout,
+            null,
+            static function (int $index, int $count, ?array $result, ?string $error): void {
+                echo 'Прогон ' . $index . ' из ' . $count . '... ';
+                if ($result !== null) {
+                    echo 'performance ' . $result['scores']['performance'] . PHP_EOL;
+                } else {
+                    echo 'ошибка: ' . $error . PHP_EOL;
+                }
+            }
+        );
+    } catch (InvalidArgumentException $e) {
+        fwrite(STDERR, $e->getMessage() . PHP_EOL);
+        return 2;
+    } catch (Throwable $e) {
+        fwrite(STDERR, $e->getMessage() . PHP_EOL);
+        return 1;
+    }
+    echo 'Готово: ' . $out . ' (прогонов ' . $result['runs_ok'] . ', медиана performance '
+        . $result['median']['scores']['performance'] . ')' . PHP_EOL;
+
+    return 0;
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    if (PHP_SAPI !== 'cli') {
+        http_response_code(404);
+        exit;
+    }
+    exit(elv_lighthouse_cli($argv ?? ($_SERVER['argv'] ?? [])));
+}
+
 ===== FILE: tools/bitrix/elv-audit.php =====
 
 <?php
@@ -12862,7 +13777,7 @@ exit(0);
 
 # Сравнение прогонов и дымовой тест
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -13352,6 +14267,7 @@ require_once __DIR__ . '/../export-runtime.php';
 require_once __DIR__ . '/../make-snapshot.php';
 require_once __DIR__ . '/../make-report.php';
 require_once __DIR__ . '/../compare-reports.php';
+require_once __DIR__ . '/../check-lighthouse.php';
 
 $fail = 0;
 $total = 0;
@@ -13379,6 +14295,24 @@ function smoke_rm(string $dir): void
         $file->isDir() && !$file->isLink() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
     }
     @rmdir($dir);
+}
+
+function smoke_copy_tree(string $src, string $dst): void
+{
+    @mkdir($dst, 0777, true);
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        $target = $dst . '/' . substr(str_replace('\\', '/', $file->getPathname()), strlen(rtrim(str_replace('\\', '/', $src), '/')) + 1);
+        if ($file->isDir()) {
+            @mkdir($target, 0777, true);
+        } else {
+            @copy($file->getPathname(), $target);
+        }
+    }
 }
 
 $root = rtrim(sys_get_temp_dir(), '/\\') . '/elv-smoke-' . bin2hex(random_bytes(4));
@@ -14226,7 +15160,7 @@ $providerIds = array_keys($providers);
 $expectedProviders = [
     'security', 'indexing', 'files', 'code', 'settings_php', 'agents', 'events',
     'cache', 'template', 'db', 'shop', 'security_extra', 'snapshot',
-    'infrastructure', 'external', 'manual',
+    'infrastructure', 'external', 'manual', 'lighthouse',
 ];
 $providersOk = $providerIds === $expectedProviders;
 foreach ($providers as $provider) {
@@ -15282,6 +16216,7 @@ $guardMissing = [];
 foreach ([
     'export-meta.php', 'export-runtime.php', 'make-snapshot.php',
     'make-report.php', 'check-external.php', 'compare-reports.php',
+    'check-lighthouse.php',
 ] as $toolFile) {
     $toolSource = (string)file_get_contents(__DIR__ . '/../' . $toolFile);
     if (!str_contains($toolSource, "PHP_SAPI !== 'cli'")
@@ -15291,7 +16226,7 @@ foreach ([
     }
 }
 smoke_check(
-    'инструменты: HTTP-запуск закрыт 404 во всех шести',
+    'инструменты: HTTP-запуск закрыт 404 во всех семи',
     $guardMissing === [],
     implode(', ', $guardMissing)
 );
@@ -16024,6 +16959,690 @@ smoke_check(
     'статусов в карте ' . count($statusMap10)
 );
 
+// 10. P1-3/P2-4: Lighthouse — сборщик, флаг снимка и блок отчёта.
+
+// 10.1. Разбор JSON Lighthouse и подсказки по ошибкам.
+$lhSample = json_encode([
+    'lighthouseVersion' => '12.6.1',
+    'finalDisplayedUrl' => 'https://example.test/',
+    'categories' => [
+        'performance' => ['score' => 0.72],
+        'accessibility' => ['score' => 0.9],
+        'best-practices' => ['score' => 0.83],
+        'seo' => ['score' => 1.0],
+    ],
+    'audits' => [
+        'first-contentful-paint' => ['numericValue' => 1200.4],
+        'largest-contentful-paint' => ['numericValue' => 2500],
+        'total-blocking-time' => ['numericValue' => 200],
+        'cumulative-layout-shift' => ['numericValue' => 0.1],
+        'speed-index' => ['numericValue' => 1800.2],
+    ],
+], JSON_UNESCAPED_UNICODE);
+$lhParsed = elv_lighthouse_parse((string)$lhSample);
+smoke_check(
+    'Lighthouse: JSON разобран — версия, оценки, пять метрик',
+    $lhParsed['version'] === '12.6.1'
+        && $lhParsed['final_url'] === 'https://example.test/'
+        && ($lhParsed['scores']['performance'] ?? null) === 72
+        && ($lhParsed['scores']['accessibility'] ?? null) === 90
+        && ($lhParsed['scores']['best-practices'] ?? null) === 83
+        && (int)($lhParsed['metrics']['lcp_ms'] ?? 0) === 2500
+        && (int)($lhParsed['metrics']['tbt_ms'] ?? 0) === 200
+        && abs((float)($lhParsed['metrics']['cls'] ?? 0) - 0.1) < 0.0001
+        && (int)($lhParsed['metrics']['speed_index_ms'] ?? 0) === 1800,
+    json_encode($lhParsed, JSON_UNESCAPED_UNICODE)
+);
+$lhParseErrors = [];
+foreach ([
+    'не json' => 'не JSON-отчёт',
+    '{"runtimeError":{"code":"ERROR","message":"Chrome failed"},"categories":{}}' => 'Chrome failed',
+    '{"categories":{"accessibility":{"score":1}}}' => 'performance',
+] as $badRaw => $needle) {
+    try {
+        elv_lighthouse_parse((string)$badRaw);
+        $lhParseErrors[] = 'принят: ' . $needle;
+    } catch (RuntimeException $e) {
+        if (!str_contains($e->getMessage(), $needle)) {
+            $lhParseErrors[] = $needle . ' -> ' . $e->getMessage();
+        }
+    }
+}
+smoke_check(
+    'Lighthouse: битый JSON, runtimeError и нет performance — понятная ошибка',
+    $lhParseErrors === [],
+    implode('; ', $lhParseErrors)
+);
+$lhHintMissing = elv_lighthouse_error_hint("'lighthouse' is not recognized as an internal or external command");
+$lhHintChrome = elv_lighthouse_error_hint('Chrome could not be found');
+$lhHintConn = elv_lighthouse_error_hint('net::ERR_CONNECTION_REFUSED at http://localhost');
+smoke_check(
+    'Lighthouse: подсказки — нет lighthouse, нет Chrome, адрес недоступен',
+    str_contains($lhHintMissing, 'lighthouse не найден')
+        && str_contains($lhHintMissing, 'npm install -g lighthouse')
+        && str_contains($lhHintChrome, 'Chrome не найден')
+        && str_contains($lhHintConn, 'адрес недоступен')
+);
+
+// 10.2. Медиана и сборка: 1–9 прогонов, ошибки отдельных прогонов.
+$lhRuns = [
+    ['scores' => ['performance' => 90], 'marker' => 'high'],
+    ['scores' => ['performance' => 50], 'marker' => 'low'],
+    ['scores' => ['performance' => 70], 'marker' => 'mid'],
+];
+$lhMedian = elv_lighthouse_median($lhRuns);
+$lhMedianEven = elv_lighthouse_median([$lhRuns[0], $lhRuns[1]]);
+smoke_check(
+    'Lighthouse: медиана по performance — середина из трёх, нижний из двух',
+    ($lhMedian['marker'] ?? '') === 'mid'
+        && ($lhMedianEven['marker'] ?? '') === 'low'
+);
+
+$lhDir = $root . '/lighthouse';
+@mkdir($lhDir, 0777, true);
+$lhFixtureRun = static function (int $perf, array $metrics = []): array {
+    return [
+        'version' => '12.6.1',
+        'final_url' => 'http://localhost:8081/',
+        'scores' => [
+            'performance' => $perf,
+            'accessibility' => 90,
+            'best-practices' => 83,
+            'seo' => 100,
+        ],
+        'metrics' => $metrics + [
+            'fcp_ms' => 1100,
+            'lcp_ms' => 2400,
+            'tbt_ms' => 180,
+            'cls' => 0.08,
+            'speed_index_ms' => 1700,
+        ],
+    ];
+};
+$lhRunsCount = 0;
+$lhMobileFile = $lhDir . '/mobile.json';
+$lhCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhMobileFile,
+    3,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhRunsCount, $lhFixtureRun): array {
+        $lhRunsCount++;
+        $perf = [61, 72, 80][$lhRunsCount - 1] ?? 72;
+        return $lhFixtureRun($perf);
+    }
+);
+$lhMobileData = json_decode((string)@file_get_contents($lhMobileFile), true);
+smoke_check(
+    'Lighthouse: сборка 3 прогонов — медиана 72, mobile, файл формата /1',
+    $lhRunsCount === 3
+        && ($lhCollected['median']['scores']['performance'] ?? null) === 72
+        && is_array($lhMobileData)
+        && ($lhMobileData['format'] ?? '') === 'elv-bitrix-lighthouse/1'
+        && ($lhMobileData['device'] ?? '') === 'mobile'
+        && ($lhMobileData['runs_ok'] ?? 0) === 3
+        && ($lhMobileData['runs_failed'] ?? -1) === 0
+        && ($lhMobileData['errors'] ?? ['x']) === []
+        && ($lhMobileData['median']['version'] ?? '') === '12.6.1'
+        && count(array_intersect_key(
+            (array)($lhMobileData['median']['metrics'] ?? []),
+            array_flip(['fcp_ms', 'lcp_ms', 'tbt_ms', 'cls', 'speed_index_ms'])
+        )) === 5,
+    json_encode($lhCollected['median']['scores'] ?? null, JSON_UNESCAPED_UNICODE)
+);
+
+$lhDesktopArgs = [];
+$lhDesktopFile = $lhDir . '/desktop.json';
+$lhDesktopCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhDesktopFile,
+    2,
+    true,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhDesktopArgs, $lhFixtureRun): array {
+        $lhDesktopArgs[] = $desktop;
+        return $lhFixtureRun(88, ['tbt_ms' => 900]);
+    }
+);
+$lhDesktopData = json_decode((string)@file_get_contents($lhDesktopFile), true);
+smoke_check(
+    'Lighthouse: desktop-прогон не смешивается с mobile — отдельный device и 2 прогона',
+    $lhDesktopArgs === [true, true]
+        && ($lhDesktopCollected['device'] ?? '') === 'desktop'
+        && ($lhDesktopData['device'] ?? '') === 'desktop'
+        && ($lhDesktopData['runs_ok'] ?? 0) === 2
+        && ($lhDesktopData['median']['scores']['performance'] ?? null) === 88
+);
+
+$lhPartialCalls = 0;
+$lhPartialFile = $lhDir . '/partial.json';
+$lhPartial = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhPartialFile,
+    3,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhPartialCalls, $lhFixtureRun): array {
+        $lhPartialCalls++;
+        if ($lhPartialCalls === 2) {
+            throw new RuntimeException('прогон упал');
+        }
+        return $lhFixtureRun(65);
+    }
+);
+smoke_check(
+    'Lighthouse: часть прогонов упала — runs_ok 2, runs_failed 1, причина в errors',
+    ($lhPartial['runs_ok'] ?? 0) === 2
+        && ($lhPartial['runs_failed'] ?? 0) === 1
+        && count((array)($lhPartial['errors'] ?? [])) === 1
+        && str_contains((string)($lhPartial['errors'][0] ?? ''), 'прогон упал')
+        && is_file($lhPartialFile)
+);
+
+$lhAllFailFile = $lhDir . '/all-fail.json';
+$lhAllFailError = '';
+try {
+    elv_lighthouse_collect(
+        'http://localhost:8081/',
+        $lhAllFailFile,
+        2,
+        false,
+        20,
+        static function (string $u, bool $desktop, int $timeout): array {
+            throw new RuntimeException('нет связи');
+        }
+    );
+} catch (Throwable $e) {
+    $lhAllFailError = $e->getMessage();
+}
+smoke_check(
+    'Lighthouse: все прогоны упали — исключение, файл не пишется',
+    str_contains($lhAllFailError, 'Ни один прогон не удался')
+        && !is_file($lhAllFailFile)
+);
+
+$lhClampCalls = 0;
+elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhDir . '/clamp.json',
+    20,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhClampCalls, $lhFixtureRun): array {
+        $lhClampCalls++;
+        return $lhFixtureRun(70);
+    }
+);
+$lhClampLowCalls = 0;
+elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhDir . '/clamp-low.json',
+    0,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhClampLowCalls, $lhFixtureRun): array {
+        $lhClampLowCalls++;
+        return $lhFixtureRun(70);
+    }
+);
+$lhBadUrlError = '';
+try {
+    elv_lighthouse_collect('ftp://example.test/', $lhDir . '/bad-url.json', 1, false, 20, static fn(): array => []);
+} catch (InvalidArgumentException $e) {
+    $lhBadUrlError = $e->getMessage();
+}
+smoke_check(
+    'Lighthouse: 1–9 прогонов (20→9, 0→1), не http(s)-адрес отвергается',
+    $lhClampCalls === 9
+        && $lhClampLowCalls === 1
+        && str_contains($lhBadUrlError, '--url=http')
+);
+
+$lhTimeoutLog = $lhDir . '/timeout.log';
+$lhTimeoutStart = microtime(true);
+$lhTimeout = elv_lighthouse_exec([PHP_BINARY, '-r', 'sleep(5);'], $lhTimeoutLog, 0.3);
+$lhTimeoutElapsed = microtime(true) - $lhTimeoutStart;
+smoke_check(
+    'Lighthouse: зависший прогон останавливается по таймауту',
+    ($lhTimeout['timed_out'] ?? false) === true && $lhTimeoutElapsed < 4.0,
+    'прошло ' . number_format($lhTimeoutElapsed, 2, '.', '') . ' с'
+);
+@unlink($lhTimeoutLog);
+
+// 10.3. make-snapshot.php --lighthouse: фейковый lighthouse в PATH.
+$lhFakeBin = $lhDir . '/bin';
+@mkdir($lhFakeBin, 0777, true);
+$lhFakeScript = $lhDir . '/fake-lighthouse.php';
+file_put_contents($lhFakeScript, <<<'PHP'
+<?php
+$out = '';
+$desktop = false;
+foreach (array_slice($argv, 1) as $arg) {
+    if (str_starts_with($arg, '--output-path=')) {
+        $out = substr($arg, 14);
+    }
+    if ($arg === '--preset=desktop') {
+        $desktop = true;
+    }
+}
+if ($out === '') {
+    fwrite(STDERR, "no --output-path\n");
+    exit(2);
+}
+$json = [
+    'lighthouseVersion' => '12.6.1-fake',
+    'finalDisplayedUrl' => 'http://localhost:8081/',
+    'categories' => [
+        'performance' => ['score' => 0.72],
+        'accessibility' => ['score' => 0.9],
+        'best-practices' => ['score' => 0.83],
+        'seo' => ['score' => 1.0],
+    ],
+    'audits' => [
+        'first-contentful-paint' => ['numericValue' => 1200],
+        'largest-contentful-paint' => ['numericValue' => $desktop ? 1900 : 2400],
+        'total-blocking-time' => ['numericValue' => 150],
+        'cumulative-layout-shift' => ['numericValue' => 0.05],
+        'speed-index' => ['numericValue' => 1700],
+    ],
+];
+file_put_contents($out, json_encode($json));
+PHP);
+if (PHP_OS_FAMILY === 'Windows') {
+    file_put_contents(
+        $lhFakeBin . '/lighthouse.cmd',
+        "@echo off\r\n\"" . PHP_BINARY . "\" \"" . $lhFakeScript . "\" %*\r\n"
+    );
+} else {
+    file_put_contents(
+        $lhFakeBin . '/lighthouse',
+        "#!/bin/sh\nexec \"" . PHP_BINARY . "\" \"" . $lhFakeScript . "\" \"\$@\"\n"
+    );
+    @chmod($lhFakeBin . '/lighthouse', 0755);
+}
+
+$lhOldPath = getenv('PATH');
+$lhOldBin = getenv('ELV_LIGHTHOUSE_BIN');
+putenv('PATH=' . $lhFakeBin . PATH_SEPARATOR . (string)$lhOldPath);
+putenv('ELV_LIGHTHOUSE_BIN=');
+
+$lhSite = $root . '/lh-site';
+@mkdir($lhSite . '/bitrix', 0777, true);
+$lhOutDir = $root . '/lh-snap-out';
+@mkdir($lhOutDir, 0777, true);
+$lhPayloadFor = static function (string $outDir): ?string {
+    foreach (scandir($outDir) ?: [] as $entry) {
+        if (str_starts_with($entry, '.bitrix-snapshot-')) {
+            $candidate = $outDir . '/' . $entry . '/bitrix-snapshot';
+            if (is_dir($candidate)) {
+                return $candidate;
+            }
+        }
+    }
+    return null;
+};
+$lhSnapCode = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $lhSite,
+    '--out=' . $lhOutDir . '/site.tar.gz',
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--skip-external',
+    '--url=http://localhost:8081/',
+    '--lighthouse',
+    '--keep',
+]);
+$lhSnapshotPayload = $lhPayloadFor($lhOutDir);
+$lhSnapFile = $lhSnapshotPayload !== null ? $lhSnapshotPayload . '/data/lighthouse.json' : '';
+$lhSnapData = $lhSnapFile !== '' && is_file($lhSnapFile)
+    ? json_decode((string)file_get_contents($lhSnapFile), true)
+    : null;
+$lhSnapManifest = $lhSnapshotPayload !== null && is_file($lhSnapshotPayload . '/manifest.json')
+    ? json_decode((string)file_get_contents($lhSnapshotPayload . '/manifest.json'), true)
+    : null;
+$lhSnapHtml = $lhSnapshotPayload !== null && is_file($lhSnapshotPayload . '/report.html')
+    ? (string)file_get_contents($lhSnapshotPayload . '/report.html')
+    : '';
+$lhSnapFindings = $lhSnapshotPayload !== null && is_file($lhSnapshotPayload . '/data/findings.json')
+    ? json_decode((string)file_get_contents($lhSnapshotPayload . '/data/findings.json'), true)
+    : null;
+smoke_check(
+    'Lighthouse: make-snapshot --lighthouse --url= кладёт data/lighthouse.json в снимок',
+    $lhSnapCode === 0
+        && is_array($lhSnapData)
+        && ($lhSnapData['format'] ?? '') === 'elv-bitrix-lighthouse/1'
+        && ($lhSnapData['device'] ?? '') === 'mobile'
+        && ($lhSnapData['runs_ok'] ?? 0) === 3
+        && ($lhSnapData['median']['version'] ?? '') === '12.6.1-fake'
+        && is_array($lhSnapManifest)
+        && ($lhSnapManifest['lighthouse']['runs_ok'] ?? 0) === 3
+        && ($lhSnapManifest['lighthouse']['performance'] ?? null) === 72
+        && is_array($lhSnapFindings)
+        && ($lhSnapFindings['lighthouse']['ok'] ?? false) === true
+        && str_contains($lhSnapHtml, 'id="lighthouse"'),
+    'код ' . $lhSnapCode . ', payload ' . (string)$lhSnapshotPayload
+);
+
+$lhOutDir2 = $root . '/lh-snap-out-nourl';
+@mkdir($lhOutDir2, 0777, true);
+$lhSnapCode2 = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $lhSite,
+    '--out=' . $lhOutDir2 . '/site.tar.gz',
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--skip-external',
+    '--lighthouse',
+    '--keep',
+]);
+$lhPayload2 = $lhPayloadFor($lhOutDir2);
+$lhManifest2 = $lhPayload2 !== null && is_file($lhPayload2 . '/manifest.json')
+    ? json_decode((string)file_get_contents($lhPayload2 . '/manifest.json'), true)
+    : null;
+$lhWarnings2 = is_array($lhManifest2) ? implode("\n", (array)($lhManifest2['warnings'] ?? [])) : '';
+smoke_check(
+    'Lighthouse: --lighthouse без --url= — предупреждение, файла нет',
+    $lhSnapCode2 === 0
+        && $lhPayload2 !== null
+        && !is_file($lhPayload2 . '/data/lighthouse.json')
+        && str_contains($lhWarnings2, 'Lighthouse пропущен')
+        && is_array($lhManifest2)
+        && !isset($lhManifest2['lighthouse']),
+    'код ' . $lhSnapCode2
+);
+
+$lhOutDir3 = $root . '/lh-snap-out-noflag';
+@mkdir($lhOutDir3, 0777, true);
+$lhSnapCode3 = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $lhSite,
+    '--out=' . $lhOutDir3 . '/site.tar.gz',
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--skip-external',
+    '--url=http://localhost:8081/',
+    '--keep',
+]);
+$lhPayload3 = $lhPayloadFor($lhOutDir3);
+$lhManifest3 = $lhPayload3 !== null && is_file($lhPayload3 . '/manifest.json')
+    ? json_decode((string)file_get_contents($lhPayload3 . '/manifest.json'), true)
+    : null;
+$lhWarnings3 = is_array($lhManifest3) ? implode("\n", (array)($lhManifest3['warnings'] ?? [])) : '';
+smoke_check(
+    'Lighthouse: без флага --lighthouse поведение снимка прежнее',
+    $lhSnapCode3 === 0
+        && $lhPayload3 !== null
+        && !is_file($lhPayload3 . '/data/lighthouse.json')
+        && is_array($lhManifest3)
+        && !isset($lhManifest3['lighthouse'])
+        && !str_contains($lhWarnings3, 'Lighthouse'),
+    'код ' . $lhSnapCode3
+);
+
+putenv('PATH=' . (string)$lhOldPath);
+putenv('ELV_LIGHTHOUSE_BIN=' . (is_string($lhOldBin) ? $lhOldBin : ''));
+
+// 10.4. Отчёт на копии эталонного снимка: без файла, mobile, desktop, ошибки.
+$lhRefSource = dirname(__DIR__, 3) . '/snapshot-2026-12-15/bitrix-snapshot';
+$lhSnapCopy = $root . '/lh-report-snapshot';
+if (is_dir($lhRefSource)) {
+    smoke_copy_tree($lhRefSource, $lhSnapCopy);
+}
+$lhReportOut = $root . '/lh-report-out';
+@mkdir($lhReportOut, 0777, true);
+$lhProviderChecks = elv_report_provider_checks('lighthouse', $providerCtx);
+
+$lhBaseReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/base.json',
+    'html' => $lhReportOut . '/base.html',
+]);
+$lhBaseHtml = (string)@file_get_contents($lhReportOut . '/base.html');
+$lhBaseFindings = json_decode((string)@file_get_contents($lhReportOut . '/base.json'), true);
+smoke_check(
+    'Lighthouse: без data/lighthouse.json — блок и CSS не добавляются, проверки 87, оценка 48',
+    $lhProviderChecks === []
+        && ($lhBaseReport['summary']['checks'] ?? 0) === 87
+        && ($lhBaseReport['summary']['score'] ?? 0) === 48
+        && count((array)($lhBaseReport['findings'] ?? [])) === 16
+        && is_array($lhBaseFindings)
+        && !array_key_exists('lighthouse', $lhBaseFindings)
+        && $lhBaseHtml !== ''
+        && !str_contains($lhBaseHtml, 'id="lighthouse"')
+        && !str_contains($lhBaseHtml, 'href="#lighthouse"')
+        && !str_contains($lhBaseHtml, '.lh-note'),
+    'checks=' . (int)($lhBaseReport['summary']['checks'] ?? 0)
+        . ', score=' . (int)($lhBaseReport['summary']['score'] ?? 0)
+);
+
+if (is_file($lhSnapCopy . '/data/lighthouse.json')) {
+    @unlink($lhSnapCopy . '/data/lighthouse.json');
+}
+@mkdir($lhSnapCopy . '/data', 0777, true);
+copy($lhMobileFile, $lhSnapCopy . '/data/lighthouse.json');
+$lhMobileReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/mobile.json',
+    'html' => $lhReportOut . '/mobile.html',
+]);
+$lhMobileHtml = (string)@file_get_contents($lhReportOut . '/mobile.html');
+$lhMobileFindings = json_decode((string)@file_get_contents($lhReportOut . '/mobile.json'), true);
+smoke_check(
+    'Lighthouse: mobile-блок — URL, дата, устройство, версия, прогоны, оценки, метрики',
+    ($lhMobileReport['summary']['checks'] ?? 0) === 87
+        && ($lhMobileReport['summary']['score'] ?? 0) === 48
+        && count((array)($lhMobileReport['findings'] ?? [])) === 16
+        && is_array($lhMobileFindings)
+        && ($lhMobileFindings['lighthouse']['ok'] ?? false) === true
+        && ($lhMobileFindings['lighthouse']['url'] ?? '') === 'http://localhost:8081/'
+        && ($lhMobileFindings['lighthouse']['device'] ?? '') === 'mobile'
+        && ($lhMobileFindings['lighthouse']['version'] ?? '') === '12.6.1'
+        && ($lhMobileFindings['lighthouse']['runs_ok'] ?? 0) === 3
+        && ($lhMobileFindings['lighthouse']['scores']['performance'] ?? null) === 72
+        && isset($lhMobileFindings['lighthouse']['metrics']['fcp_ms'])
+        && isset($lhMobileFindings['lighthouse']['metrics']['cls'])
+        && ($lhMobileFindings['lighthouse']['verdicts']['lcp']['level'] ?? '') === 'ok'
+        && str_contains($lhMobileHtml, 'id="lighthouse"')
+        && str_contains($lhMobileHtml, 'href="#lighthouse"')
+        && str_contains($lhMobileHtml, 'Скорость (лабораторный замер)')
+        && str_contains($lhMobileHtml, 'Лабораторный замер')
+        && str_contains($lhMobileHtml, 'http://localhost:8081/')
+        && str_contains($lhMobileHtml, 'mobile (смартфон)')
+        && str_contains($lhMobileHtml, '12.6.1')
+        && str_contains($lhMobileHtml, 'удачных: 3')
+        && str_contains($lhMobileHtml, 'performance')
+        && str_contains($lhMobileHtml, 'FCP')
+        && str_contains($lhMobileHtml, 'LCP')
+        && str_contains($lhMobileHtml, 'TBT')
+        && str_contains($lhMobileHtml, 'CLS')
+        && str_contains($lhMobileHtml, 'lh-note'),
+    'checks=' . (int)($lhMobileReport['summary']['checks'] ?? 0)
+        . ', score=' . (int)($lhMobileReport['summary']['score'] ?? 0)
+);
+smoke_check(
+    'Lighthouse: report.html с блоком — без JS, CDN, внешних стилей, select/input',
+    $lhMobileHtml !== ''
+        && !preg_match('/<\s*(script|link|select|input)\b/i', $lhMobileHtml)
+        && !str_contains($lhMobileHtml, '@import')
+        && stripos($lhMobileHtml, 'contenteditable') === false
+        && !str_contains($lhMobileHtml, 'cdn.')
+);
+
+// Пороги LCP/CLS/TBT на границах и desktop TBT справочно.
+$lhBoundaryOk = true;
+$lhBoundaryDetail = [];
+foreach ([
+    ['lcp', 2500, 'mobile', 'ok', 'норма'],
+    ['lcp', 2501, 'mobile', 'warn', 'внимание'],
+    ['lcp', 4000, 'mobile', 'warn', 'внимание'],
+    ['lcp', 4001, 'mobile', 'bad', 'плохо'],
+    ['cls', 0.1, 'mobile', 'ok', 'норма'],
+    ['cls', 0.101, 'mobile', 'warn', 'внимание'],
+    ['cls', 0.25, 'mobile', 'warn', 'внимание'],
+    ['cls', 0.251, 'mobile', 'bad', 'плохо'],
+    ['tbt', 200, 'mobile', 'ok', 'норма'],
+    ['tbt', 201, 'mobile', 'warn', 'внимание'],
+    ['tbt', 600, 'mobile', 'warn', 'внимание'],
+    ['tbt', 601, 'mobile', 'bad', 'плохо'],
+    ['tbt', 9999, 'desktop', 'na', 'справочно'],
+] as [$metric, $value, $device, $level, $label]) {
+    if ($metric === 'lcp') {
+        $got = elv_report_lighthouse_verdict_lcp((float)$value);
+    } elseif ($metric === 'cls') {
+        $got = elv_report_lighthouse_verdict_cls((float)$value);
+    } else {
+        $got = elv_report_lighthouse_verdict_tbt((float)$value, $device);
+    }
+    if (($got['level'] ?? '') !== $level || ($got['label'] ?? '') !== $label) {
+        $lhBoundaryOk = false;
+        $lhBoundaryDetail[] = $metric . '=' . $value . '/' . $device . ' -> ' . json_encode($got, JSON_UNESCAPED_UNICODE);
+    }
+}
+smoke_check(
+    'Lighthouse: пороги LCP 2500/4000, CLS 0.1/0.25, TBT 200/600; desktop — справочно',
+    $lhBoundaryOk,
+    implode('; ', $lhBoundaryDetail)
+);
+
+// Нарушения порогов показываются в блоке: warning и bad.
+$lhEdgeFile = $lhSnapCopy . '/data/lighthouse.json';
+$lhEdgeCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhEdgeFile,
+    1,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use ($lhFixtureRun): array {
+        return $lhFixtureRun(50, ['lcp_ms' => 3200, 'tbt_ms' => 500, 'cls' => 0.3]);
+    }
+);
+$lhEdgeReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/edge.json',
+    'html' => $lhReportOut . '/edge.html',
+]);
+$lhEdgeHtml = (string)@file_get_contents($lhReportOut . '/edge.html');
+smoke_check(
+    'Lighthouse: внимание и плохо — в findings.json и HTML-блоке',
+    ($lhEdgeCollected['device'] ?? '') === 'mobile'
+        && ($lhEdgeReport['lighthouse']['verdicts']['lcp']['level'] ?? '') === 'warn'
+        && ($lhEdgeReport['lighthouse']['verdicts']['tbt']['level'] ?? '') === 'warn'
+        && ($lhEdgeReport['lighthouse']['verdicts']['cls']['level'] ?? '') === 'bad'
+        && str_contains($lhEdgeHtml, 'class="lh-verdict warn">внимание</span>')
+        && str_contains($lhEdgeHtml, 'class="lh-verdict bad">плохо</span>')
+);
+
+// Desktop: TBT справочно, прогоны не смешиваются с предыдущим mobile-файлом.
+$lhDesktopSeen = [];
+$lhDeskCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhEdgeFile,
+    2,
+    true,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhDesktopSeen, $lhFixtureRun): array {
+        $lhDesktopSeen[] = $desktop;
+        return $lhFixtureRun(88, ['lcp_ms' => 2000, 'tbt_ms' => 900, 'cls' => 0.05]);
+    }
+);
+$lhDeskReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/desktop.json',
+    'html' => $lhReportOut . '/desktop.html',
+]);
+$lhDeskHtml = (string)@file_get_contents($lhReportOut . '/desktop.html');
+smoke_check(
+    'Lighthouse: desktop — TBT справочно, device desktop, 2 прогона без примеси mobile',
+    $lhDesktopSeen === [true, true]
+        && ($lhDeskCollected['device'] ?? '') === 'desktop'
+        && ($lhDeskReport['lighthouse']['device'] ?? '') === 'desktop'
+        && ($lhDeskReport['lighthouse']['runs_ok'] ?? 0) === 2
+        && ($lhDeskReport['lighthouse']['scores']['performance'] ?? null) === 88
+        && ($lhDeskReport['lighthouse']['verdicts']['tbt']['level'] ?? '') === 'na'
+        && ($lhDeskReport['lighthouse']['verdicts']['tbt']['label'] ?? '') === 'справочно'
+        && str_contains($lhDeskHtml, 'desktop (компьютер)')
+        && str_contains($lhDeskHtml, 'class="lh-verdict na">справочно</span>')
+        && str_contains($lhDeskHtml, 'desktop — справочно, без вердикта'),
+    'runs_ok=' . (int)($lhDeskReport['lighthouse']['runs_ok'] ?? 0)
+);
+
+// Битый и неполный JSON не валят отчёт, причина видна в блоке.
+file_put_contents($lhEdgeFile, '{"format":');
+$lhBrokenOk = true;
+$lhBrokenReport = [];
+try {
+    $lhBrokenReport = elv_report_generate($lhSnapCopy, null, [
+        'json' => $lhReportOut . '/broken.json',
+        'html' => $lhReportOut . '/broken.html',
+    ]);
+} catch (Throwable $e) {
+    $lhBrokenOk = false;
+}
+$lhBrokenHtml = (string)@file_get_contents($lhReportOut . '/broken.html');
+smoke_check(
+    'Lighthouse: битый JSON не валит отчёт — причина в блоке, оценка та же',
+    $lhBrokenOk
+        && ($lhBrokenReport['lighthouse']['ok'] ?? true) === false
+        && str_contains((string)($lhBrokenReport['lighthouse']['error'] ?? ''), 'не JSON')
+        && ($lhBrokenReport['summary']['checks'] ?? 0) === 87
+        && ($lhBrokenReport['summary']['score'] ?? 0) === 48
+        && count((array)($lhBrokenReport['findings'] ?? [])) === 16
+        && str_contains($lhBrokenHtml, 'id="lighthouse"')
+        && str_contains($lhBrokenHtml, 'Замер не разобран')
+        && str_contains($lhBrokenHtml, 'не JSON')
+);
+
+file_put_contents($lhEdgeFile, json_encode([
+    'format' => 'elv-bitrix-lighthouse/1',
+    'url' => 'http://localhost:8081/',
+    'collected_at' => '2026-12-17T10:00:00+00:00',
+    'device' => 'mobile',
+    'runs_ok' => 1,
+    'runs_failed' => 0,
+    'median' => [
+        'version' => '12.6.1',
+        'scores' => ['performance' => 50],
+        'metrics' => ['fcp_ms' => 1000, 'lcp_ms' => 2000, 'cls' => 0.1, 'speed_index_ms' => 1500],
+    ],
+], JSON_UNESCAPED_UNICODE));
+$lhIncompleteReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/incomplete.json',
+    'html' => $lhReportOut . '/incomplete.html',
+]);
+$lhIncompleteHtml = (string)@file_get_contents($lhReportOut . '/incomplete.html');
+smoke_check(
+    'Lighthouse: неполный JSON — в блоке названа недостающая метрика',
+    ($lhIncompleteReport['lighthouse']['ok'] ?? true) === false
+        && str_contains((string)($lhIncompleteReport['lighthouse']['error'] ?? ''), 'median.metrics.tbt_ms')
+        && ($lhIncompleteReport['summary']['checks'] ?? 0) === 87
+        && ($lhIncompleteReport['summary']['score'] ?? 0) === 48
+        && str_contains($lhIncompleteHtml, 'median.metrics.tbt_ms')
+);
+
+// compare-reports не видит ложных дельт от блока lighthouse.
+$lhDiff = elv_compare_reports($lhBaseReport, $lhMobileReport);
+$lhCompareClean = true;
+foreach ((array)($lhDiff['delta'] ?? []) as $deltaValue) {
+    if ((int)$deltaValue !== 0) {
+        $lhCompareClean = false;
+    }
+}
+foreach (['new', 'closed', 'severity_changed'] as $sectionKey) {
+    if (((array)($lhDiff['findings'][$sectionKey] ?? [])) !== []) {
+        $lhCompareClean = false;
+    }
+}
+foreach (['appeared', 'disappeared', 'status_changed'] as $sectionKey) {
+    if (((array)($lhDiff['checks'][$sectionKey] ?? [])) !== []) {
+        $lhCompareClean = false;
+    }
+}
+smoke_check(
+    'Lighthouse: compare-reports — без новых находок, проверок и дельты оценки',
+    $lhCompareClean,
+    json_encode($lhDiff['delta'] ?? null, JSON_UNESCAPED_UNICODE)
+);
+
 smoke_rm($root);
 
 echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;
@@ -16035,7 +17654,7 @@ exit($fail === 0 ? 0 : 1);
 
 # Гейт, зеркало и CI
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -16161,6 +17780,7 @@ $required = [
     'templates/verify-checklist.md',
     'tools/bitrix/README.md',
     'tools/bitrix/check-external.php',
+    'tools/bitrix/check-lighthouse.php',
     'tools/bitrix/make-pdf.php',
     'tools/bitrix/report/providers.php',
     'tools/bitrix/tests/smoke.php',
@@ -16944,7 +18564,7 @@ jobs:
 
 # Документация: инструменты, правила, тест-план и чек-лист
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: tools/bitrix/README.md =====
 
@@ -16954,8 +18574,8 @@ owner: команда Info
 updated: 2026-12-17
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
-artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 227 проверок smoke
+artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/check-lighthouse.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 17.12.2026 — Lighthouse (пункты 3–4): сборщик `check-lighthouse.php` с медианой, таймаутом и понятными ошибками, `--lighthouse` в `make-snapshot.php` (`data/lighthouse.json`), провайдер `report/checks-lighthouse.php` и отдельный блок «Скорость (лабораторный замер)» в отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, битый JSON не валит отчёт, 87 проверок и 48/100 без изменений); 249 проверок smoke (живой прогон Lighthouse на Windows не выполнялся — `lighthouse` в PATH отсутствует, проверен фейковый `lighthouse` в smoke)
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -16976,6 +18596,7 @@ proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26
 | `make-report.php` | читает готовый снимок и делает `data/findings.json` (проверки, находки, покрытие и домены, `ai_summary`, зависимости), `report.html` — самодостаточный отчёт для человека, `report.doc` — HTML-копию для Word, `report-editor.html` — компаньон для правки статусов; по флагам выгружает реестр работ в CSV и Markdown и CSV-пакет `--csv-dir=tasks/` (6 файлов) |
 | `compare-reports.php` | сравнивает два отчёта «до/после»: новые, закрытые и оставшиеся находки, смену критичности, дельту оценки и проверок по доменам; пишет HTML и JSON |
 | `check-external.php` | внешний контур по URL: сертификат TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей (`.git`, `.env`, `init.php`, …), TTFB без времени подключения, сжатие/кеш статики, SEO-теги главной и доступность sitemap по HTTP, пометка возможной блокировки WAF/CDN; пишет `data/external.json`, отчёт подхватывает его сам |
+| `check-lighthouse.php` | лабораторный замер скорости по URL: несколько прогонов Lighthouse (по умолчанию 3, 1–9), медиана по `performance`, компактный JSON `elv-bitrix-lighthouse/1` (`data/lighthouse.json`); таймаут на зависший прогон, понятные ошибки (нет `lighthouse`/Node/Chrome, адрес недоступен), прямой веб-вызов — 404; только CLI |
 | `make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge: находит браузер сам или `--browser=`, проверяет сигнатуру и размер файла |
 | `elv-audit.php` | веб-страница «одной кнопкой»: вход по ключу с CSRF, снимок и отчёт из браузера, журнал прогона; проверяет полноту набора инструментов, собирает веб-настройки PHP в веб-процессе и передаёт их CLI через `--web-php`, пишет в `meta.json`, каким путём шёл прогон (`spawn`/`inline`) |
 | `snapshot-report.bat` | одна кнопка для Windows: снимок + отчёт + распаковка + открытие `report.html`; путь к сайту запоминает |
@@ -17030,7 +18651,7 @@ elv-audit/tools/check-external.php
 elv-audit/tools/export-meta.php
 elv-audit/tools/export-runtime.php
 elv-audit/tools/report/providers.php
-elv-audit/tools/report/checks-*.php    ← все 15 файлов каталога report/
+elv-audit/tools/report/checks-*.php    ← все 16 файлов checks-*.php каталога report/
 ```
 
 Проще скопировать каталог `tools/bitrix` целиком (без `tests/` и `snapshots/`) или
@@ -17136,7 +18757,8 @@ tar -xzf /tmp/site-snapshot.tar.gz -C /tmp/site-report
 | `--skip-db` | не снимать DDL (не рекомендуется: без схемы теряется половина смысла) |
 | `--skip-meta` | не собирать `bitrix_metadata.json` |
 | `--skip-runtime` | не собирать `data/runtime.json` (настройки, агенты, события) |
-| `--url=` / `--external-url=` | адрес сайта для внешней проверки: TLS, редирект, заголовки, служебные пути, TTFB → `data/external.json`; без него шаг пропускается |
+| `--url=` / `--external-url=` | адрес сайта для внешней проверки: TLS, редирект, заголовки, служебные пути, TTFB → `data/external.json`; без него шаг пропускается; с `--lighthouse` тот же адрес идёт в Lighthouse |
+| `--lighthouse` | лабораторный замер Lighthouse по `--url=` (3 прогона, медиана) → `data/lighthouse.json`; без `--url=` — предупреждение и файла нет; ошибка замера — предупреждение, снимок собирается; нужны Node.js, Chrome и `lighthouse` в PATH |
 | `--web-php=` | JSON раздела `php`, собранный в веб-процессе (`elv-audit.php`): подменяет `php` в `runtime.json` после CLI-сборки, чтобы веб-настройки PHP не становились `no_data` при `runner: spawn`; CLI-данные и битый файл игнорируются |
 | `--skip-external` | не выполнять внешнюю проверку, даже если `--url=` указан |
 | `--no-report` | не собирать `report.html` и `data/findings.json` |
@@ -17164,6 +18786,8 @@ bitrix-snapshot/
                          структура .settings.php, агенты, события
   data/external.json     внешний контур: TLS, редирект, заголовки, коды путей, TTFB
                          (только при сборке с --url=)
+  data/lighthouse.json   лабораторный замер Lighthouse: версия, оценки, метрики,
+                         медиана прогонов (только при --lighthouse --url=)
   db_schema.sql          только DDL, без INSERT и паролей
   data/findings.json     проверки, находки, зависимости — машинный разбор
   report.html            самодостаточный отчёт (инлайн-CSS, без CDN и JS)
@@ -17430,10 +19054,11 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 | `checks-infrastructure.php` | PHP процесса сборки, PHP веб-процесса: версия, OPcache, `display_errors`, cookie сессии; возраст и хеши ядра `core.hashes` |
 | `checks-external.php` | внешний контур: передаёт факты `elv_external_checks()` — 8 проверок `http.*` |
 | `checks-manual.php` | ручные направления: сервер, тюнинг БД, бэкапы, интеграции, нагрузка |
+| `checks-lighthouse.php` | скорость (лабораторный Lighthouse): проверок не добавляет, из `data/lighthouse.json` собирает отдельный блок отчёта и вердикты LCP/CLS/TBT |
 
 Провайдер — функция `elv_report_checks_<домен>(array $ctx): array`, которая
 получает только факты снимка (`manifest`, `runtime`, `ddl`, `dir`, `external`,
-`counts`, `runtime_counts`, `active_template`) и возвращает описания проверок
+`counts`, `runtime_counts`, `active_template`, `lighthouse`) и возвращает описания проверок
 в общем формате: `id`, `group`, `label`, `value`, `ok`, `severity`, `finding`,
 `status`, `reason`. Ничего не пишет и не читает с диска; сеть и БД не трогает.
 
@@ -17529,6 +19154,73 @@ php tools/bitrix/make-pdf.php \
 таблиц и карточек не настраиваются. PDF пересобирается после каждой правки
 шаблона отчёта, иначе он расходится с `report.html`.
 
+## Скорость: лабораторный замер Lighthouse
+
+`check-lighthouse.php` — отдельный CLI-сборщик для локальной машины или CI.
+В веб-набор (`pack-web.php`) и `elv-audit.php` он не входит: на хостинге обычно
+нет Chrome и Node.js, а прямой веб-вызов сборщика получает 404. Нужны Node.js
+22+, Google Chrome и `lighthouse` в PATH:
+
+```bash
+npm install -g lighthouse
+php tools/bitrix/check-lighthouse.php --url=http://localhost:8081/ \
+  --out=/tmp/lighthouse.json [--runs=3] [--desktop] [--timeout=120]
+```
+
+| Опция | Смысл |
+|---|---|
+| `--url=` | адрес страницы `http://` или `https://`, обязателен |
+| `--out=` | куда писать компактный JSON `elv-bitrix-lighthouse/1`, обязателен |
+| `--runs=` | число прогонов 1–9 (по умолчанию 3; для оценки берут 3–5) |
+| `--desktop` | замер на пресете desktop (не смешивается с mobile в одном JSON) |
+| `--timeout=` | таймаут одного прогона в секундах, 1–3600 (по умолчанию 120) |
+
+По умолчанию 3 прогона, в результат идёт медиана по `performance` (и медианы
+оценок и метрик). В JSON пишутся `url`, `collected_at`, `device` (`mobile` или
+`desktop`), `runs_ok`, `runs_failed`, `errors` и `median` с `version`,
+`scores` (`performance`, `accessibility`, `best-practices`, `seo`) и метриками
+`fcp_ms`, `lcp_ms`, `tbt_ms`, `cls`, `speed_index_ms`. Удачные прогоны без
+оценки `performance` считаются неудачными; если не удался ни один — код 1 и
+файл не пишется. Зависший Lighthouse останавливается по таймауту (на Windows
+завершается всё дерево процессов). Если `lighthouse`, Node.js или Chrome не
+найдены, а также если адрес недоступен, выводится понятная подсказка.
+
+**Это лабораторный замер, а не рейтинг боевого сайта.** Замер на `localhost` и
+на одной машине зависит от её загрузки, сети и настроек Chrome: сравнивать
+«до/после» можно только на одной машине, одной версии Lighthouse и одних
+настройках, а для боевых цифр нужны полевые данные посетителей (CrUX).
+
+В снимок замер встраивается флагом `make-snapshot.php`:
+
+```bash
+php tools/bitrix/make-snapshot.php --docroot=/var/www/site \
+  --out=/tmp/site.tar.gz --url=https://site.example/ --lighthouse
+```
+
+Файл ложится в `data/lighthouse.json` (сводка — в `manifest.json`, раздел
+`lighthouse`). Без `--lighthouse` или без `--url=` поведение снимка прежнее:
+при `--lighthouse` без URL выводится предупреждение, файла нет; ошибка замера
+— предупреждение, снимок собирается дальше.
+
+`make-report.php` читает `data/lighthouse.json` и добавляет в `report.html`
+отдельный блок «Скорость (лабораторный замер)» после плана работ: URL, дата,
+устройство, версия Lighthouse, число удачных и неудачных прогонов, оценки
+категорий и FCP/LCP/TBT/CLS. Пороги: LCP ≤2500 мс — норма, >2500 и ≤4000 —
+внимание, >4000 — плохо; CLS ≤0.1 — норма, >0.1 и ≤0.25 — внимание, >0.25 —
+плохо; TBT для mobile ≤200 мс — норма, >200 и ≤600 — внимание, >600 — плохо;
+для desktop TBT показывается справочно, без вердикта. В блоке напечатано
+предупреждение о лабораторном замере.
+
+Баллы и метрики Lighthouse не входят в `summary.checks` (87), оценку 48/100,
+находки, штрафы, реестр и `compare-reports.php`: провайдер
+`report/checks-lighthouse.php` возвращает пустой список и нужен только для
+полноты реестра доменов. Без `data/lighthouse.json` в отчёте нет ни блока, ни
+его CSS, ни пункта оглавления, ни лишних `no_data`. Битый или неполный JSON
+отчёт не валит — в блоке выводится причина («Замер не разобран: …»). Данные
+замера также лежат в `findings.json` в разделе `lighthouse`; `report.html`
+остаётся без JS, CDN и внешних стилей. `--desktop` и `mobile` не смешиваются:
+у каждого замера свой `device` и своя медиана.
+
 ## Как снимается схема БД
 
 1. Креды читаются из `bitrix/.settings.php` (`connections.value.default`),
@@ -17620,7 +19312,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-227 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+249 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -17652,7 +19344,7 @@ php tools/bitrix/tests/smoke.php
 сертификата) и без него; карточка находки — домен, рекомендация, последствие,
 трудозатраты,
 перепроверка; причина у `no_data` и `not_checked`; провайдеры проверок — реестр
-из 16 доменов, файлы и функции, общий формат описаний, домены без данных дают
+из 17 доменов, файлы и функции, общий формат описаний, домены без данных дают
 `no_data`, ручные пункты на месте, магазин без модулей даёт одну строку
 `not_applicable`, магазин с данными — заказы, неоплаченные, оплата, доставка,
 пустой каталог, товары без цены и просроченный обмен с 1С, чистая витрина
@@ -17665,7 +19357,7 @@ php tools/bitrix/tests/smoke.php
 ручных пунктов, статусы из карты, игнорирование неизвестных id, CSV с BOM и
 CRLF, Markdown с двумя разделами, разбор `--statuses` из строки и файла,
 отказ на битом JSON; новые проверки 16.12.2026 — guard `PHP_SAPI !== 'cli'`
-во всех шести инструментах, полный набор `scripts/pack-web.php` и подключение в
+во всех семи инструментах (включая `check-lighthouse.php`), полный набор `scripts/pack-web.php` и подключение в
 чистом процессе, плейсхолдеры сканера секретов по значению (реальный пароль с
 `test` внутри — находка), CSV-инъекция в реестре (`=cmd` → `'=cmd`), инвариант
 `warning`/`critical` без находки, разбор TLS из `OpenSSLCertificate` и причина
@@ -17680,7 +19372,18 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
 строк, CSS иконок и печати, `no_data`/`not_checked` не «норма», покрытие и
 топ-3, группы `effort` и «Быстрые победы», «Что уже сделано хорошо», блок
 риска на каждой находке, иконки и полосы доменов, команда реестра и глоссарий
-≥12 терминов, порядок разделов. Код выхода `0` — всё прошло.
+≥12 терминов, порядок разделов; Lighthouse — разбор JSON и подсказки по ошибкам
+(нет `lighthouse`/Chrome, адрес недоступен), медиана по `performance`, 3
+прогона mobile и отдельный desktop, частичный и полный отказ прогонов, 1–9
+прогонов, отказ не-http(s) адреса, таймаут зависшего прогона,
+`make-snapshot.php --lighthouse --url=` с фейковым `lighthouse` в PATH
+(`data/lighthouse.json`, `manifest.json`, `findings.json`, `report.html`), без
+`--url=` — предупреждение, без флага — прежнее поведение; отчёт на копии
+эталона — без файла 87 проверок/48/16 находок без блока и CSS, mobile-блок
+(URL, дата, устройство, версия, прогоны, оценки, метрики, TOC), без JS/CDN,
+пороги LCP 2500/4000, CLS 0.1/0.25, TBT 200/600, desktop TBT справочно, битый
+и неполный JSON не валят отчёт, `compare-reports.php` без ложных дельт.
+Код выхода `0` — всё прошло.
 
 ## Проверка в CI
 
@@ -17708,6 +19411,13 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
   снимается отдельно и только при сборке с `--url=`; без него эти восемь
   проверок честно дают `no_data`. В отчёте они перечислены в разделе «Ручной
   чек-лист» (18 пунктов) и блоке «Не проверялось».
+- Лабораторный замер Lighthouse (`check-lighthouse.php`, `--lighthouse`) —
+  только CLI и только при установленных Node.js 22+, Chrome и `lighthouse` в
+  PATH: в веб-набор и `elv-audit.php` он не входит, а его баллы и метрики не
+  входят в оценку, `summary.checks`, находки, реестр и `compare-reports.php`.
+  Живой прогон на Windows не проверялся (в PATH нет `lighthouse`); парсер,
+  медиана, таймаут, `--lighthouse` и блок отчёта проверены фикстурами и
+  фейковым `lighthouse` в smoke.
 - На Windows запасной путь внутри страницы включён всегда: `stream_select()`
   с каналами `proc_open` там не работает, поэтому отдельный PHP CLI не
   запускается, даже если `proc_open` разрешён.
@@ -18199,7 +19909,7 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Уровень | Чем | Что ловит | Где |
 |---|---|---|---|
 | Синтаксис | `php -l` каждого изменённого файла | опечатки, незакрытые скобки | локально |
-| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок; guard `PHP_SAPI` во всех инструментах, `pack-web`, плейсхолдеры секретов, CSV-инъекция, инвариант `check()`, TLS из `OpenSSLCertificate`, TTFB без подключения, мягкие заголовки, вердикты путей и WAF/CDN, магазин на фикстурах, `db.variables`, `tree.hygiene`, `php.*`, `core.hashes`, `http.static`/`http.seo`/`http.sitemap`, покрытие, домены и `ai_summary`, визуальный слой отчёта (иконки и классы 7 статусов, легенда, печать, блок покрытия и топ-3, план работ, «Что уже сделано хорошо», риск на каждой находке, иконки и полосы доменов, команда реестра и глоссарий); доработки 17.12.2026 (безопасный `htaccess.bitrix`, порядок 2FA, `score = null`, 7 плашек покрытия и раздельные подписи, `effect` по находке, `crontab = null`, блок «Как получить полный отчёт», `--statuses` в HTML, слияние `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`) | 227 проверок |
+| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок; guard `PHP_SAPI` во всех инструментах, `pack-web`, плейсхолдеры секретов, CSV-инъекция, инвариант `check()`, TLS из `OpenSSLCertificate`, TTFB без подключения, мягкие заголовки, вердикты путей и WAF/CDN, магазин на фикстурах, `db.variables`, `tree.hygiene`, `php.*`, `core.hashes`, `http.static`/`http.seo`/`http.sitemap`, покрытие, домены и `ai_summary`, визуальный слой отчёта (иконки и классы 7 статусов, легенда, печать, блок покрытия и топ-3, план работ, «Что уже сделано хорошо», риск на каждой находке, иконки и полосы доменов, команда реестра и глоссарий); доработки 17.12.2026 (безопасный `htaccess.bitrix`, порядок 2FA, `score = null`, 7 плашек покрытия и раздельные подписи, `effect` по находке, `crontab = null`, блок «Как получить полный отчёт», `--statuses` в HTML, слияние `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`); Lighthouse (сборщик `check-lighthouse.php`: разбор JSON, медиана, 1–9 прогонов, таймаут, понятные ошибки, `--desktop`, `make-snapshot --lighthouse` с фейковым `lighthouse` в PATH; блок «Скорость (лабораторный замер)»: без файла 87/48 без блока, mobile, desktop TBT справочно, пороги LCP/CLS/TBT, битый и неполный JSON, compare без дельт) | 249 проверок |
 | Отчёт | `make-report.php` по эталонному снимку | регрессия проверок и оценки | 87 проверок, 48/100 |
 | Состав проекта | `scripts\gate.bat` | нет файла, разошлось зеркало, нет отчёта, счётчики документов, `pack-web` в чистом процессе | exit 0 |
 | Веб-доступ | ручной прогон `elv-audit.php` на `php -S` | ключ, CSRF, лимит по IP, «прерван», 404 на прямой вызов инструментов | по чек-листу; в CI — задача `web-linux` (прогон `49811347083` — success, `runner=spawn`) |
@@ -18228,6 +19938,12 @@ php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot 
 rem Внешний контур отдельным запуском
 php tools\bitrix\check-external.php --url=http://localhost:8081/ ^
   --out=%TEMP%\external.json
+
+rem Lighthouse: лабораторный замер по URL (нужны Node.js 22+, Chrome, lighthouse в PATH)
+php tools\bitrix\check-lighthouse.php --url=http://localhost:8081/ ^
+  --out=%TEMP%\lighthouse.json --runs=3
+php tools\bitrix\make-snapshot.php --docroot=D:\bitrix doker\www ^
+  --out=%TEMP%\site.tar.gz --url=http://localhost:8081/ --lighthouse
 
 rem PDF из готового отчёта и синхронизация зеркала
 php tools\bitrix\make-pdf.php --html=snapshot-2026-12-15\bitrix-snapshot\report.html
@@ -18260,6 +19976,8 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 | Находка закрыта после правки | `compare-reports.php`: закрытые, новые и оставшиеся; дельта из `summary` | авто |
 | Реестр расходится с отчётом | `tests\smoke.php`: строки, статусы, CSV, Markdown | авто |
 | Чужой сайт отдаёт `.git`/`.env`, нет заголовков, медленный ответ | `check-external.php`; фикстуры вердиктов и фактов в smoke | авто (HTTPS-ветка — фикстуры и CI `tls-live`, прогон `49811347083` success) |
+| Нет `lighthouse`/Node/Chrome или зависший замер Lighthouse | `check-lighthouse.php`: подсказки по ошибкам, таймаут прогона, smoke с фейковым `lighthouse` в PATH | авто (фикстуры и фейковый `lighthouse`); живой прогон на Windows/стенде не выполнялся — `lighthouse` в PATH отсутствует |
+| Баллы Lighthouse ломают оценку, находки или сравнение | smoke: без файла/с файлом 87 проверок и 48/100, провайдер `checks-lighthouse.php` возвращает `[]`, `compare-reports.php` без дельт | авто |
 | Spawn на Linux | прогон с `proc_open` в задаче CI `web-linux` | **проверено базово**: `web-linux` success (`49811347083`, `runner=spawn`); негативные сценарии (таймаут, `kill -9`, большой архив) не проверялись |
 | Счётчики документов расходятся | `scripts\gate.php`: smoke, отчёт, пункты бэклога, `01-context` | авто |
 | PDF расходится с HTML | `make-pdf.php` после каждой правки шаблона; дата и размер проверяются | авто (текст — глазами) |
@@ -18294,6 +20012,10 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
   страниц; вёрстка зависит от браузера.
 - Полнота отчёта по магазину (`sale`, `catalog`, обмен с 1С): проверки
   покрыты фикстурами, живого стенда с модулями магазина нет.
+- Живой прогон Lighthouse (mobile и desktop) на тестовой странице или стенде
+  8081: нужны Node.js 22+, Chrome и `lighthouse` в PATH; в smoke сборщик,
+  `make-snapshot --lighthouse` и блок отчёта проверены фикстурами и фейковым
+  `lighthouse`.
 
 Эти пункты — в `Что доделать.txt` с приоритетами; выдумывать «зелёный»
 результат вместо прогона запрещено.
@@ -18302,7 +20024,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (227 smoke, 87 отчёт);
+- число проверок совпадает с ожидаемым (249 smoke, 87 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -18332,7 +20054,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - [ ] `php -l` изменённых файлов — 0 ошибок.
 - [ ] `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — «Все проверки
-      прошли: 227».
+      прошли: 249».
 - [ ] `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт, зеркало,
       счётчики документов, набор `pack-web`).
 - [ ] Отчёт по эталонному снимку собирается: 87 проверок, 48/100.
@@ -18360,7 +20082,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (227 smoke, 87 отчёт);
+- число проверок совпадает с ожидаемым (249 smoke, 87 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -18376,7 +20098,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 ```text
 Изменено: tools/bitrix/make-report.php:959
-Проверено: php -l — 0, smoke — 227/227, gate — exit 0, отчёт — 87 проверок, 48/100
+Проверено: php -l — 0, smoke — 249/249, gate — exit 0, отчёт — 87 проверок, 48/100
 Не проверено: негативные сценарии spawn на Linux (таймаут, обрыв воркера, большой архив; базовый CI web-linux прогон 49811347083 success), стенд с магазином
 Следующий шаг: <одна строка>
 ```
@@ -18387,7 +20109,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 # История и планы: журнал, бэклог, changelog
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: CHANGELOG.md =====
 
@@ -18396,6 +20118,44 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 История изменений комплекта. Формат — Keep a Changelog; версия комплекта, а не
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
+
+## [0.8.1] — 2026-12-17
+
+Пункты 3–4 бэклога по Lighthouse: лабораторный замер скорости без влияния на
+оценку и находки. Открытыми остались 2 заблокированных пункта (P0-1 и P1-2).
+
+### Добавлено
+
+- `tools/bitrix/check-lighthouse.php` — библиотека и CLI
+  `--url=http(s)://... --out=... [--runs=3] [--desktop] [--timeout=120]`:
+  1–9 прогонов Lighthouse, медиана по `performance`, компактный JSON
+  `elv-bitrix-lighthouse/1` (`url`, `collected_at`, `device`, `runs_ok`,
+  `runs_failed`, `errors`, `median` с версией, оценками и метриками
+  `fcp_ms`/`lcp_ms`/`tbt_ms`/`cls`/`speed_index_ms`); таймаут на зависший
+  прогон, понятные ошибки (нет `lighthouse`/Node/Chrome, адрес недоступен);
+  при всех неудачных прогонах — код 1 и файл не пишется; прямой веб-вызов —
+  404; в `pack-web.php` не входит.
+- `make-snapshot.php --lighthouse --url=` — запускает сборщик и кладёт
+  `data/lighthouse.json` (сводка в `manifest.json.lighthouse`); без флага или
+  без `--url=` поведение снимка прежнее; ошибка замера — предупреждение.
+- `report/checks-lighthouse.php` и провайдер `lighthouse` в
+  `report/providers.php`: проверок не добавляет, `make-report.php` выводит
+  отдельный блок «Скорость (лабораторный замер)» (URL, дата, устройство,
+  версия, удачные/неудачные прогоны, оценки категорий, FCP/LCP/TBT/CLS;
+  пороги LCP ≤2500/≤4000, CLS ≤0.1/≤0.25, TBT mobile ≤200/≤600, desktop TBT
+  справочно; предупреждение о лабораторном замере; `mobile` и `desktop` не
+  смешиваются; данные — в `findings.json.lighthouse`). Без
+  `data/lighthouse.json` блока, CSS и TOC нет; битый/неполный JSON не валит
+  отчёт; 87 проверок, оценка 48/100, находки, реестр и `compare-reports.php`
+  не меняются; `report.html` без JS/CDN и внешних стилей.
+- `tools/bitrix/tests/smoke.php` — раздел 10 (Lighthouse), всего 249 проверок
+  (было 227); реестр провайдеров — 17 доменов; guard `PHP_SAPI` проверен во
+  всех семи инструментах.
+- Документация и состояние: `tools/bitrix/README.md` (инструкция Lighthouse,
+  предупреждение о `localhost`/одной машине, пороги и состав блока),
+  `docs/Тест-план.md`, `project-context.md`, `AGENTS.md`,
+  `templates/verify-checklist.md`, `ЧИТАЙ.md`, `compact/01-context.txt`,
+  снимки `test/ai-chat`, зеркало; в бэклоге — 2 открытых пункта.
 
 ## [0.8.0] — 2026-12-17
 
@@ -18965,8 +20725,11 @@ P0-1, сравнения прогонов, реестра работ, конст
 сводка по статусам проверок, `effect` по находке, `agents_use_crontab = null`
 как `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML,
 веб-сборка PHP-runtime, `report.doc` и CSV-пакет, якоря/формула/sticky TOC,
-`report-editor.html`. Остались только заблокированные внешними условиями
-пункты 1–2.
+`report-editor.html`. 17.12.2026 выполнены пункты 3–4 по Lighthouse:
+сборщик `check-lighthouse.php` с флагом `make-snapshot.php --lighthouse`
+(`data/lighthouse.json`) и отдельный блок «Скорость (лабораторный замер)» в
+отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, 87 проверок и 48/100 без
+изменений). Пункты 1–2 остаются заблокированными внешними условиями.
 Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0.
 Закрытое — в `Что сделано.txt`. Формат пункта — `docs\AGENTS-workflow.md` §2.
 
@@ -19013,6 +20776,25 @@ P0-1, сравнения прогонов, реестра работ, конст
    Доказательство: `report.html` и `findings.json` со стенда с `sale`/`catalog`,
    сверка с админкой.
    Блокер: нужен стенд с модулями магазина.
+
+Примечание по Lighthouse 17.12.2026
+(`D:\Анализ info\171226\Экспорт и улучшения отчёта\generate lighthouse report`):
+пункты 3–4 выполнены (сборщик `check-lighthouse.php`, флаг `--lighthouse` и
+блок «Скорость (лабораторный замер)»), живой прогон Lighthouse на Windows и
+стенде не выполнялся — в PATH нет `lighthouse` (Node.js есть); проверены
+smoke-фикстуры, таймаут и фейковый `lighthouse` в PATH. При этом:
+- Баллы и метрики Lighthouse не включаются в основную оценку (сейчас 48/100),
+  `summary.checks`, находки и `compare-reports.php`: замер плавает от прогона
+  к прогону и даёт ложные «улучшения»; поэтому только отдельный блок
+  «Скорость (лабораторный замер)».
+- Запуск Lighthouse не встраивается в `elv-audit.php` и `pack-web.php`: на
+  хостинге обычно нет Chrome/Node; сборщик — CLI-инструмент для локальной
+  машины или CI. В веб-набор попадает только провайдер отчёта, читающий уже
+  готовый `data/lighthouse.json` (если он есть).
+- Не заводятся отдельная CI-задача и мультистраничный обход (главная, раздел,
+  детальная, форма) до стабильного локального прогона: для начала одна
+  страница `--url=`, 3–5 прогонов и медиана; сравнение «до/после» — на одной
+  машине, одной версии Lighthouse и одних настройках.
 
 Примечание по эталонному снимку: `report.html` и `data/findings.json` в
 `snapshot-2026-12-15\bitrix-snapshot` на диске не перезаписывались (73
@@ -19071,6 +20853,118 @@ P0-1, сравнения прогонов, реестра работ, конст
 
 Журнал, свежее сверху. Формат: дата, что было, что сделано, чем проверено,
 что **не** проверено.
+
+---
+
+## 17.12.2026 — выполнены пункты 3–4 по Lighthouse: сборщик, флаг снимка, блок отчёта
+
+**Было:** в бэклоге открыты 4 пункта: 2 заблокированных (P0-1 — негативные
+сценарии Linux-ветки `proc_open`, P1-2 — стенд с `sale`/`catalog`) и 2 пункта
+по Lighthouse: P1-3 — сборщик `check-lighthouse.php` и флаг
+`make-snapshot.php --lighthouse` (`data/lighthouse.json`), P2-4 — отдельный
+блок «Скорость (лабораторный замер)» в отчёте. Снимок давал 87 проверок,
+48/100, 16 находок, smoke — 227 проверок; живой Lighthouse не
+подключался.
+
+**Сделано:**
+
+- `tools\bitrix\check-lighthouse.php` — библиотека и CLI
+  `--url=http(s)://... --out=... [--runs=3] [--desktop] [--timeout=120]`:
+  разбор JSON Lighthouse, подсказки при отсутствии `lighthouse`/Node/Chrome
+  или недоступном адресе, 1–9 прогонов (по умолчанию 3), медиана по
+  `performance` (и по оценкам/метрикам), компактный JSON
+  `elv-bitrix-lighthouse/1` (`url`, `collected_at`, `device`, `runs_ok`,
+  `runs_failed`, `errors`, `median` с версией, `scores` и метриками
+  `fcp_ms`/`lcp_ms`/`tbt_ms`/`cls`/`speed_index_ms`); при всех неудачных
+  прогонах — код 1 и файл не пишется; таймаут на зависший прогон (на Windows
+  завершается дерево процессов), `ELV_LIGHTHOUSE_BIN` для тестов; прямой
+  веб-вызов — 404.
+- `tools\bitrix\make-snapshot.php` — опция `--lighthouse`: при `--url=`
+  запускает сборщик и кладёт `data/lighthouse.json` (сводка в
+  `manifest.json.lighthouse`); без флага поведение прежнее; без `--url=` —
+  предупреждение и файла нет; ошибка замера — предупреждение, снимок
+  собирается; сборщик подключается лениво.
+- `tools\bitrix\report\checks-lighthouse.php`, `report/providers.php`,
+  `make-report.php` — провайдер `lighthouse` возвращает `[]` (проверок и
+  находок не добавляет) и строит отдельный блок «Скорость (лабораторный
+  замер)» после плана работ: URL, дата, устройство, версия, удачные/неудачные
+  прогоны, оценки категорий, FCP/LCP/TBT/CLS; пороги LCP ≤2500/≤4000,
+  CLS ≤0.1/≤0.25, TBT mobile ≤200/≤600, desktop TBT справочно без вердикта;
+  предупреждение о лабораторном замере; `mobile` и `desktop` не смешиваются;
+  без `data/lighthouse.json` нет блока, его CSS, TOC и лишних `no_data`; битый
+  или неполный JSON не валит отчёт, причина видна в блоке; данные — в
+  `findings.json.lighthouse`; `summary.checks` (87), оценка 48/100, находки,
+  штрафы, реестр и `compare-reports.php` не меняются; `report.html` без JS,
+  CDN и внешних стилей.
+- `tools\bitrix\tests\smoke.php` — раздел 10 (Lighthouse): 22 проверки, всего
+  **249** (было 227); реестр провайдеров — 17 доменов; guard `PHP_SAPI`
+  проверен во всех семи инструментах; фикстуры «без файла», mobile, desktop,
+  битый и неполный JSON, пороги на границах, `make-snapshot --lighthouse` с
+  фейковым `lighthouse` в PATH, compare без ложных дельт.
+- `scripts\make-test-snapshot.php`, `scripts\make-compact-snapshot.php`,
+  `scripts\gate.php` — новые файлы в группах снимков и обязательном составе;
+  `tools\bitrix\README.md`, `docs\Тест-план.md`, `project-context.md`,
+  `AGENTS.md`, `templates\verify-checklist.md`, `ЧИТАЙ.md`,
+  `test\ai-chat\compact\01-context.txt`, `CHANGELOG.md` — инструкция по
+  Lighthouse, блок отчёта, счётчик 249, открытые пункты 2.
+- `Что доделать.txt` — пункты 3–4 удалены, счётчики:
+  `Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0`; примечание по Lighthouse
+  обновлено (живой прогон не выполнялся).
+- Зеркало `D:\info-main\00-Общее\tools\bitrix` синхронизировано
+  `php scripts\mirror.php`; снимки `test\ai-chat` пересобраны.
+
+**Проверено:** `php -l` всех изменённых PHP-файлов — 0 ошибок; smoke —
+249/249, exit 0; `scripts\gate.php` — exit 0 (в том числе: `pack-web.php`
+собирает набор без `check-lighthouse.php`, но с `report/checks-lighthouse.php`;
+`make-snapshot.php` и `make-report.php` подключаются в чистом процессе; отчёт
+по эталонному снимку — 87 проверок, 48/100, 16 находок); отчёт на копии
+эталона с mobile-файлом — 87/48/16, блок и TOC есть; desktop TBT —
+`na`/«справочно»; битый JSON — `ok=false`, причина в блоке; `compare-reports`
+между отчётом без файла и с файлом — нулевые дельты и пустые разделы;
+таймаут зависшего прогона отработал за ~0,6 с при 0,3 с; `snapshot-2026-12-15`
+не изменялся.
+
+**Не проверено:** живой прогон Lighthouse на Windows/стенде 8081 (mobile и
+desktop) и на PHP 8.0 — в PATH нет `lighthouse` (Node.js v24 есть), Chrome и
+`npm install -g lighthouse` не ставились; сборщик и блок проверены
+фикстурами и фейковым `lighthouse`; CI на GitHub не перезапускался (коммит и
+push не делались).
+
+---
+
+## 17.12.2026 — изучены материалы Lighthouse: 2 пункта в бэклог
+
+**Было:** в `D:\Анализ info\171226\Экспорт и улучшения отчёта\generate
+lighthouse report` лежали рекомендации по Lighthouse и готовый сборщик
+`check-lighthouse.php` (несколько прогонов, медиана по performance, компактный
+JSON; проверен автором только на Linux/PHP 8.3/Lighthouse 13.9 на простой
+странице, не проверен на Windows/PHP 8.0/Битриксе). В бэклоге было 2
+заблокированных пункта (P0-1, P1-2).
+
+**Сделано:**
+
+- `Что доделать.txt`: добавлены 2 пункта — P1-3 «Lighthouse: сборщик
+  `check-lighthouse.php` и флаг `--lighthouse`» (CLI-сборщик с таймаутом,
+  ошибками и 404-guard, `make-snapshot.php --lighthouse` →
+  `data/lighthouse.json`, smoke/зеркало, не в `elv-audit.php`/`pack-web.php`)
+  и P2-4 «Lighthouse: отдельный блок «Скорость (лабораторный замер)» в
+  отчёте» (пороги LCP/CLS/TBT, URL/дата/устройство/версия, предупреждение о
+  лабораторном замере, без влияния на 87 проверок, 48/100, находки и
+  `compare-reports.php`, без файла — без блока и лишних `no_data`).
+  Счётчики шапки: `Всего 4 пунктов: P0 — 1, P1 — 2, P2 — 1`.
+- В примечании зафиксировано, что баллы Lighthouse не идут в основную оценку,
+  Lighthouse не запускается в веб-режиме, отдельная CI-задача и
+  мультистраничный обход пока не заводятся.
+- `ЧИТАЙ.md`, `test\ai-chat\compact\01-context.txt` — открыто 4 пункта,
+  добавлены описания P1-3 и P2-4; снимки `test\ai-chat` пересобраны.
+
+**Проверено:** `scripts\gate.php` — exit 0, 79 проверок, 0 провалов (счётчики
+бэклога и открытых пунктов совпадают); `snapshot-2026-12-15` не изменялся.
+
+**Не проверено:** пункты 3–4 не реализовывались, код `check-lighthouse.php`
+не переносился и не запускался; живой Lighthouse на Windows/стенде не
+проверялся (в PATH нет `lighthouse`); инструменты `tools\bitrix` не менялись,
+зеркало не требовало обновления.
 
 ---
 
@@ -20331,7 +22225,7 @@ PHP (`C:\laragon\bin\php\php-8.3.30`).
 
 # Эталонный снимок: манифест, находки и реестр работ
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/manifest.json =====
 

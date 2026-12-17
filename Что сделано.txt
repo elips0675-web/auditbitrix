@@ -5,6 +5,118 @@
 
 ---
 
+## 17.12.2026 — выполнены пункты 3–4 по Lighthouse: сборщик, флаг снимка, блок отчёта
+
+**Было:** в бэклоге открыты 4 пункта: 2 заблокированных (P0-1 — негативные
+сценарии Linux-ветки `proc_open`, P1-2 — стенд с `sale`/`catalog`) и 2 пункта
+по Lighthouse: P1-3 — сборщик `check-lighthouse.php` и флаг
+`make-snapshot.php --lighthouse` (`data/lighthouse.json`), P2-4 — отдельный
+блок «Скорость (лабораторный замер)» в отчёте. Снимок давал 87 проверок,
+48/100, 16 находок, smoke — 227 проверок; живой Lighthouse не
+подключался.
+
+**Сделано:**
+
+- `tools\bitrix\check-lighthouse.php` — библиотека и CLI
+  `--url=http(s)://... --out=... [--runs=3] [--desktop] [--timeout=120]`:
+  разбор JSON Lighthouse, подсказки при отсутствии `lighthouse`/Node/Chrome
+  или недоступном адресе, 1–9 прогонов (по умолчанию 3), медиана по
+  `performance` (и по оценкам/метрикам), компактный JSON
+  `elv-bitrix-lighthouse/1` (`url`, `collected_at`, `device`, `runs_ok`,
+  `runs_failed`, `errors`, `median` с версией, `scores` и метриками
+  `fcp_ms`/`lcp_ms`/`tbt_ms`/`cls`/`speed_index_ms`); при всех неудачных
+  прогонах — код 1 и файл не пишется; таймаут на зависший прогон (на Windows
+  завершается дерево процессов), `ELV_LIGHTHOUSE_BIN` для тестов; прямой
+  веб-вызов — 404.
+- `tools\bitrix\make-snapshot.php` — опция `--lighthouse`: при `--url=`
+  запускает сборщик и кладёт `data/lighthouse.json` (сводка в
+  `manifest.json.lighthouse`); без флага поведение прежнее; без `--url=` —
+  предупреждение и файла нет; ошибка замера — предупреждение, снимок
+  собирается; сборщик подключается лениво.
+- `tools\bitrix\report\checks-lighthouse.php`, `report/providers.php`,
+  `make-report.php` — провайдер `lighthouse` возвращает `[]` (проверок и
+  находок не добавляет) и строит отдельный блок «Скорость (лабораторный
+  замер)» после плана работ: URL, дата, устройство, версия, удачные/неудачные
+  прогоны, оценки категорий, FCP/LCP/TBT/CLS; пороги LCP ≤2500/≤4000,
+  CLS ≤0.1/≤0.25, TBT mobile ≤200/≤600, desktop TBT справочно без вердикта;
+  предупреждение о лабораторном замере; `mobile` и `desktop` не смешиваются;
+  без `data/lighthouse.json` нет блока, его CSS, TOC и лишних `no_data`; битый
+  или неполный JSON не валит отчёт, причина видна в блоке; данные — в
+  `findings.json.lighthouse`; `summary.checks` (87), оценка 48/100, находки,
+  штрафы, реестр и `compare-reports.php` не меняются; `report.html` без JS,
+  CDN и внешних стилей.
+- `tools\bitrix\tests\smoke.php` — раздел 10 (Lighthouse): 22 проверки, всего
+  **249** (было 227); реестр провайдеров — 17 доменов; guard `PHP_SAPI`
+  проверен во всех семи инструментах; фикстуры «без файла», mobile, desktop,
+  битый и неполный JSON, пороги на границах, `make-snapshot --lighthouse` с
+  фейковым `lighthouse` в PATH, compare без ложных дельт.
+- `scripts\make-test-snapshot.php`, `scripts\make-compact-snapshot.php`,
+  `scripts\gate.php` — новые файлы в группах снимков и обязательном составе;
+  `tools\bitrix\README.md`, `docs\Тест-план.md`, `project-context.md`,
+  `AGENTS.md`, `templates\verify-checklist.md`, `ЧИТАЙ.md`,
+  `test\ai-chat\compact\01-context.txt`, `CHANGELOG.md` — инструкция по
+  Lighthouse, блок отчёта, счётчик 249, открытые пункты 2.
+- `Что доделать.txt` — пункты 3–4 удалены, счётчики:
+  `Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0`; примечание по Lighthouse
+  обновлено (живой прогон не выполнялся).
+- Зеркало `D:\info-main\00-Общее\tools\bitrix` синхронизировано
+  `php scripts\mirror.php`; снимки `test\ai-chat` пересобраны.
+
+**Проверено:** `php -l` всех изменённых PHP-файлов — 0 ошибок; smoke —
+249/249, exit 0; `scripts\gate.php` — exit 0 (в том числе: `pack-web.php`
+собирает набор без `check-lighthouse.php`, но с `report/checks-lighthouse.php`;
+`make-snapshot.php` и `make-report.php` подключаются в чистом процессе; отчёт
+по эталонному снимку — 87 проверок, 48/100, 16 находок); отчёт на копии
+эталона с mobile-файлом — 87/48/16, блок и TOC есть; desktop TBT —
+`na`/«справочно»; битый JSON — `ok=false`, причина в блоке; `compare-reports`
+между отчётом без файла и с файлом — нулевые дельты и пустые разделы;
+таймаут зависшего прогона отработал за ~0,6 с при 0,3 с; `snapshot-2026-12-15`
+не изменялся.
+
+**Не проверено:** живой прогон Lighthouse на Windows/стенде 8081 (mobile и
+desktop) и на PHP 8.0 — в PATH нет `lighthouse` (Node.js v24 есть), Chrome и
+`npm install -g lighthouse` не ставились; сборщик и блок проверены
+фикстурами и фейковым `lighthouse`; CI на GitHub не перезапускался (коммит и
+push не делались).
+
+---
+
+## 17.12.2026 — изучены материалы Lighthouse: 2 пункта в бэклог
+
+**Было:** в `D:\Анализ info\171226\Экспорт и улучшения отчёта\generate
+lighthouse report` лежали рекомендации по Lighthouse и готовый сборщик
+`check-lighthouse.php` (несколько прогонов, медиана по performance, компактный
+JSON; проверен автором только на Linux/PHP 8.3/Lighthouse 13.9 на простой
+странице, не проверен на Windows/PHP 8.0/Битриксе). В бэклоге было 2
+заблокированных пункта (P0-1, P1-2).
+
+**Сделано:**
+
+- `Что доделать.txt`: добавлены 2 пункта — P1-3 «Lighthouse: сборщик
+  `check-lighthouse.php` и флаг `--lighthouse`» (CLI-сборщик с таймаутом,
+  ошибками и 404-guard, `make-snapshot.php --lighthouse` →
+  `data/lighthouse.json`, smoke/зеркало, не в `elv-audit.php`/`pack-web.php`)
+  и P2-4 «Lighthouse: отдельный блок «Скорость (лабораторный замер)» в
+  отчёте» (пороги LCP/CLS/TBT, URL/дата/устройство/версия, предупреждение о
+  лабораторном замере, без влияния на 87 проверок, 48/100, находки и
+  `compare-reports.php`, без файла — без блока и лишних `no_data`).
+  Счётчики шапки: `Всего 4 пунктов: P0 — 1, P1 — 2, P2 — 1`.
+- В примечании зафиксировано, что баллы Lighthouse не идут в основную оценку,
+  Lighthouse не запускается в веб-режиме, отдельная CI-задача и
+  мультистраничный обход пока не заводятся.
+- `ЧИТАЙ.md`, `test\ai-chat\compact\01-context.txt` — открыто 4 пункта,
+  добавлены описания P1-3 и P2-4; снимки `test\ai-chat` пересобраны.
+
+**Проверено:** `scripts\gate.php` — exit 0, 79 проверок, 0 провалов (счётчики
+бэклога и открытых пунктов совпадают); `snapshot-2026-12-15` не изменялся.
+
+**Не проверено:** пункты 3–4 не реализовывались, код `check-lighthouse.php`
+не переносился и не запускался; живой Lighthouse на Windows/стенде не
+проверялся (в PATH нет `lighthouse`); инструменты `tools\bitrix` не менялись,
+зеркало не требовало обновления.
+
+---
+
 ## 17.12.2026 — закрыты 12 пунктов оценок экспорта и улучшений отчёта (3–14)
 
 **Было:** в `Что доделать.txt` после разбора рецензий лежали 12 пунктов по

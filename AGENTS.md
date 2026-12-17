@@ -24,9 +24,9 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | Язык | PHP 8.0+ (проверено на 8.3.30/8.3.36; код использует `str_starts_with`, `PharData`, `json`) |
 | Платформа | 1С-Битрикс: Управление сайтом 26.150.0 (стенд 04) |
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
-| Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
+| Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки; необязательный Lighthouse — только CLI (`npm install -g lighthouse`, Node.js 22+ и Chrome), в веб-набор не входит |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 227 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 249 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -39,7 +39,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (227 проверок, живой сайт не нужен)
+rem Только дымовой тест (249 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -54,6 +54,9 @@ php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot 
 
 rem Снимок живого сайта (архив — вне DOCUMENT_ROOT)
 php tools\bitrix\make-snapshot.php --docroot="D:\bitrix doker\www" --out=%TEMP%\site.tar.gz
+
+rem Лабораторный замер Lighthouse (необязательно; Node.js 22+, Chrome, lighthouse в PATH)
+php tools\bitrix\check-lighthouse.php --url=http://localhost:8081/ --out=%TEMP%\lighthouse.json
 
 rem Синтаксис одного файла
 php -l tools\bitrix\make-report.php
@@ -91,7 +94,7 @@ D:\Аудит сайта bitrix\
   `UPDATE`, `DELETE` или запись в `DOCUMENT_ROOT` — дефект.
 - **Библиотечный режим.** `export-meta.php`, `export-runtime.php`,
   `make-snapshot.php`, `make-report.php`, `compare-reports.php`,
-  `check-external.php` подключаются и
+  `check-external.php`, `check-lighthouse.php` подключаются и
   не завершают процесс на `require`. Прямой вход — в конце файла под
   `realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)`;
   первая строка блока — `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`,

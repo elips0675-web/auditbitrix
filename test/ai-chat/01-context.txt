@@ -1,6 +1,6 @@
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -53,7 +53,7 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 веб-процесса с возрастом ядра, внешний контур, перенос всех доменов в
 провайдеры, проверки магазина на фикстурах и 14 пунктов внешних оценок
 (`D:\Анализ info\161226`): полный набор для сайта (`scripts\pack-web.php`),
-404 при прямом веб-вызове всех шести инструментов, разбор TLS в PHP 8,
+404 при прямом веб-вызове всех семи инструментов, разбор TLS в PHP 8,
 точные вердикты внешних путей и пометка WAF/CDN, TTFB без времени
 подключения, мягкие CSP/Referrer-Policy, `orders_unpaid` без статуса `F` и
 адаптивная схема магазина, плейсхолдеры секретов по значению, CSV-инъекция,
@@ -74,24 +74,38 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 получить полный отчёт», `--statuses` в HTML, веб-сборка PHP-runtime через
 `--web-php`, `report.doc` и `--csv-dir=tasks/` (6 CSV), якоря/видимый ID,
 разбивка формулы оценки и sticky TOC, отдельный `report-editor.html` с
-`statuses.json`. Сейчас открыто 2 пункта: 1×P0 (негативные сценарии
-Linux-ветки `proc_open` — таймаут, `kill -9 php-fpm`, большой архив) и 1×P1
-(стенд с магазином `sale`/`catalog`). Блокеры: базовый `web-linux` зелёный
-(`runner=spawn`), но негативные сценарии Linux-страницы вживую не
-проверялись; стенда с модулями `sale`/`catalog` нет. Веб-сборка PHP-runtime
-проверена фикстурами и smoke, её живое подтверждение на Linux входит в P0-1.
+`statuses.json`. 17.12.2026 выполнены 2 пункта по Lighthouse
+(`D:\Анализ info\171226\Экспорт и улучшения отчёта\generate lighthouse
+report`): CLI-сборщик `check-lighthouse.php` (1–9 прогонов, медиана по
+`performance`, таймаут, понятные ошибки, 404 в вебе, не входит в `pack-web`) с
+флагом `make-snapshot.php --lighthouse` (`data/lighthouse.json`) и отдельный
+блок «Скорость (лабораторный замер)» в отчёте (URL/дата/устройство/версия,
+оценки категорий, FCP/LCP/TBT/CLS, пороги LCP/CLS/TBT, desktop TBT
+справочно, предупреждение о лабораторном замере; битый JSON не валит отчёт;
+87 проверок, 48/100, находки, реестр и `compare-reports.php` не меняются).
+Сейчас открыто 2 пункта: 1×P0 (негативные сценарии Linux-ветки `proc_open` —
+таймаут, `kill -9 php-fpm`, большой архив) и 1×P1 (стенд с магазином
+`sale`/`catalog`). Блокеры: базовый `web-linux` зелёный (`runner=spawn`), но
+негативные сценарии Linux-страницы вживую не проверялись; стенда с модулями
+`sale`/`catalog` нет. Живой прогон Lighthouse на Windows/стенде не
+выполнялся: в PATH нет `lighthouse` (Node.js есть), проверены фикстуры и
+фейковый `lighthouse` в smoke. Веб-сборка PHP-runtime проверена фикстурами и
+smoke, её живое подтверждение на Linux входит в P0-1.
 Эталонный снимок на диске остаётся прежним (73 проверки, 47/100, пересборка
 — только с подтверждением владельца); текущие инструменты собирают по нему
 87 проверок, 48/100, 0 критичных, 9 `warning`, 7 `info`, 16 находок,
 36 в норме, покрытие 54 из 87 (`no_data` 27, `not_checked` 5,
 `not_applicable` 1), 15 доменов (у 4 с `checked = 0` балл `null`),
-`ai_summary` заполнен. Дымовой тест — 227 проверок.
+`ai_summary` заполнен. Дымовой тест — 249 проверок.
 Карточка находки, реестр на 34 строки (16 находок + 18 ручных пунктов),
 сравнение «до/после» и ручной чек-лист (18 пунктов по четырём слоям) на
 месте; `report.html` — без JS, с блоком «Как получить полный отчёт»,
 формулой оценки, якорями находок и ссылками подвала на `report.doc`,
 `findings.json`, `tasks/summary.csv`, `report-editor.html` и `report.pdf`
 (если файл есть); `report-editor.html` — отдельный компаньон статусов.
+При наличии `data/lighthouse.json` в отчёте есть блок «Скорость (лабораторный
+замер)» (данные также в `findings.json.lighthouse`), без файла блок, CSS и
+TOC не добавляются.
 `data/runtime.json` содержит разделы `dbconn`, `db` (размеры,
 очередь `b_event`, администраторы, `variables` MySQL), `tree` (служебные
 пути, код в `local/`, `init.php`, `hygiene`), `shop`, `php` (SAPI, версия,
@@ -146,13 +160,14 @@ HTML-отчёт с оценкой и находками.
 | Платформа | 1С-Битрикс: Управление сайтом 26.150.0 |
 | БД | MySQL 8.4; доступ через API Битрикса, запросы read-only |
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
-| Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
-| Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 227 проверок |
+| Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен); `lighthouse` + Node.js 22+ + Chrome — необязательно, только для лабораторного замера скорости из CLI |
+| Пакетные менеджеры | нет: ни Composer, ни npm (для необязательного Lighthouse — `npm install -g lighthouse` вручную) |
+| Тесты | собственный дымовой тест на PHP, 249 проверок |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
-каталог.
+каталог. Необязательный лабораторный Lighthouse (`check-lighthouse.php`) —
+только CLI локальной машины/CI, в веб-набор не входит.
 
 ## 3. Структура
 
@@ -163,13 +178,14 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события, магазин (заказы, оплата, доставка, каталог, обмен с 1С), `SHOW VARIABLES`, гигиена дерева, веб-настройки PHP, хеши ядра |
 | `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: сборка контекста, порядок доменов, сводка, покрытие, `ai_summary` и оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\report\providers.php` | реестр провайдеров проверок: загрузка, проверка формата, применение к сборщику |
-| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, ручные пункты); новый домен — новый файл |
+| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, ручные пункты, Lighthouse — провайдер без проверок, только отдельный блок отчёта); новый домен — новый файл |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json` |
+| `tools\bitrix\check-lighthouse.php` | лабораторный замер скорости: 1–9 прогонов Lighthouse (по умолчанию 3), медиана по `performance`, таймаут и понятные ошибки, компактный JSON `data/lighthouse.json`; прямой веб-вызов — 404, в веб-набор не входит |
 | `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
 | `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` (`spawn`/`inline`) в `meta.json` |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
-| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, магазин, внешний контур, реестр, сравнение, guard'ы CLI |
+| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, магазин, внешний контур, Lighthouse, реестр, сравнение, guard'ы CLI |
 | `snapshot-2026-12-15\` | эталонный снимок стенда 04 (данные, не код) |
 | `scripts\gate.php`, `gate.bat` | гейт проекта: состав, `php -l`, smoke, отчёт, зеркало, счётчики документов, `pack-web` |
 | `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия, SHA-256, `--check`, `--prune` |
@@ -189,6 +205,7 @@ DOCUMENT_ROOT
    ├─ DDL (mysqldump / SHOW CREATE TABLE) ─► db_schema.sql (без INSERT)
    ├─ копия кастомного кода ─► code/ (без upload, медиа, .git, дампов)
    ├─ check-external.php ──► data/external.json (TLS, заголовки, TTFB, статика, SEO, sitemap)
+   ├─ check-lighthouse.php (--lighthouse) ─► data/lighthouse.json (лабораторный замер, необязательно)
    └─ manifest.json + file_tree.txt
    │
    ▼
@@ -213,8 +230,9 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | `db_schema.sql` | SQL | только DDL; `INSERT INTO` быть не должно |
 | `file_tree.txt` | текст | относительные пути скопированного кода |
 | `data/external.json` | JSON | `format: elv-bitrix-external/1`, `url`, `host`, `scheme`, `tls` (протокол, шифр, CN, издатель, даты, `days_left`, `verified`), `redirect`, `headers` (+`missing`), `paths` (items с вердиктами, `exposed`, `baseline`, `inconclusive`, `waf_suspected`), `ttfb` (`ttfb_ms`, `connect_ms`), `static`, `seo`, `sitemap`, `errors` |
-| `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok, `coverage`), `domains`, `ai_summary`, `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck, `ai_summary`), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes` |
-| `report.html` | HTML | самодостаточный отчёт без внешних ресурсов |
+| `data/lighthouse.json` | JSON | `format: elv-bitrix-lighthouse/1`, `url`, `collected_at`, `device` (`mobile`/`desktop`), `runs_ok`, `runs_failed`, `errors`, `median` (`version`, `final_url`, `scores`, `metrics`: `fcp_ms`, `lcp_ms`, `tbt_ms`, `cls`, `speed_index_ms`); только при `--lighthouse --url=` |
+| `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok, `coverage`), `domains`, `ai_summary`, `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck, `ai_summary`), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes`, `lighthouse` (только если есть `data/lighthouse.json`: нормализованные данные, `ok`/`error` или оценки/метрики/вердикты `verdicts`; в `summary` и `findings` не попадает) |
+| `report.html` | HTML | самодостаточный отчёт без внешних ресурсов; блок «Скорость (лабораторный замер)» появляется только при `data/lighthouse.json` |
 | `registry.csv` / `registry.md` | CSV / Markdown | реестр работ: № , раздел (`Авто`/`Вручную`), id, проблема, место, блок, критичность, рекомендация, последствие, трудозатраты, перепроверка, статус |
 | `comparison.json` | JSON | `format: elv-bitrix-comparison/1`, `before`/`after` (дата, docroot, summary), `delta`, `findings` (new, closed, remaining, severity_changed), `checks` (appeared, disappeared, status_changed), `domains` |
 | `compare.html` | HTML | сравнение «до/после» для человека: оценка, находки, проверки, домены |
@@ -233,6 +251,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | Сравнение | `php tools\bitrix\compare-reports.php --before=… --after=…` | `compare.html`, `data/comparison.json` рядом с отчётом «после» |
 | Реестр | `make-report.php --registry-csv=… --registry-md=…` | CSV для Excel и Markdown для акта |
 | Внешний контур | `php tools\bitrix\check-external.php --url=https://…` | `data/external.json` в снимке или по `--out=` |
+| Lighthouse | `php tools\bitrix\check-lighthouse.php --url=… --out=… [--runs=3] [--desktop]` или `make-snapshot.php --url=… --lighthouse` | `data/lighthouse.json` → блок «Скорость (лабораторный замер)» в отчёте (баллы вне оценки) |
 | PDF | `php tools\bitrix\make-pdf.php --html=…\report.html` | `report.pdf` рядом с HTML |
 | Зеркало | `php scripts\mirror.php` (`--check` — без записи) | копия в `D:\info-main\00-Общее\tools\bitrix` |
 | Набор для сайта | `php scripts\pack-web.php --out=<каталог>` | `elv-audit.php` + `elv-audit/tools/` для выкладки |
@@ -267,6 +286,11 @@ CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от п
 - `report.pdf` — печать `report.html` браузером (`make-pdf.php`), поэтому
   разрывы страниц и колонтитулы зависят от версии Chrome/Edge; файл
   пересобирается после правки шаблона отчёта.
+- Лабораторный Lighthouse (`check-lighthouse.php`, `--lighthouse`) требует
+  Node.js 22+, Chrome и `lighthouse` в PATH; в веб-режим и `pack-web.php` не
+  входит, его баллы и метрики не входят в оценку, `summary.checks`, находки и
+  `compare-reports.php`. Живой прогон на Windows/стенде не проверялся —
+  проверены фикстуры и фейковый `lighthouse` в smoke.
 
 ## 9. Зеркало
 
@@ -314,9 +338,9 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | Язык | PHP 8.0+ (проверено на 8.3.30/8.3.36; код использует `str_starts_with`, `PharData`, `json`) |
 | Платформа | 1С-Битрикс: Управление сайтом 26.150.0 (стенд 04) |
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
-| Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
+| Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки; необязательный Lighthouse — только CLI (`npm install -g lighthouse`, Node.js 22+ и Chrome), в веб-набор не входит |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 227 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 249 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -329,7 +353,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (227 проверок, живой сайт не нужен)
+rem Только дымовой тест (249 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -344,6 +368,9 @@ php tools\bitrix\make-report.php --snapshot=snapshot-2026-12-15\bitrix-snapshot 
 
 rem Снимок живого сайта (архив — вне DOCUMENT_ROOT)
 php tools\bitrix\make-snapshot.php --docroot="D:\bitrix doker\www" --out=%TEMP%\site.tar.gz
+
+rem Лабораторный замер Lighthouse (необязательно; Node.js 22+, Chrome, lighthouse в PATH)
+php tools\bitrix\check-lighthouse.php --url=http://localhost:8081/ --out=%TEMP%\lighthouse.json
 
 rem Синтаксис одного файла
 php -l tools\bitrix\make-report.php
@@ -381,7 +408,7 @@ D:\Аудит сайта bitrix\
   `UPDATE`, `DELETE` или запись в `DOCUMENT_ROOT` — дефект.
 - **Библиотечный режим.** `export-meta.php`, `export-runtime.php`,
   `make-snapshot.php`, `make-report.php`, `compare-reports.php`,
-  `check-external.php` подключаются и
+  `check-external.php`, `check-lighthouse.php` подключаются и
   не завершают процесс на `require`. Прямой вход — в конце файла под
   `realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)`;
   первая строка блока — `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`,

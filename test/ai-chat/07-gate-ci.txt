@@ -1,6 +1,6 @@
 # Гейт, зеркало и CI
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -126,6 +126,7 @@ $required = [
     'templates/verify-checklist.md',
     'tools/bitrix/README.md',
     'tools/bitrix/check-external.php',
+    'tools/bitrix/check-lighthouse.php',
     'tools/bitrix/make-pdf.php',
     'tools/bitrix/report/providers.php',
     'tools/bitrix/tests/smoke.php',

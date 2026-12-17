@@ -1,6 +1,6 @@
 # Дымовой тест, гейт, зеркало и CI
 
-Срез: 17.12.2026. Коммит: `5df6474`.
+Срез: 17.12.2026. Коммит: `802c942`.
 
 Состав (4):
 - `tools/bitrix/tests/smoke.php`
@@ -28,6 +28,7 @@ require_once __DIR__ . '/../export-runtime.php';
 require_once __DIR__ . '/../make-snapshot.php';
 require_once __DIR__ . '/../make-report.php';
 require_once __DIR__ . '/../compare-reports.php';
+require_once __DIR__ . '/../check-lighthouse.php';
 
 $fail = 0;
 $total = 0;
@@ -55,6 +56,24 @@ function smoke_rm(string $dir): void
         $file->isDir() && !$file->isLink() ? @rmdir($file->getPathname()) : @unlink($file->getPathname());
     }
     @rmdir($dir);
+}
+
+function smoke_copy_tree(string $src, string $dst): void
+{
+    @mkdir($dst, 0777, true);
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST
+    );
+    foreach ($iterator as $file) {
+        /** @var SplFileInfo $file */
+        $target = $dst . '/' . substr(str_replace('\\', '/', $file->getPathname()), strlen(rtrim(str_replace('\\', '/', $src), '/')) + 1);
+        if ($file->isDir()) {
+            @mkdir($target, 0777, true);
+        } else {
+            @copy($file->getPathname(), $target);
+        }
+    }
 }
 
 $root = rtrim(sys_get_temp_dir(), '/\\') . '/elv-smoke-' . bin2hex(random_bytes(4));
@@ -902,7 +921,7 @@ $providerIds = array_keys($providers);
 $expectedProviders = [
     'security', 'indexing', 'files', 'code', 'settings_php', 'agents', 'events',
     'cache', 'template', 'db', 'shop', 'security_extra', 'snapshot',
-    'infrastructure', 'external', 'manual',
+    'infrastructure', 'external', 'manual', 'lighthouse',
 ];
 $providersOk = $providerIds === $expectedProviders;
 foreach ($providers as $provider) {
@@ -1958,6 +1977,7 @@ $guardMissing = [];
 foreach ([
     'export-meta.php', 'export-runtime.php', 'make-snapshot.php',
     'make-report.php', 'check-external.php', 'compare-reports.php',
+    'check-lighthouse.php',
 ] as $toolFile) {
     $toolSource = (string)file_get_contents(__DIR__ . '/../' . $toolFile);
     if (!str_contains($toolSource, "PHP_SAPI !== 'cli'")
@@ -1967,7 +1987,7 @@ foreach ([
     }
 }
 smoke_check(
-    'инструменты: HTTP-запуск закрыт 404 во всех шести',
+    'инструменты: HTTP-запуск закрыт 404 во всех семи',
     $guardMissing === [],
     implode(', ', $guardMissing)
 );
@@ -2700,6 +2720,690 @@ smoke_check(
     'статусов в карте ' . count($statusMap10)
 );
 
+// 10. P1-3/P2-4: Lighthouse — сборщик, флаг снимка и блок отчёта.
+
+// 10.1. Разбор JSON Lighthouse и подсказки по ошибкам.
+$lhSample = json_encode([
+    'lighthouseVersion' => '12.6.1',
+    'finalDisplayedUrl' => 'https://example.test/',
+    'categories' => [
+        'performance' => ['score' => 0.72],
+        'accessibility' => ['score' => 0.9],
+        'best-practices' => ['score' => 0.83],
+        'seo' => ['score' => 1.0],
+    ],
+    'audits' => [
+        'first-contentful-paint' => ['numericValue' => 1200.4],
+        'largest-contentful-paint' => ['numericValue' => 2500],
+        'total-blocking-time' => ['numericValue' => 200],
+        'cumulative-layout-shift' => ['numericValue' => 0.1],
+        'speed-index' => ['numericValue' => 1800.2],
+    ],
+], JSON_UNESCAPED_UNICODE);
+$lhParsed = elv_lighthouse_parse((string)$lhSample);
+smoke_check(
+    'Lighthouse: JSON разобран — версия, оценки, пять метрик',
+    $lhParsed['version'] === '12.6.1'
+        && $lhParsed['final_url'] === 'https://example.test/'
+        && ($lhParsed['scores']['performance'] ?? null) === 72
+        && ($lhParsed['scores']['accessibility'] ?? null) === 90
+        && ($lhParsed['scores']['best-practices'] ?? null) === 83
+        && (int)($lhParsed['metrics']['lcp_ms'] ?? 0) === 2500
+        && (int)($lhParsed['metrics']['tbt_ms'] ?? 0) === 200
+        && abs((float)($lhParsed['metrics']['cls'] ?? 0) - 0.1) < 0.0001
+        && (int)($lhParsed['metrics']['speed_index_ms'] ?? 0) === 1800,
+    json_encode($lhParsed, JSON_UNESCAPED_UNICODE)
+);
+$lhParseErrors = [];
+foreach ([
+    'не json' => 'не JSON-отчёт',
+    '{"runtimeError":{"code":"ERROR","message":"Chrome failed"},"categories":{}}' => 'Chrome failed',
+    '{"categories":{"accessibility":{"score":1}}}' => 'performance',
+] as $badRaw => $needle) {
+    try {
+        elv_lighthouse_parse((string)$badRaw);
+        $lhParseErrors[] = 'принят: ' . $needle;
+    } catch (RuntimeException $e) {
+        if (!str_contains($e->getMessage(), $needle)) {
+            $lhParseErrors[] = $needle . ' -> ' . $e->getMessage();
+        }
+    }
+}
+smoke_check(
+    'Lighthouse: битый JSON, runtimeError и нет performance — понятная ошибка',
+    $lhParseErrors === [],
+    implode('; ', $lhParseErrors)
+);
+$lhHintMissing = elv_lighthouse_error_hint("'lighthouse' is not recognized as an internal or external command");
+$lhHintChrome = elv_lighthouse_error_hint('Chrome could not be found');
+$lhHintConn = elv_lighthouse_error_hint('net::ERR_CONNECTION_REFUSED at http://localhost');
+smoke_check(
+    'Lighthouse: подсказки — нет lighthouse, нет Chrome, адрес недоступен',
+    str_contains($lhHintMissing, 'lighthouse не найден')
+        && str_contains($lhHintMissing, 'npm install -g lighthouse')
+        && str_contains($lhHintChrome, 'Chrome не найден')
+        && str_contains($lhHintConn, 'адрес недоступен')
+);
+
+// 10.2. Медиана и сборка: 1–9 прогонов, ошибки отдельных прогонов.
+$lhRuns = [
+    ['scores' => ['performance' => 90], 'marker' => 'high'],
+    ['scores' => ['performance' => 50], 'marker' => 'low'],
+    ['scores' => ['performance' => 70], 'marker' => 'mid'],
+];
+$lhMedian = elv_lighthouse_median($lhRuns);
+$lhMedianEven = elv_lighthouse_median([$lhRuns[0], $lhRuns[1]]);
+smoke_check(
+    'Lighthouse: медиана по performance — середина из трёх, нижний из двух',
+    ($lhMedian['marker'] ?? '') === 'mid'
+        && ($lhMedianEven['marker'] ?? '') === 'low'
+);
+
+$lhDir = $root . '/lighthouse';
+@mkdir($lhDir, 0777, true);
+$lhFixtureRun = static function (int $perf, array $metrics = []): array {
+    return [
+        'version' => '12.6.1',
+        'final_url' => 'http://localhost:8081/',
+        'scores' => [
+            'performance' => $perf,
+            'accessibility' => 90,
+            'best-practices' => 83,
+            'seo' => 100,
+        ],
+        'metrics' => $metrics + [
+            'fcp_ms' => 1100,
+            'lcp_ms' => 2400,
+            'tbt_ms' => 180,
+            'cls' => 0.08,
+            'speed_index_ms' => 1700,
+        ],
+    ];
+};
+$lhRunsCount = 0;
+$lhMobileFile = $lhDir . '/mobile.json';
+$lhCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhMobileFile,
+    3,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhRunsCount, $lhFixtureRun): array {
+        $lhRunsCount++;
+        $perf = [61, 72, 80][$lhRunsCount - 1] ?? 72;
+        return $lhFixtureRun($perf);
+    }
+);
+$lhMobileData = json_decode((string)@file_get_contents($lhMobileFile), true);
+smoke_check(
+    'Lighthouse: сборка 3 прогонов — медиана 72, mobile, файл формата /1',
+    $lhRunsCount === 3
+        && ($lhCollected['median']['scores']['performance'] ?? null) === 72
+        && is_array($lhMobileData)
+        && ($lhMobileData['format'] ?? '') === 'elv-bitrix-lighthouse/1'
+        && ($lhMobileData['device'] ?? '') === 'mobile'
+        && ($lhMobileData['runs_ok'] ?? 0) === 3
+        && ($lhMobileData['runs_failed'] ?? -1) === 0
+        && ($lhMobileData['errors'] ?? ['x']) === []
+        && ($lhMobileData['median']['version'] ?? '') === '12.6.1'
+        && count(array_intersect_key(
+            (array)($lhMobileData['median']['metrics'] ?? []),
+            array_flip(['fcp_ms', 'lcp_ms', 'tbt_ms', 'cls', 'speed_index_ms'])
+        )) === 5,
+    json_encode($lhCollected['median']['scores'] ?? null, JSON_UNESCAPED_UNICODE)
+);
+
+$lhDesktopArgs = [];
+$lhDesktopFile = $lhDir . '/desktop.json';
+$lhDesktopCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhDesktopFile,
+    2,
+    true,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhDesktopArgs, $lhFixtureRun): array {
+        $lhDesktopArgs[] = $desktop;
+        return $lhFixtureRun(88, ['tbt_ms' => 900]);
+    }
+);
+$lhDesktopData = json_decode((string)@file_get_contents($lhDesktopFile), true);
+smoke_check(
+    'Lighthouse: desktop-прогон не смешивается с mobile — отдельный device и 2 прогона',
+    $lhDesktopArgs === [true, true]
+        && ($lhDesktopCollected['device'] ?? '') === 'desktop'
+        && ($lhDesktopData['device'] ?? '') === 'desktop'
+        && ($lhDesktopData['runs_ok'] ?? 0) === 2
+        && ($lhDesktopData['median']['scores']['performance'] ?? null) === 88
+);
+
+$lhPartialCalls = 0;
+$lhPartialFile = $lhDir . '/partial.json';
+$lhPartial = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhPartialFile,
+    3,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhPartialCalls, $lhFixtureRun): array {
+        $lhPartialCalls++;
+        if ($lhPartialCalls === 2) {
+            throw new RuntimeException('прогон упал');
+        }
+        return $lhFixtureRun(65);
+    }
+);
+smoke_check(
+    'Lighthouse: часть прогонов упала — runs_ok 2, runs_failed 1, причина в errors',
+    ($lhPartial['runs_ok'] ?? 0) === 2
+        && ($lhPartial['runs_failed'] ?? 0) === 1
+        && count((array)($lhPartial['errors'] ?? [])) === 1
+        && str_contains((string)($lhPartial['errors'][0] ?? ''), 'прогон упал')
+        && is_file($lhPartialFile)
+);
+
+$lhAllFailFile = $lhDir . '/all-fail.json';
+$lhAllFailError = '';
+try {
+    elv_lighthouse_collect(
+        'http://localhost:8081/',
+        $lhAllFailFile,
+        2,
+        false,
+        20,
+        static function (string $u, bool $desktop, int $timeout): array {
+            throw new RuntimeException('нет связи');
+        }
+    );
+} catch (Throwable $e) {
+    $lhAllFailError = $e->getMessage();
+}
+smoke_check(
+    'Lighthouse: все прогоны упали — исключение, файл не пишется',
+    str_contains($lhAllFailError, 'Ни один прогон не удался')
+        && !is_file($lhAllFailFile)
+);
+
+$lhClampCalls = 0;
+elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhDir . '/clamp.json',
+    20,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhClampCalls, $lhFixtureRun): array {
+        $lhClampCalls++;
+        return $lhFixtureRun(70);
+    }
+);
+$lhClampLowCalls = 0;
+elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhDir . '/clamp-low.json',
+    0,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhClampLowCalls, $lhFixtureRun): array {
+        $lhClampLowCalls++;
+        return $lhFixtureRun(70);
+    }
+);
+$lhBadUrlError = '';
+try {
+    elv_lighthouse_collect('ftp://example.test/', $lhDir . '/bad-url.json', 1, false, 20, static fn(): array => []);
+} catch (InvalidArgumentException $e) {
+    $lhBadUrlError = $e->getMessage();
+}
+smoke_check(
+    'Lighthouse: 1–9 прогонов (20→9, 0→1), не http(s)-адрес отвергается',
+    $lhClampCalls === 9
+        && $lhClampLowCalls === 1
+        && str_contains($lhBadUrlError, '--url=http')
+);
+
+$lhTimeoutLog = $lhDir . '/timeout.log';
+$lhTimeoutStart = microtime(true);
+$lhTimeout = elv_lighthouse_exec([PHP_BINARY, '-r', 'sleep(5);'], $lhTimeoutLog, 0.3);
+$lhTimeoutElapsed = microtime(true) - $lhTimeoutStart;
+smoke_check(
+    'Lighthouse: зависший прогон останавливается по таймауту',
+    ($lhTimeout['timed_out'] ?? false) === true && $lhTimeoutElapsed < 4.0,
+    'прошло ' . number_format($lhTimeoutElapsed, 2, '.', '') . ' с'
+);
+@unlink($lhTimeoutLog);
+
+// 10.3. make-snapshot.php --lighthouse: фейковый lighthouse в PATH.
+$lhFakeBin = $lhDir . '/bin';
+@mkdir($lhFakeBin, 0777, true);
+$lhFakeScript = $lhDir . '/fake-lighthouse.php';
+file_put_contents($lhFakeScript, <<<'PHP'
+<?php
+$out = '';
+$desktop = false;
+foreach (array_slice($argv, 1) as $arg) {
+    if (str_starts_with($arg, '--output-path=')) {
+        $out = substr($arg, 14);
+    }
+    if ($arg === '--preset=desktop') {
+        $desktop = true;
+    }
+}
+if ($out === '') {
+    fwrite(STDERR, "no --output-path\n");
+    exit(2);
+}
+$json = [
+    'lighthouseVersion' => '12.6.1-fake',
+    'finalDisplayedUrl' => 'http://localhost:8081/',
+    'categories' => [
+        'performance' => ['score' => 0.72],
+        'accessibility' => ['score' => 0.9],
+        'best-practices' => ['score' => 0.83],
+        'seo' => ['score' => 1.0],
+    ],
+    'audits' => [
+        'first-contentful-paint' => ['numericValue' => 1200],
+        'largest-contentful-paint' => ['numericValue' => $desktop ? 1900 : 2400],
+        'total-blocking-time' => ['numericValue' => 150],
+        'cumulative-layout-shift' => ['numericValue' => 0.05],
+        'speed-index' => ['numericValue' => 1700],
+    ],
+];
+file_put_contents($out, json_encode($json));
+PHP);
+if (PHP_OS_FAMILY === 'Windows') {
+    file_put_contents(
+        $lhFakeBin . '/lighthouse.cmd',
+        "@echo off\r\n\"" . PHP_BINARY . "\" \"" . $lhFakeScript . "\" %*\r\n"
+    );
+} else {
+    file_put_contents(
+        $lhFakeBin . '/lighthouse',
+        "#!/bin/sh\nexec \"" . PHP_BINARY . "\" \"" . $lhFakeScript . "\" \"\$@\"\n"
+    );
+    @chmod($lhFakeBin . '/lighthouse', 0755);
+}
+
+$lhOldPath = getenv('PATH');
+$lhOldBin = getenv('ELV_LIGHTHOUSE_BIN');
+putenv('PATH=' . $lhFakeBin . PATH_SEPARATOR . (string)$lhOldPath);
+putenv('ELV_LIGHTHOUSE_BIN=');
+
+$lhSite = $root . '/lh-site';
+@mkdir($lhSite . '/bitrix', 0777, true);
+$lhOutDir = $root . '/lh-snap-out';
+@mkdir($lhOutDir, 0777, true);
+$lhPayloadFor = static function (string $outDir): ?string {
+    foreach (scandir($outDir) ?: [] as $entry) {
+        if (str_starts_with($entry, '.bitrix-snapshot-')) {
+            $candidate = $outDir . '/' . $entry . '/bitrix-snapshot';
+            if (is_dir($candidate)) {
+                return $candidate;
+            }
+        }
+    }
+    return null;
+};
+$lhSnapCode = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $lhSite,
+    '--out=' . $lhOutDir . '/site.tar.gz',
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--skip-external',
+    '--url=http://localhost:8081/',
+    '--lighthouse',
+    '--keep',
+]);
+$lhSnapshotPayload = $lhPayloadFor($lhOutDir);
+$lhSnapFile = $lhSnapshotPayload !== null ? $lhSnapshotPayload . '/data/lighthouse.json' : '';
+$lhSnapData = $lhSnapFile !== '' && is_file($lhSnapFile)
+    ? json_decode((string)file_get_contents($lhSnapFile), true)
+    : null;
+$lhSnapManifest = $lhSnapshotPayload !== null && is_file($lhSnapshotPayload . '/manifest.json')
+    ? json_decode((string)file_get_contents($lhSnapshotPayload . '/manifest.json'), true)
+    : null;
+$lhSnapHtml = $lhSnapshotPayload !== null && is_file($lhSnapshotPayload . '/report.html')
+    ? (string)file_get_contents($lhSnapshotPayload . '/report.html')
+    : '';
+$lhSnapFindings = $lhSnapshotPayload !== null && is_file($lhSnapshotPayload . '/data/findings.json')
+    ? json_decode((string)file_get_contents($lhSnapshotPayload . '/data/findings.json'), true)
+    : null;
+smoke_check(
+    'Lighthouse: make-snapshot --lighthouse --url= кладёт data/lighthouse.json в снимок',
+    $lhSnapCode === 0
+        && is_array($lhSnapData)
+        && ($lhSnapData['format'] ?? '') === 'elv-bitrix-lighthouse/1'
+        && ($lhSnapData['device'] ?? '') === 'mobile'
+        && ($lhSnapData['runs_ok'] ?? 0) === 3
+        && ($lhSnapData['median']['version'] ?? '') === '12.6.1-fake'
+        && is_array($lhSnapManifest)
+        && ($lhSnapManifest['lighthouse']['runs_ok'] ?? 0) === 3
+        && ($lhSnapManifest['lighthouse']['performance'] ?? null) === 72
+        && is_array($lhSnapFindings)
+        && ($lhSnapFindings['lighthouse']['ok'] ?? false) === true
+        && str_contains($lhSnapHtml, 'id="lighthouse"'),
+    'код ' . $lhSnapCode . ', payload ' . (string)$lhSnapshotPayload
+);
+
+$lhOutDir2 = $root . '/lh-snap-out-nourl';
+@mkdir($lhOutDir2, 0777, true);
+$lhSnapCode2 = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $lhSite,
+    '--out=' . $lhOutDir2 . '/site.tar.gz',
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--skip-external',
+    '--lighthouse',
+    '--keep',
+]);
+$lhPayload2 = $lhPayloadFor($lhOutDir2);
+$lhManifest2 = $lhPayload2 !== null && is_file($lhPayload2 . '/manifest.json')
+    ? json_decode((string)file_get_contents($lhPayload2 . '/manifest.json'), true)
+    : null;
+$lhWarnings2 = is_array($lhManifest2) ? implode("\n", (array)($lhManifest2['warnings'] ?? [])) : '';
+smoke_check(
+    'Lighthouse: --lighthouse без --url= — предупреждение, файла нет',
+    $lhSnapCode2 === 0
+        && $lhPayload2 !== null
+        && !is_file($lhPayload2 . '/data/lighthouse.json')
+        && str_contains($lhWarnings2, 'Lighthouse пропущен')
+        && is_array($lhManifest2)
+        && !isset($lhManifest2['lighthouse']),
+    'код ' . $lhSnapCode2
+);
+
+$lhOutDir3 = $root . '/lh-snap-out-noflag';
+@mkdir($lhOutDir3, 0777, true);
+$lhSnapCode3 = elv_snapshot_main([
+    'make-snapshot.php',
+    '--docroot=' . $lhSite,
+    '--out=' . $lhOutDir3 . '/site.tar.gz',
+    '--skip-db',
+    '--skip-meta',
+    '--skip-runtime',
+    '--skip-external',
+    '--url=http://localhost:8081/',
+    '--keep',
+]);
+$lhPayload3 = $lhPayloadFor($lhOutDir3);
+$lhManifest3 = $lhPayload3 !== null && is_file($lhPayload3 . '/manifest.json')
+    ? json_decode((string)file_get_contents($lhPayload3 . '/manifest.json'), true)
+    : null;
+$lhWarnings3 = is_array($lhManifest3) ? implode("\n", (array)($lhManifest3['warnings'] ?? [])) : '';
+smoke_check(
+    'Lighthouse: без флага --lighthouse поведение снимка прежнее',
+    $lhSnapCode3 === 0
+        && $lhPayload3 !== null
+        && !is_file($lhPayload3 . '/data/lighthouse.json')
+        && is_array($lhManifest3)
+        && !isset($lhManifest3['lighthouse'])
+        && !str_contains($lhWarnings3, 'Lighthouse'),
+    'код ' . $lhSnapCode3
+);
+
+putenv('PATH=' . (string)$lhOldPath);
+putenv('ELV_LIGHTHOUSE_BIN=' . (is_string($lhOldBin) ? $lhOldBin : ''));
+
+// 10.4. Отчёт на копии эталонного снимка: без файла, mobile, desktop, ошибки.
+$lhRefSource = dirname(__DIR__, 3) . '/snapshot-2026-12-15/bitrix-snapshot';
+$lhSnapCopy = $root . '/lh-report-snapshot';
+if (is_dir($lhRefSource)) {
+    smoke_copy_tree($lhRefSource, $lhSnapCopy);
+}
+$lhReportOut = $root . '/lh-report-out';
+@mkdir($lhReportOut, 0777, true);
+$lhProviderChecks = elv_report_provider_checks('lighthouse', $providerCtx);
+
+$lhBaseReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/base.json',
+    'html' => $lhReportOut . '/base.html',
+]);
+$lhBaseHtml = (string)@file_get_contents($lhReportOut . '/base.html');
+$lhBaseFindings = json_decode((string)@file_get_contents($lhReportOut . '/base.json'), true);
+smoke_check(
+    'Lighthouse: без data/lighthouse.json — блок и CSS не добавляются, проверки 87, оценка 48',
+    $lhProviderChecks === []
+        && ($lhBaseReport['summary']['checks'] ?? 0) === 87
+        && ($lhBaseReport['summary']['score'] ?? 0) === 48
+        && count((array)($lhBaseReport['findings'] ?? [])) === 16
+        && is_array($lhBaseFindings)
+        && !array_key_exists('lighthouse', $lhBaseFindings)
+        && $lhBaseHtml !== ''
+        && !str_contains($lhBaseHtml, 'id="lighthouse"')
+        && !str_contains($lhBaseHtml, 'href="#lighthouse"')
+        && !str_contains($lhBaseHtml, '.lh-note'),
+    'checks=' . (int)($lhBaseReport['summary']['checks'] ?? 0)
+        . ', score=' . (int)($lhBaseReport['summary']['score'] ?? 0)
+);
+
+if (is_file($lhSnapCopy . '/data/lighthouse.json')) {
+    @unlink($lhSnapCopy . '/data/lighthouse.json');
+}
+@mkdir($lhSnapCopy . '/data', 0777, true);
+copy($lhMobileFile, $lhSnapCopy . '/data/lighthouse.json');
+$lhMobileReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/mobile.json',
+    'html' => $lhReportOut . '/mobile.html',
+]);
+$lhMobileHtml = (string)@file_get_contents($lhReportOut . '/mobile.html');
+$lhMobileFindings = json_decode((string)@file_get_contents($lhReportOut . '/mobile.json'), true);
+smoke_check(
+    'Lighthouse: mobile-блок — URL, дата, устройство, версия, прогоны, оценки, метрики',
+    ($lhMobileReport['summary']['checks'] ?? 0) === 87
+        && ($lhMobileReport['summary']['score'] ?? 0) === 48
+        && count((array)($lhMobileReport['findings'] ?? [])) === 16
+        && is_array($lhMobileFindings)
+        && ($lhMobileFindings['lighthouse']['ok'] ?? false) === true
+        && ($lhMobileFindings['lighthouse']['url'] ?? '') === 'http://localhost:8081/'
+        && ($lhMobileFindings['lighthouse']['device'] ?? '') === 'mobile'
+        && ($lhMobileFindings['lighthouse']['version'] ?? '') === '12.6.1'
+        && ($lhMobileFindings['lighthouse']['runs_ok'] ?? 0) === 3
+        && ($lhMobileFindings['lighthouse']['scores']['performance'] ?? null) === 72
+        && isset($lhMobileFindings['lighthouse']['metrics']['fcp_ms'])
+        && isset($lhMobileFindings['lighthouse']['metrics']['cls'])
+        && ($lhMobileFindings['lighthouse']['verdicts']['lcp']['level'] ?? '') === 'ok'
+        && str_contains($lhMobileHtml, 'id="lighthouse"')
+        && str_contains($lhMobileHtml, 'href="#lighthouse"')
+        && str_contains($lhMobileHtml, 'Скорость (лабораторный замер)')
+        && str_contains($lhMobileHtml, 'Лабораторный замер')
+        && str_contains($lhMobileHtml, 'http://localhost:8081/')
+        && str_contains($lhMobileHtml, 'mobile (смартфон)')
+        && str_contains($lhMobileHtml, '12.6.1')
+        && str_contains($lhMobileHtml, 'удачных: 3')
+        && str_contains($lhMobileHtml, 'performance')
+        && str_contains($lhMobileHtml, 'FCP')
+        && str_contains($lhMobileHtml, 'LCP')
+        && str_contains($lhMobileHtml, 'TBT')
+        && str_contains($lhMobileHtml, 'CLS')
+        && str_contains($lhMobileHtml, 'lh-note'),
+    'checks=' . (int)($lhMobileReport['summary']['checks'] ?? 0)
+        . ', score=' . (int)($lhMobileReport['summary']['score'] ?? 0)
+);
+smoke_check(
+    'Lighthouse: report.html с блоком — без JS, CDN, внешних стилей, select/input',
+    $lhMobileHtml !== ''
+        && !preg_match('/<\s*(script|link|select|input)\b/i', $lhMobileHtml)
+        && !str_contains($lhMobileHtml, '@import')
+        && stripos($lhMobileHtml, 'contenteditable') === false
+        && !str_contains($lhMobileHtml, 'cdn.')
+);
+
+// Пороги LCP/CLS/TBT на границах и desktop TBT справочно.
+$lhBoundaryOk = true;
+$lhBoundaryDetail = [];
+foreach ([
+    ['lcp', 2500, 'mobile', 'ok', 'норма'],
+    ['lcp', 2501, 'mobile', 'warn', 'внимание'],
+    ['lcp', 4000, 'mobile', 'warn', 'внимание'],
+    ['lcp', 4001, 'mobile', 'bad', 'плохо'],
+    ['cls', 0.1, 'mobile', 'ok', 'норма'],
+    ['cls', 0.101, 'mobile', 'warn', 'внимание'],
+    ['cls', 0.25, 'mobile', 'warn', 'внимание'],
+    ['cls', 0.251, 'mobile', 'bad', 'плохо'],
+    ['tbt', 200, 'mobile', 'ok', 'норма'],
+    ['tbt', 201, 'mobile', 'warn', 'внимание'],
+    ['tbt', 600, 'mobile', 'warn', 'внимание'],
+    ['tbt', 601, 'mobile', 'bad', 'плохо'],
+    ['tbt', 9999, 'desktop', 'na', 'справочно'],
+] as [$metric, $value, $device, $level, $label]) {
+    if ($metric === 'lcp') {
+        $got = elv_report_lighthouse_verdict_lcp((float)$value);
+    } elseif ($metric === 'cls') {
+        $got = elv_report_lighthouse_verdict_cls((float)$value);
+    } else {
+        $got = elv_report_lighthouse_verdict_tbt((float)$value, $device);
+    }
+    if (($got['level'] ?? '') !== $level || ($got['label'] ?? '') !== $label) {
+        $lhBoundaryOk = false;
+        $lhBoundaryDetail[] = $metric . '=' . $value . '/' . $device . ' -> ' . json_encode($got, JSON_UNESCAPED_UNICODE);
+    }
+}
+smoke_check(
+    'Lighthouse: пороги LCP 2500/4000, CLS 0.1/0.25, TBT 200/600; desktop — справочно',
+    $lhBoundaryOk,
+    implode('; ', $lhBoundaryDetail)
+);
+
+// Нарушения порогов показываются в блоке: warning и bad.
+$lhEdgeFile = $lhSnapCopy . '/data/lighthouse.json';
+$lhEdgeCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhEdgeFile,
+    1,
+    false,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use ($lhFixtureRun): array {
+        return $lhFixtureRun(50, ['lcp_ms' => 3200, 'tbt_ms' => 500, 'cls' => 0.3]);
+    }
+);
+$lhEdgeReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/edge.json',
+    'html' => $lhReportOut . '/edge.html',
+]);
+$lhEdgeHtml = (string)@file_get_contents($lhReportOut . '/edge.html');
+smoke_check(
+    'Lighthouse: внимание и плохо — в findings.json и HTML-блоке',
+    ($lhEdgeCollected['device'] ?? '') === 'mobile'
+        && ($lhEdgeReport['lighthouse']['verdicts']['lcp']['level'] ?? '') === 'warn'
+        && ($lhEdgeReport['lighthouse']['verdicts']['tbt']['level'] ?? '') === 'warn'
+        && ($lhEdgeReport['lighthouse']['verdicts']['cls']['level'] ?? '') === 'bad'
+        && str_contains($lhEdgeHtml, 'class="lh-verdict warn">внимание</span>')
+        && str_contains($lhEdgeHtml, 'class="lh-verdict bad">плохо</span>')
+);
+
+// Desktop: TBT справочно, прогоны не смешиваются с предыдущим mobile-файлом.
+$lhDesktopSeen = [];
+$lhDeskCollected = elv_lighthouse_collect(
+    'http://localhost:8081/',
+    $lhEdgeFile,
+    2,
+    true,
+    20,
+    static function (string $u, bool $desktop, int $timeout) use (&$lhDesktopSeen, $lhFixtureRun): array {
+        $lhDesktopSeen[] = $desktop;
+        return $lhFixtureRun(88, ['lcp_ms' => 2000, 'tbt_ms' => 900, 'cls' => 0.05]);
+    }
+);
+$lhDeskReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/desktop.json',
+    'html' => $lhReportOut . '/desktop.html',
+]);
+$lhDeskHtml = (string)@file_get_contents($lhReportOut . '/desktop.html');
+smoke_check(
+    'Lighthouse: desktop — TBT справочно, device desktop, 2 прогона без примеси mobile',
+    $lhDesktopSeen === [true, true]
+        && ($lhDeskCollected['device'] ?? '') === 'desktop'
+        && ($lhDeskReport['lighthouse']['device'] ?? '') === 'desktop'
+        && ($lhDeskReport['lighthouse']['runs_ok'] ?? 0) === 2
+        && ($lhDeskReport['lighthouse']['scores']['performance'] ?? null) === 88
+        && ($lhDeskReport['lighthouse']['verdicts']['tbt']['level'] ?? '') === 'na'
+        && ($lhDeskReport['lighthouse']['verdicts']['tbt']['label'] ?? '') === 'справочно'
+        && str_contains($lhDeskHtml, 'desktop (компьютер)')
+        && str_contains($lhDeskHtml, 'class="lh-verdict na">справочно</span>')
+        && str_contains($lhDeskHtml, 'desktop — справочно, без вердикта'),
+    'runs_ok=' . (int)($lhDeskReport['lighthouse']['runs_ok'] ?? 0)
+);
+
+// Битый и неполный JSON не валят отчёт, причина видна в блоке.
+file_put_contents($lhEdgeFile, '{"format":');
+$lhBrokenOk = true;
+$lhBrokenReport = [];
+try {
+    $lhBrokenReport = elv_report_generate($lhSnapCopy, null, [
+        'json' => $lhReportOut . '/broken.json',
+        'html' => $lhReportOut . '/broken.html',
+    ]);
+} catch (Throwable $e) {
+    $lhBrokenOk = false;
+}
+$lhBrokenHtml = (string)@file_get_contents($lhReportOut . '/broken.html');
+smoke_check(
+    'Lighthouse: битый JSON не валит отчёт — причина в блоке, оценка та же',
+    $lhBrokenOk
+        && ($lhBrokenReport['lighthouse']['ok'] ?? true) === false
+        && str_contains((string)($lhBrokenReport['lighthouse']['error'] ?? ''), 'не JSON')
+        && ($lhBrokenReport['summary']['checks'] ?? 0) === 87
+        && ($lhBrokenReport['summary']['score'] ?? 0) === 48
+        && count((array)($lhBrokenReport['findings'] ?? [])) === 16
+        && str_contains($lhBrokenHtml, 'id="lighthouse"')
+        && str_contains($lhBrokenHtml, 'Замер не разобран')
+        && str_contains($lhBrokenHtml, 'не JSON')
+);
+
+file_put_contents($lhEdgeFile, json_encode([
+    'format' => 'elv-bitrix-lighthouse/1',
+    'url' => 'http://localhost:8081/',
+    'collected_at' => '2026-12-17T10:00:00+00:00',
+    'device' => 'mobile',
+    'runs_ok' => 1,
+    'runs_failed' => 0,
+    'median' => [
+        'version' => '12.6.1',
+        'scores' => ['performance' => 50],
+        'metrics' => ['fcp_ms' => 1000, 'lcp_ms' => 2000, 'cls' => 0.1, 'speed_index_ms' => 1500],
+    ],
+], JSON_UNESCAPED_UNICODE));
+$lhIncompleteReport = elv_report_generate($lhSnapCopy, null, [
+    'json' => $lhReportOut . '/incomplete.json',
+    'html' => $lhReportOut . '/incomplete.html',
+]);
+$lhIncompleteHtml = (string)@file_get_contents($lhReportOut . '/incomplete.html');
+smoke_check(
+    'Lighthouse: неполный JSON — в блоке названа недостающая метрика',
+    ($lhIncompleteReport['lighthouse']['ok'] ?? true) === false
+        && str_contains((string)($lhIncompleteReport['lighthouse']['error'] ?? ''), 'median.metrics.tbt_ms')
+        && ($lhIncompleteReport['summary']['checks'] ?? 0) === 87
+        && ($lhIncompleteReport['summary']['score'] ?? 0) === 48
+        && str_contains($lhIncompleteHtml, 'median.metrics.tbt_ms')
+);
+
+// compare-reports не видит ложных дельт от блока lighthouse.
+$lhDiff = elv_compare_reports($lhBaseReport, $lhMobileReport);
+$lhCompareClean = true;
+foreach ((array)($lhDiff['delta'] ?? []) as $deltaValue) {
+    if ((int)$deltaValue !== 0) {
+        $lhCompareClean = false;
+    }
+}
+foreach (['new', 'closed', 'severity_changed'] as $sectionKey) {
+    if (((array)($lhDiff['findings'][$sectionKey] ?? [])) !== []) {
+        $lhCompareClean = false;
+    }
+}
+foreach (['appeared', 'disappeared', 'status_changed'] as $sectionKey) {
+    if (((array)($lhDiff['checks'][$sectionKey] ?? [])) !== []) {
+        $lhCompareClean = false;
+    }
+}
+smoke_check(
+    'Lighthouse: compare-reports — без новых находок, проверок и дельты оценки',
+    $lhCompareClean,
+    json_encode($lhDiff['delta'] ?? null, JSON_UNESCAPED_UNICODE)
+);
+
 smoke_rm($root);
 
 echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;
@@ -2829,6 +3533,7 @@ $required = [
     'templates/verify-checklist.md',
     'tools/bitrix/README.md',
     'tools/bitrix/check-external.php',
+    'tools/bitrix/check-lighthouse.php',
     'tools/bitrix/make-pdf.php',
     'tools/bitrix/report/providers.php',
     'tools/bitrix/tests/smoke.php',

@@ -96,6 +96,7 @@ $groups = [
             'tools/bitrix/report/checks-infrastructure.php',
             'tools/bitrix/report/checks-external.php',
             'tools/bitrix/report/checks-manual.php',
+            'tools/bitrix/report/checks-lighthouse.php',
         ],
     ],
     [
@@ -105,6 +106,7 @@ $groups = [
             'tools/bitrix/make-snapshot.php',
             'tools/bitrix/export-meta.php',
             'tools/bitrix/check-external.php',
+            'tools/bitrix/check-lighthouse.php',
         ],
     ],
     [

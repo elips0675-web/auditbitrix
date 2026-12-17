@@ -36,6 +36,7 @@ const ELV_REPORT_SEVERITY_LABEL = [
 
 require_once __DIR__ . '/check-external.php';
 require_once __DIR__ . '/report/providers.php';
+require_once __DIR__ . '/report/checks-lighthouse.php';
 
 function elv_report_usage(): void
 {
@@ -1558,6 +1559,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     $b = new ElvReportBuilder();
     $counts = is_array($manifest['counts'] ?? null) ? $manifest['counts'] : [];
     $runtimeCounts = is_array($runtime['security']['counts'] ?? null) ? $runtime['security']['counts'] : [];
+    $lighthouse = elv_report_lighthouse_load($dir);
 
     // Контекст провайдеров проверок: факты снимка, без сборщика и без записи.
     $ctx = [
@@ -1568,6 +1570,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         'external' => $external,
         'counts' => $counts,
         'runtime_counts' => $runtimeCounts,
+        'lighthouse' => $lighthouse,
     ];
 
     // 1. Безопасность: галки панели — report/checks-security.php.
@@ -1636,6 +1639,10 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
 
     // 16. Ручные направления — report/checks-manual.php.
     elv_report_apply_checks($b, elv_report_provider_checks('manual', $ctx));
+
+    // 17. Скорость (лабораторный Lighthouse) — report/checks-lighthouse.php.
+    // Проверок и находок не добавляет: только отдельный блок отчёта.
+    elv_report_apply_checks($b, elv_report_provider_checks('lighthouse', $ctx));
 
     // Зависимости: сколько связей у каждого модуля в снимке.
     $dependencies = [];
@@ -1802,6 +1809,9 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.',
         ],
     ];
+    if ($lighthouse !== null) {
+        $report['lighthouse'] = $lighthouse;
+    }
     $report['ai_summary'] = elv_report_ai_summary($report);
 
     return $report;
@@ -1873,6 +1883,7 @@ function elv_report_render_html(array $report, array $statuses = [], array $link
     $findings = $report['findings'];
     $checks = $report['checks'];
     $deps = $report['dependencies'];
+    $lighthouse = is_array($report['lighthouse'] ?? null) ? $report['lighthouse'] : null;
     $score = (int)$sum['score'];
 
     usort($findings, static function (array $a, array $b): int {
@@ -2055,6 +2066,10 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 }
 CSS;
 
+    if ($lighthouse !== null) {
+        $css .= "\n" . elv_report_lighthouse_css();
+    }
+
     $chips = [
         'Ядро: ' . ($snap['bitrix_version'] ?: '—'),
         'PHP: ' . ($snap['php_version'] ?: '—'),
@@ -2088,6 +2103,9 @@ CSS;
     }
     if ($actionPlanHtml !== '') {
         $toc[] = '<a href="#action-plan">План работ</a>';
+    }
+    if ($lighthouse !== null) {
+        $toc[] = '<a href="#lighthouse">Скорость</a>';
     }
     $toc[] = '<a href="#findings">Находки</a>';
     $toc[] = '<a href="#manual">Ручной чек-лист</a>';
@@ -2252,6 +2270,9 @@ CSS;
     }
     if ($actionPlanHtml !== '') {
         $out[] = $actionPlanHtml;
+    }
+    if ($lighthouse !== null) {
+        $out[] = elv_report_lighthouse_html($lighthouse);
     }
 
     // Находки.

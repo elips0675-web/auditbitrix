@@ -110,6 +110,11 @@ function elv_report_providers(): array
             'function' => 'elv_report_checks_manual',
             'title' => 'Не проверялось',
         ],
+        'lighthouse' => [
+            'file' => __DIR__ . '/checks-lighthouse.php',
+            'function' => 'elv_report_checks_lighthouse',
+            'title' => 'Скорость (лабораторный замер)',
+        ],
     ];
 }
 

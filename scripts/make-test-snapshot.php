@@ -106,6 +106,7 @@ $groups = [
             'tools/bitrix/report/checks-infrastructure.php',
             'tools/bitrix/report/checks-external.php',
             'tools/bitrix/report/checks-manual.php',
+            'tools/bitrix/report/checks-lighthouse.php',
         ],
     ],
     [
@@ -122,6 +123,7 @@ $groups = [
         'title' => 'Внешний контур, веб-страница сбора и PDF',
         'files' => [
             'tools/bitrix/check-external.php',
+            'tools/bitrix/check-lighthouse.php',
             'tools/bitrix/elv-audit.php',
             'tools/bitrix/snapshot-report.bat',
             'tools/bitrix/make-pdf.php',

@@ -4,6 +4,44 @@
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
 
+## [0.8.1] — 2026-12-17
+
+Пункты 3–4 бэклога по Lighthouse: лабораторный замер скорости без влияния на
+оценку и находки. Открытыми остались 2 заблокированных пункта (P0-1 и P1-2).
+
+### Добавлено
+
+- `tools/bitrix/check-lighthouse.php` — библиотека и CLI
+  `--url=http(s)://... --out=... [--runs=3] [--desktop] [--timeout=120]`:
+  1–9 прогонов Lighthouse, медиана по `performance`, компактный JSON
+  `elv-bitrix-lighthouse/1` (`url`, `collected_at`, `device`, `runs_ok`,
+  `runs_failed`, `errors`, `median` с версией, оценками и метриками
+  `fcp_ms`/`lcp_ms`/`tbt_ms`/`cls`/`speed_index_ms`); таймаут на зависший
+  прогон, понятные ошибки (нет `lighthouse`/Node/Chrome, адрес недоступен);
+  при всех неудачных прогонах — код 1 и файл не пишется; прямой веб-вызов —
+  404; в `pack-web.php` не входит.
+- `make-snapshot.php --lighthouse --url=` — запускает сборщик и кладёт
+  `data/lighthouse.json` (сводка в `manifest.json.lighthouse`); без флага или
+  без `--url=` поведение снимка прежнее; ошибка замера — предупреждение.
+- `report/checks-lighthouse.php` и провайдер `lighthouse` в
+  `report/providers.php`: проверок не добавляет, `make-report.php` выводит
+  отдельный блок «Скорость (лабораторный замер)» (URL, дата, устройство,
+  версия, удачные/неудачные прогоны, оценки категорий, FCP/LCP/TBT/CLS;
+  пороги LCP ≤2500/≤4000, CLS ≤0.1/≤0.25, TBT mobile ≤200/≤600, desktop TBT
+  справочно; предупреждение о лабораторном замере; `mobile` и `desktop` не
+  смешиваются; данные — в `findings.json.lighthouse`). Без
+  `data/lighthouse.json` блока, CSS и TOC нет; битый/неполный JSON не валит
+  отчёт; 87 проверок, оценка 48/100, находки, реестр и `compare-reports.php`
+  не меняются; `report.html` без JS/CDN и внешних стилей.
+- `tools/bitrix/tests/smoke.php` — раздел 10 (Lighthouse), всего 249 проверок
+  (было 227); реестр провайдеров — 17 доменов; guard `PHP_SAPI` проверен во
+  всех семи инструментах.
+- Документация и состояние: `tools/bitrix/README.md` (инструкция Lighthouse,
+  предупреждение о `localhost`/одной машине, пороги и состав блока),
+  `docs/Тест-план.md`, `project-context.md`, `AGENTS.md`,
+  `templates/verify-checklist.md`, `ЧИТАЙ.md`, `compact/01-context.txt`,
+  снимки `test/ai-chat`, зеркало; в бэклоге — 2 открытых пункта.
+
 ## [0.8.0] — 2026-12-17
 
 Доработки по оценкам экспорта и улучшений отчёта

@@ -78,7 +78,7 @@ function elv_snapshot_usage(): void
   php make-snapshot.php --docroot=/path/to/site [--out=/tmp/bitrix-snapshot.tar.gz]
                         [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
                         [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
-                        [--url=https://site.example/] [--skip-external]
+                        [--url=https://site.example/] [--skip-external] [--lighthouse]
                         [--web-php=/path/to/web-php.json]
 
   --docroot=        корень сайта (где лежит bitrix/), обязателен
@@ -92,6 +92,9 @@ function elv_snapshot_usage(): void
   --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
                     пути, TTFB → data/external.json; без него проверка пропускается
   --skip-external   не выполнять внешнюю проверку, даже если --url= указан
+  --lighthouse      лабораторный замер Lighthouse по --url= → data/lighthouse.json
+                    (3 прогона, медиана; нужны Node.js, Chrome и lighthouse в PATH;
+                    ошибка замера — предупреждение, снимок собирается дальше)
   --no-report       не собирать report.html и data/findings.json
   --no-secret-check не падать на найденных секретах (только предупредить)
   --exclude=        путь (файл или каталог), который не попадает в снимок; можно повторять
@@ -724,6 +727,7 @@ function elv_snapshot_main(array $argv): int
         'skip-meta' => false,
         'skip-runtime' => false,
         'skip-external' => false,
+        'lighthouse' => false,
         'external-url' => null,
         'web-php' => null,
         'no-report' => false,
@@ -754,6 +758,10 @@ function elv_snapshot_main(array $argv): int
         }
         if ($arg === '--skip-external') {
             $options['skip-external'] = true;
+            continue;
+        }
+        if ($arg === '--lighthouse') {
+            $options['lighthouse'] = true;
             continue;
         }
         if ($arg === '--no-report') {
@@ -989,6 +997,41 @@ function elv_snapshot_main(array $argv): int
                 }
             } catch (Throwable $e) {
                 $warnings[] = 'внешняя проверка не выполнена: ' . $e->getMessage();
+            }
+        }
+
+        // 2c. Лабораторный замер Lighthouse: только по --lighthouse и --url=.
+        // Сборщик не входит в веб-набор, поэтому подключается лениво.
+        if ($options['lighthouse']) {
+            if (PHP_SAPI !== 'cli') {
+                $warnings[] = 'Lighthouse пропущен: замер работает только из CLI (сборщик check-lighthouse.php)';
+            } elseif ($options['external-url'] === null || trim((string)$options['external-url']) === '') {
+                $warnings[] = 'Lighthouse пропущен: не указан --url=';
+            } else {
+                elv_snapshot_info('2c. Лабораторный замер Lighthouse (3 прогона, медиана)...');
+                try {
+                    $collector = __DIR__ . '/check-lighthouse.php';
+                    if (!is_file($collector)) {
+                        throw new RuntimeException('нет сборщика check-lighthouse.php рядом с make-snapshot.php');
+                    }
+                    require_once $collector;
+                    $lighthouse = elv_lighthouse_collect(
+                        (string)$options['external-url'],
+                        $payload . '/data/lighthouse.json',
+                        3,
+                        false,
+                        ELV_LIGHTHOUSE_TIMEOUT
+                    );
+                    $manifest['lighthouse'] = [
+                        'url' => $lighthouse['url'],
+                        'device' => $lighthouse['device'],
+                        'runs_ok' => $lighthouse['runs_ok'],
+                        'runs_failed' => $lighthouse['runs_failed'],
+                        'performance' => $lighthouse['median']['scores']['performance'] ?? null,
+                    ];
+                } catch (Throwable $e) {
+                    $warnings[] = 'Lighthouse не выполнен: ' . $e->getMessage();
+                }
             }
         }
 

@@ -4,8 +4,8 @@ owner: команда Info
 updated: 2026-12-17
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
-artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 227 проверок smoke
+artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/check-lighthouse.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 17.12.2026 — Lighthouse (пункты 3–4): сборщик `check-lighthouse.php` с медианой, таймаутом и понятными ошибками, `--lighthouse` в `make-snapshot.php` (`data/lighthouse.json`), провайдер `report/checks-lighthouse.php` и отдельный блок «Скорость (лабораторный замер)» в отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, битый JSON не валит отчёт, 87 проверок и 48/100 без изменений); 249 проверок smoke (живой прогон Lighthouse на Windows не выполнялся — `lighthouse` в PATH отсутствует, проверен фейковый `lighthouse` в smoke)
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -26,6 +26,7 @@ proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26
 | `make-report.php` | читает готовый снимок и делает `data/findings.json` (проверки, находки, покрытие и домены, `ai_summary`, зависимости), `report.html` — самодостаточный отчёт для человека, `report.doc` — HTML-копию для Word, `report-editor.html` — компаньон для правки статусов; по флагам выгружает реестр работ в CSV и Markdown и CSV-пакет `--csv-dir=tasks/` (6 файлов) |
 | `compare-reports.php` | сравнивает два отчёта «до/после»: новые, закрытые и оставшиеся находки, смену критичности, дельту оценки и проверок по доменам; пишет HTML и JSON |
 | `check-external.php` | внешний контур по URL: сертификат TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей (`.git`, `.env`, `init.php`, …), TTFB без времени подключения, сжатие/кеш статики, SEO-теги главной и доступность sitemap по HTTP, пометка возможной блокировки WAF/CDN; пишет `data/external.json`, отчёт подхватывает его сам |
+| `check-lighthouse.php` | лабораторный замер скорости по URL: несколько прогонов Lighthouse (по умолчанию 3, 1–9), медиана по `performance`, компактный JSON `elv-bitrix-lighthouse/1` (`data/lighthouse.json`); таймаут на зависший прогон, понятные ошибки (нет `lighthouse`/Node/Chrome, адрес недоступен), прямой веб-вызов — 404; только CLI |
 | `make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge: находит браузер сам или `--browser=`, проверяет сигнатуру и размер файла |
 | `elv-audit.php` | веб-страница «одной кнопкой»: вход по ключу с CSRF, снимок и отчёт из браузера, журнал прогона; проверяет полноту набора инструментов, собирает веб-настройки PHP в веб-процессе и передаёт их CLI через `--web-php`, пишет в `meta.json`, каким путём шёл прогон (`spawn`/`inline`) |
 | `snapshot-report.bat` | одна кнопка для Windows: снимок + отчёт + распаковка + открытие `report.html`; путь к сайту запоминает |
@@ -80,7 +81,7 @@ elv-audit/tools/check-external.php
 elv-audit/tools/export-meta.php
 elv-audit/tools/export-runtime.php
 elv-audit/tools/report/providers.php
-elv-audit/tools/report/checks-*.php    ← все 15 файлов каталога report/
+elv-audit/tools/report/checks-*.php    ← все 16 файлов checks-*.php каталога report/
 ```
 
 Проще скопировать каталог `tools/bitrix` целиком (без `tests/` и `snapshots/`) или
@@ -186,7 +187,8 @@ tar -xzf /tmp/site-snapshot.tar.gz -C /tmp/site-report
 | `--skip-db` | не снимать DDL (не рекомендуется: без схемы теряется половина смысла) |
 | `--skip-meta` | не собирать `bitrix_metadata.json` |
 | `--skip-runtime` | не собирать `data/runtime.json` (настройки, агенты, события) |
-| `--url=` / `--external-url=` | адрес сайта для внешней проверки: TLS, редирект, заголовки, служебные пути, TTFB → `data/external.json`; без него шаг пропускается |
+| `--url=` / `--external-url=` | адрес сайта для внешней проверки: TLS, редирект, заголовки, служебные пути, TTFB → `data/external.json`; без него шаг пропускается; с `--lighthouse` тот же адрес идёт в Lighthouse |
+| `--lighthouse` | лабораторный замер Lighthouse по `--url=` (3 прогона, медиана) → `data/lighthouse.json`; без `--url=` — предупреждение и файла нет; ошибка замера — предупреждение, снимок собирается; нужны Node.js, Chrome и `lighthouse` в PATH |
 | `--web-php=` | JSON раздела `php`, собранный в веб-процессе (`elv-audit.php`): подменяет `php` в `runtime.json` после CLI-сборки, чтобы веб-настройки PHP не становились `no_data` при `runner: spawn`; CLI-данные и битый файл игнорируются |
 | `--skip-external` | не выполнять внешнюю проверку, даже если `--url=` указан |
 | `--no-report` | не собирать `report.html` и `data/findings.json` |
@@ -214,6 +216,8 @@ bitrix-snapshot/
                          структура .settings.php, агенты, события
   data/external.json     внешний контур: TLS, редирект, заголовки, коды путей, TTFB
                          (только при сборке с --url=)
+  data/lighthouse.json   лабораторный замер Lighthouse: версия, оценки, метрики,
+                         медиана прогонов (только при --lighthouse --url=)
   db_schema.sql          только DDL, без INSERT и паролей
   data/findings.json     проверки, находки, зависимости — машинный разбор
   report.html            самодостаточный отчёт (инлайн-CSS, без CDN и JS)
@@ -480,10 +484,11 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 | `checks-infrastructure.php` | PHP процесса сборки, PHP веб-процесса: версия, OPcache, `display_errors`, cookie сессии; возраст и хеши ядра `core.hashes` |
 | `checks-external.php` | внешний контур: передаёт факты `elv_external_checks()` — 8 проверок `http.*` |
 | `checks-manual.php` | ручные направления: сервер, тюнинг БД, бэкапы, интеграции, нагрузка |
+| `checks-lighthouse.php` | скорость (лабораторный Lighthouse): проверок не добавляет, из `data/lighthouse.json` собирает отдельный блок отчёта и вердикты LCP/CLS/TBT |
 
 Провайдер — функция `elv_report_checks_<домен>(array $ctx): array`, которая
 получает только факты снимка (`manifest`, `runtime`, `ddl`, `dir`, `external`,
-`counts`, `runtime_counts`, `active_template`) и возвращает описания проверок
+`counts`, `runtime_counts`, `active_template`, `lighthouse`) и возвращает описания проверок
 в общем формате: `id`, `group`, `label`, `value`, `ok`, `severity`, `finding`,
 `status`, `reason`. Ничего не пишет и не читает с диска; сеть и БД не трогает.
 
@@ -579,6 +584,73 @@ php tools/bitrix/make-pdf.php \
 таблиц и карточек не настраиваются. PDF пересобирается после каждой правки
 шаблона отчёта, иначе он расходится с `report.html`.
 
+## Скорость: лабораторный замер Lighthouse
+
+`check-lighthouse.php` — отдельный CLI-сборщик для локальной машины или CI.
+В веб-набор (`pack-web.php`) и `elv-audit.php` он не входит: на хостинге обычно
+нет Chrome и Node.js, а прямой веб-вызов сборщика получает 404. Нужны Node.js
+22+, Google Chrome и `lighthouse` в PATH:
+
+```bash
+npm install -g lighthouse
+php tools/bitrix/check-lighthouse.php --url=http://localhost:8081/ \
+  --out=/tmp/lighthouse.json [--runs=3] [--desktop] [--timeout=120]
+```
+
+| Опция | Смысл |
+|---|---|
+| `--url=` | адрес страницы `http://` или `https://`, обязателен |
+| `--out=` | куда писать компактный JSON `elv-bitrix-lighthouse/1`, обязателен |
+| `--runs=` | число прогонов 1–9 (по умолчанию 3; для оценки берут 3–5) |
+| `--desktop` | замер на пресете desktop (не смешивается с mobile в одном JSON) |
+| `--timeout=` | таймаут одного прогона в секундах, 1–3600 (по умолчанию 120) |
+
+По умолчанию 3 прогона, в результат идёт медиана по `performance` (и медианы
+оценок и метрик). В JSON пишутся `url`, `collected_at`, `device` (`mobile` или
+`desktop`), `runs_ok`, `runs_failed`, `errors` и `median` с `version`,
+`scores` (`performance`, `accessibility`, `best-practices`, `seo`) и метриками
+`fcp_ms`, `lcp_ms`, `tbt_ms`, `cls`, `speed_index_ms`. Удачные прогоны без
+оценки `performance` считаются неудачными; если не удался ни один — код 1 и
+файл не пишется. Зависший Lighthouse останавливается по таймауту (на Windows
+завершается всё дерево процессов). Если `lighthouse`, Node.js или Chrome не
+найдены, а также если адрес недоступен, выводится понятная подсказка.
+
+**Это лабораторный замер, а не рейтинг боевого сайта.** Замер на `localhost` и
+на одной машине зависит от её загрузки, сети и настроек Chrome: сравнивать
+«до/после» можно только на одной машине, одной версии Lighthouse и одних
+настройках, а для боевых цифр нужны полевые данные посетителей (CrUX).
+
+В снимок замер встраивается флагом `make-snapshot.php`:
+
+```bash
+php tools/bitrix/make-snapshot.php --docroot=/var/www/site \
+  --out=/tmp/site.tar.gz --url=https://site.example/ --lighthouse
+```
+
+Файл ложится в `data/lighthouse.json` (сводка — в `manifest.json`, раздел
+`lighthouse`). Без `--lighthouse` или без `--url=` поведение снимка прежнее:
+при `--lighthouse` без URL выводится предупреждение, файла нет; ошибка замера
+— предупреждение, снимок собирается дальше.
+
+`make-report.php` читает `data/lighthouse.json` и добавляет в `report.html`
+отдельный блок «Скорость (лабораторный замер)» после плана работ: URL, дата,
+устройство, версия Lighthouse, число удачных и неудачных прогонов, оценки
+категорий и FCP/LCP/TBT/CLS. Пороги: LCP ≤2500 мс — норма, >2500 и ≤4000 —
+внимание, >4000 — плохо; CLS ≤0.1 — норма, >0.1 и ≤0.25 — внимание, >0.25 —
+плохо; TBT для mobile ≤200 мс — норма, >200 и ≤600 — внимание, >600 — плохо;
+для desktop TBT показывается справочно, без вердикта. В блоке напечатано
+предупреждение о лабораторном замере.
+
+Баллы и метрики Lighthouse не входят в `summary.checks` (87), оценку 48/100,
+находки, штрафы, реестр и `compare-reports.php`: провайдер
+`report/checks-lighthouse.php` возвращает пустой список и нужен только для
+полноты реестра доменов. Без `data/lighthouse.json` в отчёте нет ни блока, ни
+его CSS, ни пункта оглавления, ни лишних `no_data`. Битый или неполный JSON
+отчёт не валит — в блоке выводится причина («Замер не разобран: …»). Данные
+замера также лежат в `findings.json` в разделе `lighthouse`; `report.html`
+остаётся без JS, CDN и внешних стилей. `--desktop` и `mobile` не смешиваются:
+у каждого замера свой `device` и своя медиана.
+
 ## Как снимается схема БД
 
 1. Креды читаются из `bitrix/.settings.php` (`connections.value.default`),
@@ -670,7 +742,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-227 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+249 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -702,7 +774,7 @@ php tools/bitrix/tests/smoke.php
 сертификата) и без него; карточка находки — домен, рекомендация, последствие,
 трудозатраты,
 перепроверка; причина у `no_data` и `not_checked`; провайдеры проверок — реестр
-из 16 доменов, файлы и функции, общий формат описаний, домены без данных дают
+из 17 доменов, файлы и функции, общий формат описаний, домены без данных дают
 `no_data`, ручные пункты на месте, магазин без модулей даёт одну строку
 `not_applicable`, магазин с данными — заказы, неоплаченные, оплата, доставка,
 пустой каталог, товары без цены и просроченный обмен с 1С, чистая витрина
@@ -715,7 +787,7 @@ php tools/bitrix/tests/smoke.php
 ручных пунктов, статусы из карты, игнорирование неизвестных id, CSV с BOM и
 CRLF, Markdown с двумя разделами, разбор `--statuses` из строки и файла,
 отказ на битом JSON; новые проверки 16.12.2026 — guard `PHP_SAPI !== 'cli'`
-во всех шести инструментах, полный набор `scripts/pack-web.php` и подключение в
+во всех семи инструментах (включая `check-lighthouse.php`), полный набор `scripts/pack-web.php` и подключение в
 чистом процессе, плейсхолдеры сканера секретов по значению (реальный пароль с
 `test` внутри — находка), CSV-инъекция в реестре (`=cmd` → `'=cmd`), инвариант
 `warning`/`critical` без находки, разбор TLS из `OpenSSLCertificate` и причина
@@ -730,7 +802,18 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
 строк, CSS иконок и печати, `no_data`/`not_checked` не «норма», покрытие и
 топ-3, группы `effort` и «Быстрые победы», «Что уже сделано хорошо», блок
 риска на каждой находке, иконки и полосы доменов, команда реестра и глоссарий
-≥12 терминов, порядок разделов. Код выхода `0` — всё прошло.
+≥12 терминов, порядок разделов; Lighthouse — разбор JSON и подсказки по ошибкам
+(нет `lighthouse`/Chrome, адрес недоступен), медиана по `performance`, 3
+прогона mobile и отдельный desktop, частичный и полный отказ прогонов, 1–9
+прогонов, отказ не-http(s) адреса, таймаут зависшего прогона,
+`make-snapshot.php --lighthouse --url=` с фейковым `lighthouse` в PATH
+(`data/lighthouse.json`, `manifest.json`, `findings.json`, `report.html`), без
+`--url=` — предупреждение, без флага — прежнее поведение; отчёт на копии
+эталона — без файла 87 проверок/48/16 находок без блока и CSS, mobile-блок
+(URL, дата, устройство, версия, прогоны, оценки, метрики, TOC), без JS/CDN,
+пороги LCP 2500/4000, CLS 0.1/0.25, TBT 200/600, desktop TBT справочно, битый
+и неполный JSON не валят отчёт, `compare-reports.php` без ложных дельт.
+Код выхода `0` — всё прошло.
 
 ## Проверка в CI
 
@@ -758,6 +841,13 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
   снимается отдельно и только при сборке с `--url=`; без него эти восемь
   проверок честно дают `no_data`. В отчёте они перечислены в разделе «Ручной
   чек-лист» (18 пунктов) и блоке «Не проверялось».
+- Лабораторный замер Lighthouse (`check-lighthouse.php`, `--lighthouse`) —
+  только CLI и только при установленных Node.js 22+, Chrome и `lighthouse` в
+  PATH: в веб-набор и `elv-audit.php` он не входит, а его баллы и метрики не
+  входят в оценку, `summary.checks`, находки, реестр и `compare-reports.php`.
+  Живой прогон на Windows не проверялся (в PATH нет `lighthouse`); парсер,
+  медиана, таймаут, `--lighthouse` и блок отчёта проверены фикстурами и
+  фейковым `lighthouse` в smoke.
 - На Windows запасной путь внутри страницы включён всегда: `stream_select()`
   с каналами `proc_open` там не работает, поэтому отдельный PHP CLI не
   запускается, даже если `proc_open` разрешён.
