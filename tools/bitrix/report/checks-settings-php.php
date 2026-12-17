@@ -68,6 +68,7 @@ function elv_report_checks_settings_php(array $ctx): array
                 'evidence' => 'cookies.secure = false, update_use_https = Y',
                 'recommendation' => 'Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.',
                 'recheck' => 'Ответ сервера: Set-Cookie с Secure',
+                'effect' => 'Cookie сессии могут уйти по незащищённому HTTP и быть перехвачены: сессия администратора или пользователя окажется под угрозой.',
             ],
         ];
         $remote = false;
@@ -89,6 +90,7 @@ function elv_report_checks_settings_php(array $ctx): array
                 'evidence' => 'host = remote',
                 'recommendation' => 'Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.',
                 'recheck' => 'Замер TTFB и время запросов',
+                'effect' => 'Каждый запрос к базе идёт по сети: страницы отвечают медленнее, а обрыв канала между серверами делает сайт недоступным.',
             ],
         ];
     }

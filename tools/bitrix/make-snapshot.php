@@ -79,6 +79,7 @@ function elv_snapshot_usage(): void
                         [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
                         [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
                         [--url=https://site.example/] [--skip-external]
+                        [--web-php=/path/to/web-php.json]
 
   --docroot=        корень сайта (где лежит bitrix/), обязателен
   --out=            путь к архиву вне DOCUMENT_ROOT; по умолчанию системный tmp
@@ -86,6 +87,8 @@ function elv_snapshot_usage(): void
   --skip-db         не снимать DDL (не рекомендуется)
   --skip-meta       не собирать bitrix_metadata.json (не рекомендуется)
   --skip-runtime    не собирать data/runtime.json (настройки, агенты, события)
+  --web-php=        JSON с разделом php, собранным веб-процессом (elv-audit.php):
+                    подмешивается в data/runtime.json вместо CLI-значений
   --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
                     пути, TTFB → data/external.json; без него проверка пропускается
   --skip-external   не выполнять внешнюю проверку, даже если --url= указан
@@ -95,6 +98,46 @@ function elv_snapshot_usage(): void
   --max-file-bytes  лимит размера одного файла кода (по умолчанию 2 МБ)
 
 TXT);
+}
+
+/**
+ * Читает раздел php, собранный веб-процессом (--web-php=). Некорректный
+ * файл или CLI-данные игнорируются: лучше no_data, чем подмена веб-настроек.
+ *
+ * @return array<string,mixed>|null
+ */
+function elv_snapshot_read_web_php(?string $path): ?array
+{
+    if ($path === null || trim($path) === '' || !is_file($path)) {
+        return null;
+    }
+    $raw = @file_get_contents($path);
+    if ($raw === false || trim($raw) === '') {
+        return null;
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data) || empty($data['is_web']) || empty($data['sapi']) || empty($data['version'])) {
+        return null;
+    }
+
+    return $data;
+}
+
+/**
+ * Подмешивает раздел php веб-процесса в runtime перед записью.
+ *
+ * @param array<string,mixed> $runtime
+ * @param array<string,mixed>|null $webPhp
+ * @return array<string,mixed>
+ */
+function elv_snapshot_merge_web_php(array $runtime, ?array $webPhp): array
+{
+    if ($webPhp === null || empty($webPhp['is_web']) || empty($webPhp['sapi']) || empty($webPhp['version'])) {
+        return $runtime;
+    }
+    $runtime['php'] = $webPhp;
+
+    return $runtime;
 }
 
 function elv_snapshot_fail(string $message, int $code = 1): void
@@ -682,6 +725,7 @@ function elv_snapshot_main(array $argv): int
         'skip-runtime' => false,
         'skip-external' => false,
         'external-url' => null,
+        'web-php' => null,
         'no-report' => false,
         'no-secret-check' => false,
         'exclude' => [],
@@ -730,6 +774,10 @@ function elv_snapshot_main(array $argv): int
         }
         if (str_starts_with($arg, '--external-url=')) {
             $options['external-url'] = substr($arg, strlen('--external-url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--web-php=')) {
+            $options['web-php'] = substr($arg, strlen('--web-php='));
             continue;
         }
         if (str_starts_with($arg, '--out=')) {
@@ -867,6 +915,14 @@ function elv_snapshot_main(array $argv): int
                 $runtime = elv_bitrix_export_runtime($docroot);
             } catch (Throwable $e) {
                 throw new RuntimeException('Не удалось собрать настроечный слой: ' . $e->getMessage(), 0, $e);
+            }
+            if ($options['web-php'] !== null) {
+                $webPhp = elv_snapshot_read_web_php((string)$options['web-php']);
+                if ($webPhp === null) {
+                    $warnings[] = 'веб-раздел php не подмешан: --web-php не прочитан или не содержит веб-данных';
+                } else {
+                    $runtime = elv_snapshot_merge_web_php($runtime, $webPhp);
+                }
             }
             elv_snapshot_mkdir($payload . '/data');
             $runtimeJson = json_encode(

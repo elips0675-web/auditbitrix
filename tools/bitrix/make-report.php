@@ -53,6 +53,13 @@ function elv_report_usage(): void
   --registry-csv=ФАЙЛ  реестр работ в CSV (Excel: BOM, разделитель «;», CRLF)
   --registry-md=ФАЙЛ   реестр работ в Markdown
   --statuses=JSON      статусы находок: JSON-карта id→open|fixed|accepted или путь к JSON-файлу
+  --csv-dir=КАТАЛОГ   пакет из 6 CSV (summary, findings, checks, manual, deps, domains);
+                       относительный путь считается от каталога report.html
+
+Рядом с report.html отчёт пишет report.doc (HTML-копия для Word с BOM и MIME
+Word.Document) и report-editor.html (правка статусов вне аудит-артефакта);
+сам report.html остаётся без JS. В подвале report.html — ссылки на
+существующие файлы (Word, PDF, JSON, пакет CSV, редактор статусов).
 
 Отчёт не меняет проект: только читает файлы снимка и пишет артефакты.
 
@@ -401,6 +408,7 @@ final class ElvReportBuilder
             return;
         }
         [$effect, $effort] = elv_report_advice($group, $severity);
+        $effectText = trim((string)($finding['effect'] ?? ''));
         $this->findings[] = [
             'id' => $id,
             'domain' => $domain,
@@ -410,7 +418,7 @@ final class ElvReportBuilder
             'object' => $finding['object'] ?? '',
             'evidence' => $finding['evidence'] ?? ($label . ': ' . $display),
             'recommendation' => $finding['recommendation'],
-            'effect' => $finding['effect'] ?? $effect,
+            'effect' => $effectText !== '' ? $effectText : $effect,
             'effort' => $finding['effort'] ?? $effort,
             'recheck' => $finding['recheck'],
         ];
@@ -899,32 +907,78 @@ function elv_report_registry_parse_statuses(?string $raw): array
 }
 
 /**
+ * Нормализует карту статусов: готовый массив или сырой JSON/путь из --statuses.
+ *
+ * @return array<string,string>
+ */
+function elv_report_normalize_statuses(mixed $statuses): array
+{
+    if ($statuses === null || $statuses === '' || $statuses === []) {
+        return [];
+    }
+    if (is_string($statuses)) {
+        return elv_report_registry_parse_statuses($statuses);
+    }
+    if (!is_array($statuses)) {
+        return [];
+    }
+    $allowed = elv_report_registry_statuses();
+    $map = [];
+    foreach ($statuses as $id => $status) {
+        if (is_string($id) && is_string($status) && isset($allowed[$status])) {
+            $map[$id] = $status;
+        }
+    }
+
+    return $map;
+}
+
+/**
+ * Значение для CSV: экранирование кавычек/разделителя и защита от формул.
+ */
+function elv_report_csv_escape(string $value): string
+{
+    $value = str_replace(["\r\n", "\r"], "\n", $value);
+    // CSV-инъекция: значения из снимка (пути, строки robots) с такими
+    // начальными символами Excel выполнит как формулу.
+    if ($value !== '' && strpbrk($value[0], "=+-@\t") !== false) {
+        $value = "'" . $value;
+    }
+    if (strpbrk($value, ";\n\"") !== false) {
+        return '"' . str_replace('"', '""', $value) . '"';
+    }
+    return $value;
+}
+
+/**
+ * CSV-документ для Excel: UTF-8 BOM, разделитель «;», переводы строк CRLF.
+ *
+ * @param list<string> $header
+ * @param list<list<string|int|null>> $rows
+ */
+function elv_report_csv_document(array $header, array $rows): string
+{
+    $lines = [implode(';', array_map('elv_report_csv_escape', $header))];
+    foreach ($rows as $row) {
+        $lines[] = implode(';', array_map(
+            static fn(mixed $cell): string => elv_report_csv_escape((string)($cell ?? '')),
+            $row
+        ));
+    }
+
+    return "\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n";
+}
+
+/**
  * CSV реестра для Excel: UTF-8 BOM, разделитель «;», переводы строк CRLF.
  *
  * @param array<int,array<string,string|int>> $rows
  */
 function elv_report_registry_csv(array $rows): string
 {
-    $escape = static function (string $value): string {
-        $value = str_replace(["\r\n", "\r"], "\n", $value);
-        // CSV-инъекция: значения из снимка (пути, строки robots) с такими
-        // начальными символами Excel выполнит как формулу.
-        if ($value !== '' && strpbrk($value[0], "=+-@\t") !== false) {
-            $value = "'" . $value;
-        }
-        if (strpbrk($value, ";\n\"") !== false) {
-            return '"' . str_replace('"', '""', $value) . '"';
-        }
-        return $value;
-    };
-
-    $lines = [];
-    $lines[] = implode(';', array_map($escape, [
-        '№', 'Раздел', 'id', 'Проблема', 'Где', 'Блок', 'Критичность',
-        'Рекомендация / норма', 'Последствие / почему', 'Трудозатраты', 'Как перепроверить', 'Статус',
-    ]));
+    $data = [];
     foreach ($rows as $row) {
-        $lines[] = implode(';', array_map($escape, [
+        $data[] = [
             (string)$row['n'],
             (string)$row['section_label'],
             (string)$row['id'],
@@ -937,10 +991,152 @@ function elv_report_registry_csv(array $rows): string
             (string)$row['effort'],
             (string)$row['recheck'],
             (string)$row['status_label'],
-        ]));
+        ];
     }
 
-    return "\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n";
+    return elv_report_csv_document([
+        '№', 'Раздел', 'id', 'Проблема', 'Где', 'Блок', 'Критичность',
+        'Рекомендация / норма', 'Последствие / почему', 'Трудозатраты', 'Как перепроверить', 'Статус',
+    ], $data);
+}
+
+/**
+ * Пакет CSV отчёта: summary, findings, checks, manual, deps, domains.
+ * Формат тот же, что у реестра: BOM, «;», CRLF, защита от формул.
+ *
+ * @param array<string,mixed> $report
+ * @return array<string,string> имя файла => содержимое
+ */
+function elv_report_csv_package(array $report): array
+{
+    $sum = is_array($report['summary'] ?? null) ? $report['summary'] : [];
+    $snap = is_array($report['snapshot'] ?? null) ? $report['snapshot'] : [];
+    $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+
+    $summaryRows = [];
+    foreach (['score', 'penalty', 'critical', 'warning', 'info', 'checks', 'checks_ok'] as $key) {
+        $summaryRows[] = [$key, (string)($sum[$key] ?? 0)];
+    }
+    foreach ([
+        'checked', 'total', 'critical', 'warning', 'info', 'pass',
+        'no_data', 'not_checked', 'not_applicable',
+    ] as $key) {
+        $summaryRows[] = ['coverage_' . $key, (string)($cov[$key] ?? 0)];
+    }
+    foreach ([
+        'format', 'collected_at', 'docroot', 'bitrix_version', 'php_version',
+        'files', 'code_bytes', 'db_tables', 'db_schema', 'active_template',
+    ] as $key) {
+        $summaryRows[] = ['snapshot_' . $key, (string)($snap[$key] ?? '')];
+    }
+
+    $findingsRows = [];
+    foreach (($report['findings'] ?? []) as $finding) {
+        if (!is_array($finding)) {
+            continue;
+        }
+        $findingsRows[] = [
+            (string)($finding['id'] ?? ''),
+            (string)($finding['domain'] ?? ''),
+            (string)($finding['severity'] ?? ''),
+            (string)($finding['title'] ?? ''),
+            (string)($finding['object'] ?? ''),
+            (string)($finding['evidence'] ?? ''),
+            (string)($finding['recommendation'] ?? ''),
+            (string)($finding['effect'] ?? ''),
+            (string)($finding['effort'] ?? ''),
+            (string)($finding['recheck'] ?? ''),
+        ];
+    }
+
+    $checksRows = [];
+    foreach (($report['checks'] ?? []) as $check) {
+        if (!is_array($check)) {
+            continue;
+        }
+        $checksRows[] = [
+            (string)($check['id'] ?? ''),
+            (string)($check['group'] ?? ''),
+            (string)($check['label'] ?? ''),
+            (string)($check['value'] ?? ''),
+            (string)($check['status'] ?? ''),
+            (string)($check['severity'] ?? ''),
+            (string)($check['reason'] ?? ''),
+        ];
+    }
+
+    $manualRows = [];
+    foreach (($report['manual']['items'] ?? []) as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $manualRows[] = [
+            (string)($item['id'] ?? ''),
+            (string)($item['layer'] ?? ''),
+            (string)($item['item'] ?? ''),
+            (string)($item['where'] ?? ''),
+            (string)($item['expect'] ?? ''),
+            (string)($item['status'] ?? ''),
+            (string)($item['why'] ?? ''),
+        ];
+    }
+
+    $depsRows = [];
+    foreach (($report['dependencies'] ?? []) as $dep) {
+        if (!is_array($dep)) {
+            continue;
+        }
+        $depsRows[] = [
+            (string)($dep['name'] ?? ''),
+            (string)($dep['agents'] ?? 0),
+            (string)($dep['events_to'] ?? 0),
+            (string)($dep['events_from'] ?? 0),
+            (string)($dep['options'] ?? 0),
+            (string)($dep['total'] ?? 0),
+        ];
+    }
+
+    $domainsRows = [];
+    foreach (($report['domains'] ?? []) as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $domainsRows[] = [
+            (string)($row['domain'] ?? ''),
+            (string)($row['label'] ?? ''),
+            (string)($row['checks'] ?? 0),
+            (string)($row['checked'] ?? 0),
+            (string)($row['pass'] ?? 0),
+            (string)($row['no_data'] ?? 0),
+            (string)($row['not_checked'] ?? 0),
+            (string)($row['not_applicable'] ?? 0),
+            (string)($row['critical'] ?? 0),
+            (string)($row['warning'] ?? 0),
+            (string)($row['info'] ?? 0),
+            $row['score'] === null ? '' : (string)(int)$row['score'],
+        ];
+    }
+
+    return [
+        'summary.csv' => elv_report_csv_document(['metric', 'value'], $summaryRows),
+        'findings.csv' => elv_report_csv_document([
+            'id', 'domain', 'severity', 'title', 'object', 'evidence',
+            'recommendation', 'effect', 'effort', 'recheck',
+        ], $findingsRows),
+        'checks.csv' => elv_report_csv_document([
+            'id', 'group', 'label', 'value', 'status', 'severity', 'reason',
+        ], $checksRows),
+        'manual.csv' => elv_report_csv_document([
+            'id', 'layer', 'item', 'where', 'expect', 'status', 'why',
+        ], $manualRows),
+        'deps.csv' => elv_report_csv_document([
+            'module', 'agents', 'events_in', 'events_out', 'options', 'total',
+        ], $depsRows),
+        'domains.csv' => elv_report_csv_document([
+            'domain', 'label', 'checks', 'checked', 'pass', 'no_data',
+            'not_checked', 'not_applicable', 'critical', 'warning', 'info', 'score',
+        ], $domainsRows),
+    ];
 }
 
 function elv_report_registry_md_cell(string $value): string
@@ -1036,6 +1232,303 @@ function elv_report_registry_md(array $rows, array $report): string
     $out[] = '';
 
     return implode("\n", $out);
+}
+
+/**
+ * Нормализует путь к виду `c:/a/b` без хвостового слэша.
+ */
+function elv_report_normalize_path(string $path): string
+{
+    $path = str_replace('\\', '/', $path);
+    $drive = '';
+    if (preg_match('#^([A-Za-z]:)(/.*)?$#', $path, $m)) {
+        $drive = strtolower($m[1]);
+        $path = $m[2] ?? '/';
+    } elseif (str_starts_with($path, '//')) {
+        $drive = '//';
+        $path = substr($path, 2);
+    }
+    $parts = [];
+    foreach (explode('/', $path) as $part) {
+        if ($part === '' || $part === '.') {
+            continue;
+        }
+        if ($part === '..') {
+            array_pop($parts);
+            continue;
+        }
+        $parts[] = $part;
+    }
+
+    return $drive . '/' . implode('/', $parts);
+}
+
+/**
+ * Относительный href из каталога $fromDir к файлу $toPath (для подвала отчёта).
+ */
+function elv_report_relative_href(string $fromDir, string $toPath): string
+{
+    $fromParts = explode('/', trim(elv_report_normalize_path($fromDir), '/'));
+    $toParts = explode('/', trim(elv_report_normalize_path($toPath), '/'));
+    if (($fromParts[0] ?? '') !== ($toParts[0] ?? '')) {
+        return elv_report_normalize_path($toPath);
+    }
+    $common = 0;
+    $max = min(count($fromParts), count($toParts));
+    while ($common < $max && strcasecmp($fromParts[$common], $toParts[$common]) === 0) {
+        $common++;
+        if ($common === count($fromParts)) {
+            break;
+        }
+    }
+    $up = count($fromParts) - $common;
+    $rest = array_slice($toParts, $common);
+    $rel = str_repeat('../', max(0, $up)) . implode('/', $rest);
+
+    return $rel === '' ? '.' : $rel;
+}
+
+/**
+ * HTML-копия отчёта для Word: MIME/ProgId и UTF-8 BOM.
+ */
+function elv_report_doc_html(string $html): string
+{
+    $meta = '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">' . "\n"
+        . '<meta name="ProgId" content="Word.Document">' . "\n"
+        . '<meta name="Generator" content="Microsoft Word 15">' . "\n";
+    $withMeta = preg_replace(
+        '/<meta\s+charset="utf-8"\s*>/i',
+        '<meta charset="utf-8">' . "\n" . $meta,
+        $html,
+        1
+    );
+
+    return "\xEF\xBB\xBF" . ($withMeta ?? $html);
+}
+
+/**
+ * Команда пересборки отчёта со статусами для редактора.
+ */
+function elv_report_rebuild_command(string $snapshotDir): string
+{
+    $dir = str_replace('\\', '/', $snapshotDir);
+    $arg = preg_match('/\s/u', $dir) === 1 ? '"' . $dir . '"' : $dir;
+
+    return 'php make-report.php --snapshot=' . $arg . ' --statuses=statuses.json';
+}
+
+/**
+ * report-editor.html — компаньон для правки статусов вне аудит-артефакта.
+ * Самостоятельный файл с инлайн-CSS/JS, работает по file://; JSON встроен.
+ *
+ * @param array<string,mixed> $report
+ * @param array<string,string> $statuses
+ */
+function elv_report_editor_html(array $report, array $statuses, string $command): string
+{
+    $findings = [];
+    foreach (($report['findings'] ?? []) as $finding) {
+        if (!is_array($finding) || (string)($finding['id'] ?? '') === '') {
+            continue;
+        }
+        $findings[] = [
+            'id' => (string)$finding['id'],
+            'severity' => (string)($finding['severity'] ?? 'info'),
+            'domain' => (string)($finding['domain'] ?? ''),
+            'title' => (string)($finding['title'] ?? ''),
+            'object' => (string)($finding['object'] ?? ''),
+            'recommendation' => (string)($finding['recommendation'] ?? ''),
+        ];
+    }
+    $data = [
+        'findings' => $findings,
+        // Пустая карта должна стать {}, а не [] — формат statuses.json
+        // плоский объект id → статус.
+        'statuses' => (object)$statuses,
+        'statusLabels' => elv_report_registry_statuses(),
+        'command' => $command,
+    ];
+    $json = json_encode(
+        $data,
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false) {
+        $json = '{"findings":[],"statuses":{},"statusLabels":{},"command":""}';
+    }
+
+    $css = <<<'CSS'
+:root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 18px 48px}
+h1{margin:0 0 8px;font-size:26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 16px}
+.formula{color:var(--muted);font-size:13px;margin:8px 0}
+code{background:#f4f6f9;border:1px solid #e6ebf1;border-radius:5px;padding:1px 5px;font:13px/1.4 Consolas,Menlo,monospace;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{background:#f7f9fb;color:var(--muted);font-weight:600}
+select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:14px/1.4 inherit;background:#fff;color:var(--ink)}
+input[type=text]{min-width:180px}
+.sev-critical{color:#b42318;font-weight:600}.sev-warning{color:#b54708;font-weight:600}.sev-info{color:#475467}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font:14px/1.4 inherit;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+pre{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:12px/1.45 Consolas,Menlo,monospace}
+.ok{color:#1c7c46}
+CSS;
+
+    $js = <<<'JS'
+(function () {
+  var DATA = JSON.parse(document.getElementById('editor-data').textContent);
+  var STORE_KEY = 'elv-statuses-' + ((DATA.findings[0] && DATA.findings[0].id) || 'x');
+  var state = {};
+  var comments = {};
+  Object.keys(DATA.statuses || {}).forEach(function (id) { state[id] = DATA.statuses[id]; });
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      if (saved.statuses && typeof saved.statuses === 'object') {
+        Object.keys(saved.statuses).forEach(function (id) { state[id] = saved.statuses[id]; });
+      }
+      if (saved.comments && typeof saved.comments === 'object') {
+        Object.keys(saved.comments).forEach(function (id) { comments[id] = saved.comments[id]; });
+      }
+    }
+  } catch (e) {}
+  function saveDraft() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ statuses: state, comments: comments })); } catch (e) {}
+  }
+  function flatStatuses() {
+    var out = {};
+    DATA.findings.forEach(function (f) { out[f.id] = state[f.id] || 'open'; });
+    return out;
+  }
+  function updatePreview() {
+    document.getElementById('preview').textContent = JSON.stringify(flatStatuses(), null, 2);
+  }
+  var tbody = document.querySelector('#tbl tbody');
+  if (!DATA.findings.length) {
+    var empty = document.createElement('tr');
+    var emptyCell = document.createElement('td');
+    emptyCell.colSpan = 5;
+    emptyCell.textContent = 'Находок нет: все проверки в норме.';
+    empty.appendChild(emptyCell);
+    tbody.appendChild(empty);
+  }
+  DATA.findings.forEach(function (f) {
+    var tr = document.createElement('tr');
+    var tdId = document.createElement('td');
+    var code = document.createElement('code');
+    code.textContent = f.id;
+    tdId.appendChild(code);
+    tr.appendChild(tdId);
+    var tdSev = document.createElement('td');
+    tdSev.className = 'sev-' + f.severity;
+    tdSev.textContent = f.severity;
+    tr.appendChild(tdSev);
+    var tdTitle = document.createElement('td');
+    var strong = document.createElement('strong');
+    strong.textContent = f.title;
+    tdTitle.appendChild(strong);
+    if (f.object) {
+      var obj = document.createElement('div');
+      obj.className = 'formula';
+      obj.textContent = f.object;
+      tdTitle.appendChild(obj);
+    }
+    tr.appendChild(tdTitle);
+    var tdStatus = document.createElement('td');
+    var select = document.createElement('select');
+    select.setAttribute('data-id', f.id);
+    ['open', 'fixed', 'accepted'].forEach(function (st) {
+      var opt = document.createElement('option');
+      opt.value = st;
+      opt.textContent = (DATA.statusLabels && DATA.statusLabels[st]) || st;
+      select.appendChild(opt);
+    });
+    select.value = state[f.id] || 'open';
+    select.addEventListener('change', function () {
+      state[f.id] = select.value;
+      saveDraft();
+      updatePreview();
+    });
+    tdStatus.appendChild(select);
+    tr.appendChild(tdStatus);
+    var tdComment = document.createElement('td');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.setAttribute('data-id', f.id);
+    input.placeholder = 'Комментарий (только черновик)';
+    input.value = comments[f.id] || '';
+    input.addEventListener('input', function () {
+      comments[f.id] = input.value;
+      saveDraft();
+    });
+    tdComment.appendChild(input);
+    tr.appendChild(tdComment);
+    tbody.appendChild(tr);
+  });
+  updatePreview();
+  document.getElementById('export').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(flatStatuses(), null, 2) + '\n'], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'statuses.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    location.reload();
+  });
+  document.getElementById('copy-command').addEventListener('click', function () {
+    var text = DATA.command || '';
+    var note = document.getElementById('copy-note');
+    function done() { if (note) { note.textContent = 'Команда скопирована'; } }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  });
+})();
+JS;
+
+    $h = 'elv_report_h';
+    $out = [];
+    $out[] = '<!doctype html><html lang="ru"><head><meta charset="utf-8">';
+    $out[] = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+    $out[] = '<meta name="robots" content="noindex, nofollow">';
+    $out[] = '<title>Редактор статусов находок — отчёт по снимку</title>';
+    $out[] = '<style>' . $css . '</style></head><body><div class="wrap">';
+    $out[] = '<h1>Редактор статусов находок</h1>';
+    $out[] = '<div class="card"><p class="formula">Этот файл — рабочий компаньон отчёта: сам <code>report.html</code> остаётся неизменяемым аудит-артефактом без JS. '
+        . 'Выберите статус каждой находки и скачайте <code>statuses.json</code> (плоская карта <code>id → open|fixed|accepted</code>), '
+        . 'затем передайте его в <code>make-report.php --statuses=</code>. Комментарии хранятся только в черновике localStorage и в <code>statuses.json</code> не попадают.</p>';
+    $out[] = '<p class="formula">Команда пересборки: <code id="command">' . $h($command) . '</code></p>';
+    $out[] = '<div class="toolbar"><button type="button" class="primary" id="export">Скачать statuses.json</button>'
+        . '<button type="button" id="copy-command">Скопировать команду</button>'
+        . '<button type="button" id="reset">Сбросить черновик</button>'
+        . '<span class="formula ok" id="copy-note"></span></div></div>';
+    $out[] = '<div class="card"><table id="tbl"><thead><tr><th>ID</th><th>Критичность</th><th>Находка</th><th>Статус</th><th>Комментарий</th></tr></thead><tbody></tbody></table></div>';
+    $out[] = '<div class="card"><h2>statuses.json</h2><p class="formula">Предпросмотр файла, который скачается кнопкой выше:</p><pre id="preview"></pre></div>';
+    $out[] = '<script type="application/json" id="editor-data">' . $json . '</script>';
+    $out[] = '<script>' . "\n" . $js . "\n" . '</script>';
+    $out[] = '</div></body></html>';
+
+    return implode("\n", $out) . "\n";
 }
 
 function elv_report_count_files(string $dir): int
@@ -1193,7 +1686,17 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     }
     $score = max(0, 100 - $penalty);
     $checksOk = 0;
-    $coverage = ['checked' => 0, 'total' => count($b->checks), 'no_data' => 0, 'not_checked' => 0, 'not_applicable' => 0];
+    $coverage = [
+        'checked' => 0,
+        'total' => count($b->checks),
+        'critical' => 0,
+        'warning' => 0,
+        'info' => 0,
+        'pass' => 0,
+        'no_data' => 0,
+        'not_checked' => 0,
+        'not_applicable' => 0,
+    ];
     $domains = [];
     foreach ($b->checks as $check) {
         $status = (string)($check['status'] ?? '');
@@ -1205,21 +1708,27 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
                 'label' => $domainLabel,
                 'checks' => 0,
                 'checked' => 0,
+                'pass' => 0,
                 'no_data' => 0,
                 'not_checked' => 0,
                 'not_applicable' => 0,
                 'critical' => 0,
                 'warning' => 0,
                 'info' => 0,
-                'score' => 100,
+                'score' => null,
             ];
         }
         $domains[$domainKey]['checks']++;
         if ($status === 'pass') {
             $checksOk++;
+            $domains[$domainKey]['pass']++;
+        }
+        if (isset($coverage[$status]) && in_array($status, [
+            'critical', 'warning', 'info', 'pass', 'no_data', 'not_checked', 'not_applicable',
+        ], true)) {
+            $coverage[$status]++;
         }
         if (in_array($status, ['no_data', 'not_checked', 'not_applicable'], true)) {
-            $coverage[$status]++;
             $domains[$domainKey][$status]++;
         } else {
             $coverage['checked']++;
@@ -1237,6 +1746,11 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         }
     }
     foreach ($domains as &$domainRow) {
+        if ((int)$domainRow['checked'] === 0) {
+            // Непроверенный домен не «зелёный»: балла у него нет.
+            $domainRow['score'] = null;
+            continue;
+        }
         $domainPenalty = 0;
         foreach (ELV_REPORT_PENALTY as $severity => $weight) {
             $domainPenalty += ($domainRow[$severity] ?? 0) * $weight;
@@ -1346,10 +1860,14 @@ function elv_report_ai_summary(array $report): string
 
 /**
  * @param array<string,mixed> $report
+ * @param array<string,string> $statuses id находки => open|fixed|accepted
+ * @param list<array{href:string,label:string,download?:bool}> $links ссылки на артефакты для подвала
  */
-function elv_report_render_html(array $report): string
+function elv_report_render_html(array $report, array $statuses = [], array $links = []): string
 {
     $h = 'elv_report_h';
+    $statuses = elv_report_normalize_statuses($statuses);
+    $statusLabels = elv_report_registry_statuses();
     $snap = $report['snapshot'];
     $sum = $report['summary'];
     $findings = $report['findings'];
@@ -1361,6 +1879,17 @@ function elv_report_render_html(array $report): string
         $order = ['critical' => 0, 'warning' => 1, 'info' => 2];
         return ($order[$a['severity']] ?? 9) <=> ($order[$b['severity']] ?? 9);
     });
+    $hasStatuses = $statuses !== [];
+    $statusCounts = ['open' => 0, 'fixed' => 0, 'accepted' => 0];
+    if ($hasStatuses) {
+        foreach ($findings as $finding) {
+            $st = $statuses[(string)($finding['id'] ?? '')] ?? 'open';
+            if (!isset($statusLabels[$st])) {
+                $st = 'open';
+            }
+            $statusCounts[$st]++;
+        }
+    }
 
     $groups = [];
     foreach ($checks as $check) {
@@ -1378,9 +1907,10 @@ h1{margin:0 0 8px;font-size:30px;line-height:1.2}
 .lede{margin:0;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
 .chips li{border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;color:var(--muted);background:#fbfcfe}
-nav.toc{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0 22px;font-size:14px}
+nav.toc{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;margin:18px 0 22px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line);font-size:14px}
 nav.toc a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent}
 nav.toc a:hover{border-color:currentColor}
+section,.finding,.full-report{scroll-margin-top:64px}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 26px;margin:0 0 18px}
 section h2{margin:0 0 14px;font-size:20px}
 .summary{display:flex;flex-wrap:wrap;gap:26px;align-items:center}
@@ -1402,6 +1932,18 @@ section h2{margin:0 0 14px;font-size:20px}
 .finding.sev-warning{border-left-color:var(--warn)}
 .finding.sev-info{border-left-color:#98a2b3}
 .finding h3{margin:0 0 10px;font-size:17px}
+.finding-id{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px;white-space:nowrap}
+.finding.status-fixed{border-left-color:var(--ok);background:#fbfefc}
+.finding.status-accepted{border-left-color:#7a869a;background:#fbfcfd}
+.reg-status{display:inline-block;margin:0 8px 0 0;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);vertical-align:middle}
+.reg-status.reg-open{background:#fff8ee;color:var(--warn);border-color:#f5d6a8}
+.reg-status.reg-fixed{background:#f2faf5;color:var(--ok);border-color:#c7e3d2}
+.reg-status.reg-accepted{background:#f7f9fb;color:#475467;border-color:#d7dde5}
+.full-report{margin:16px 0 0;padding:14px 16px;border:1px solid #c9d8ea;border-radius:10px;background:#f7fbff}
+.full-report h3{margin:0 0 8px;font-size:15px}
+.full-report ol{margin:0;padding-left:1.4em}
+.full-report li{margin:5px 0;font-size:14px}
+.full-report .warn-note{margin:10px 0 0;padding:8px 10px;border-left:4px solid var(--warn);background:#fff8ee;border-radius:0 6px 6px 0;font-size:13px}
 .badge{display:inline-block;margin-right:8px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;vertical-align:middle}
 .badge.sev-critical,.sev-critical .badge{background:#fff4f3;color:var(--crit);border:1px solid #f3c2bd}
 .badge.sev-warning,.sev-warning .badge{background:#fff8ee;color:var(--warn);border:1px solid #f5d6a8}
@@ -1492,11 +2034,12 @@ footer p{margin:0 0 8px}
 .effort.big{border-color:#f3c2bd;color:var(--crit);background:#fff4f3}
 .dom-ico{display:inline-block;margin-right:6px;font-size:1.05em;vertical-align:-2px}
 .dom-bar{height:6px;width:90px;display:inline-block;vertical-align:middle;margin-right:6px}
-@media (max-width:720px){dl.meta{grid-template-columns:1fr}dl.meta dt{margin-top:8px}.summary{gap:16px}.glossary dl{grid-template-columns:1fr}}
+@media (max-width:720px){dl.meta{grid-template-columns:1fr}dl.meta dt{margin-top:8px}.summary{gap:16px}.glossary dl{grid-template-columns:1fr}nav.toc{gap:6px 10px;font-size:13px;padding:6px 8px}table{font-size:13px}}
 @media print{
 body{background:#fff}.wrap{max-width:none;padding:0}
 section,header.page-head{border-color:#ccc;break-inside:avoid}
-nav.toc{display:none}
+nav.toc{position:static;display:flex;flex-wrap:wrap;background:#fff;border:1px solid #ccc;border-radius:8px;padding:6px 10px;gap:6px 12px;font-size:12px;break-inside:avoid}
+nav.toc a{color:#000}
 details.group{break-inside:avoid}
 .badge,.counts li,.cov-detail span{background:#fff !important;color:#000 !important;border:1px solid #888 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .badge.sev-critical,td.st.critical{color:#b42318 !important;border-color:#b42318 !important}
@@ -1508,7 +2051,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 .finding.sev-critical{border-left-color:#b42318 !important}
 .finding.sev-warning{border-left-color:#b54708 !important}
 .finding.sev-info{border-left-color:#98a2b3 !important}
-.top3,.legend,.cov,.action-plan,.positives,.risk-callout{break-inside:avoid}
+.top3,.legend,.cov,.action-plan,.positives,.risk-callout,.full-report{break-inside:avoid}
 }
 CSS;
 
@@ -1566,16 +2109,30 @@ CSS;
     }
 
     // Сводка.
+    $critN = (int)$sum['critical'];
+    $warnN = (int)$sum['warning'];
+    $infoN = (int)$sum['info'];
+    $scoreFormula = '100 − 15×критично − 5×внимание − 1×к сведению = ' . $score;
+    $scoreCalc = 'max(0, 100 − 15×' . $critN . ' − 5×' . $warnN . ' − 1×' . $infoN . ') = max(0, 100 − '
+        . (15 * $critN) . ' − ' . (5 * $warnN) . ' − ' . $infoN . ') = ' . $score;
     $out[] = '<section id="summary"><h2>Сводка</h2><div class="summary">';
     $out[] = '<div class="score"><b>' . $score . '</b><small>из 100</small></div>';
     $out[] = '<div class="score-bar"><div class="bar"><span style="width:' . $score . '%"></span></div>';
-    $out[] = '<p class="formula">Проверок: ' . (int)$sum['checks'] . ', в норме: ' . (int)$sum['checks_ok'] . '. Штраф: ' . (int)$sum['penalty'] . '.</p></div></div>';
+    $out[] = '<p class="formula">Проверок: ' . (int)$sum['checks'] . ', в норме: ' . (int)$sum['checks_ok'] . '. Штраф: ' . (int)$sum['penalty'] . '.</p>';
+    $out[] = '<p class="formula score-formula">' . $h($scoreFormula) . '<br>' . $h($scoreCalc) . '</p></div></div>';
     $out[] = '<ul class="counts">';
-    $out[] = '<li class="c">критично: <b>' . (int)$sum['critical'] . '</b></li>';
-    $out[] = '<li class="w">внимание: <b>' . (int)$sum['warning'] . '</b></li>';
-    $out[] = '<li class="i">к сведению: <b>' . (int)$sum['info'] . '</b></li>';
+    $out[] = '<li class="c">критичных находок: <b>' . $critN . '</b></li>';
+    $out[] = '<li class="w">находок «внимание»: <b>' . $warnN . '</b></li>';
+    $out[] = '<li class="i">находок «к сведению»: <b>' . $infoN . '</b></li>';
     $out[] = '<li class="o">проверок в норме: <b>' . (int)$sum['checks_ok'] . '</b> из ' . (int)$sum['checks'] . '</li>';
     $out[] = '</ul>';
+    if ($hasStatuses) {
+        $out[] = '<ul class="counts status-counts">';
+        $out[] = '<li>открыто находок: <b>' . $statusCounts['open'] . '</b></li>';
+        $out[] = '<li class="o">исправлено находок: <b>' . $statusCounts['fixed'] . '</b></li>';
+        $out[] = '<li>принято находок: <b>' . $statusCounts['accepted'] . '</b></li>';
+        $out[] = '</ul>';
+    }
     $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
     $covTotal = (int)($cov['total'] ?? ($sum['checks'] ?? 0));
     $covChecked = (int)($cov['checked'] ?? 0);
@@ -1585,13 +2142,13 @@ CSS;
         . 'Остальные не считаются «нормой».</p>';
     $out[] = '<div class="bar"><span style="width:' . $covPct . '%"></span></div>';
     $out[] = '<div class="cov-detail">';
-    $out[] = '<span class="d-crit">✗ критично: <b>' . (int)$sum['critical'] . '</b></span>';
-    $out[] = '<span class="d-warn">⚠ внимание: <b>' . (int)$sum['warning'] . '</b></span>';
-    $out[] = '<span class="d-info">ℹ к сведению: <b>' . (int)$sum['info'] . '</b></span>';
-    $out[] = '<span class="d-ok">✓ в норме: <b>' . (int)$sum['checks_ok'] . '</b></span>';
-    $out[] = '<span class="d-nodata">? нет данных: <b>' . (int)($cov['no_data'] ?? 0) . '</b></span>';
-    $out[] = '<span class="d-notchk">○ не проверялось: <b>' . (int)($cov['not_checked'] ?? 0) . '</b></span>';
-    $out[] = '<span class="d-na">— не применимо: <b>' . (int)($cov['not_applicable'] ?? 0) . '</b></span>';
+    $out[] = '<span class="d-crit">✗ критично: <b>' . (int)($cov['critical'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-warn">⚠ внимание: <b>' . (int)($cov['warning'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-info">ℹ к сведению: <b>' . (int)($cov['info'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-ok">✓ в норме: <b>' . (int)($cov['pass'] ?? ($sum['checks_ok'] ?? 0)) . '</b> проверок</span>';
+    $out[] = '<span class="d-nodata">? нет данных: <b>' . (int)($cov['no_data'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-notchk">○ не проверялось: <b>' . (int)($cov['not_checked'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-na">— не применимо: <b>' . (int)($cov['not_applicable'] ?? 0) . '</b> проверок</span>';
     $out[] = '</div></div>';
     if ($findings !== []) {
         $out[] = '<div class="top3"><h3>Что чинить первым</h3><ol>';
@@ -1601,22 +2158,89 @@ CSS;
         }
         $out[] = '</ol></div>';
     }
+    $noDataChecks = [];
+    foreach ($checks as $check) {
+        if (($check['status'] ?? '') === 'no_data') {
+            $noDataChecks[] = $check;
+        }
+    }
+    if ($noDataChecks !== []) {
+        $fullActions = [
+            1 => [
+                'label' => 'Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes)',
+                'count' => 0,
+            ],
+            2 => [
+                'label' => 'Запустить сборку с <code>--url=</code> или <code>check-external.php --url=…</code> (внешний контур)',
+                'count' => 0,
+            ],
+            3 => [
+                'label' => 'Собрать PHP-настройки из веб-процесса через <code>elv-audit.php</code>',
+                'count' => 0,
+            ],
+            4 => [
+                'label' => 'Разобраться с датой сборки ядра (<code>SM_VERSION_DATE</code>)',
+                'count' => 0,
+            ],
+        ];
+        foreach ($noDataChecks as $check) {
+            $cid = (string)($check['id'] ?? '');
+            $action = 0;
+            if (str_starts_with($cid, 'http.')) {
+                $action = 2;
+            } elseif (in_array($cid, ['php.web_version', 'php.opcache', 'php.display_errors', 'php.session'], true)) {
+                $action = 3;
+            } elseif ($cid === 'core.age') {
+                $action = 4;
+            } elseif (str_starts_with($cid, 'tree.') || str_starts_with($cid, 'code.')
+                || str_starts_with($cid, 'db.') || $cid === 'core.hashes') {
+                $action = 1;
+            }
+            if ($action > 0) {
+                $fullActions[$action]['count']++;
+            }
+        }
+        $noDataTotal = count($noDataChecks);
+        $covered = array_sum(array_column($fullActions, 'count'));
+        $remaining = $noDataTotal - $covered;
+        $out[] = '<div class="full-report" id="full-report"><h3>Как получить полный отчёт</h3>';
+        $out[] = '<p class="formula">Проверок «нет данных»: ' . $noDataTotal
+            . '. Часть из них закрывают действия ниже:</p><ol>';
+        foreach ($fullActions as $action) {
+            if ($action['count'] <= 0) {
+                continue;
+            }
+            $out[] = '<li>' . $action['label'] . ' — <b>' . $action['count'] . '</b> проверок</li>';
+        }
+        $out[] = '</ol>';
+        if ($covered > 0) {
+            $out[] = '<p class="formula">Эти действия закрывают <b>' . $covered . ' из ' . $noDataTotal
+                . '</b> проверок «нет данных».'
+                . ($remaining > 0 ? ' Ещё ' . $remaining . ' — причина видна в разделе «Что проверялось».' : '')
+                . '</p>';
+        } else {
+            $out[] = '<p class="formula">Эти действия не закрывают текущие проверки «нет данных»: их причины видны в разделе «Что проверялось».</p>';
+        }
+        $out[] = '<p class="warn-note"><b>Важно:</b> статусы проверок не меняются, а после пересборки оценка может снизиться: '
+            . 'сейчас <code>no_data</code> не штрафует, а новые находки — штрафуют.</p></div>';
+    }
     $out[] = '<p class="formula">' . $h($report['notes'][0]) . '</p>';
     $domainRows = is_array($report['domains'] ?? null) ? $report['domains'] : [];
     if ($domainRows !== []) {
-        $out[] = '<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th>'
+        $out[] = '<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th><th>В норме</th>'
             . '<th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Покрытие</th><th>Балл</th></tr></thead><tbody>';
         foreach ($domainRows as $row) {
             $domChecks = (int)$row['checks'];
             $domChecked = (int)$row['checked'];
             $domPct = $domChecks > 0 ? (int)round($domChecked / $domChecks * 100) : 0;
+            $domScore = $row['score'] ?? null;
             $out[] = '<tr><td><span class="dom-ico">' . elv_report_group_icon((string)$row['label']) . '</span>'
                 . $h((string)$row['label']) . '</td><td>' . $domChecks . '</td><td>'
-                . $domChecked . '</td><td>' . (int)$row['no_data'] . '</td><td>'
+                . $domChecked . '</td><td>' . (int)($row['pass'] ?? 0) . '</td><td>' . (int)$row['no_data'] . '</td><td>'
                 . (int)$row['not_checked'] . '</td><td>' . (int)$row['not_applicable'] . '</td><td>'
                 . '<div class="bar dom-bar"><span style="width:' . $domPct . '%"></span></div>'
                 . $domChecked . ' из ' . $domChecks . '</td><td>'
-                . (int)$row['score'] . '</td></tr>';
+                . ($domScore === null ? '—' : (string)(int)$domScore) . '</td></tr>';
         }
         $out[] = '</tbody></table>';
     }
@@ -1638,10 +2262,23 @@ CSS;
     }
     foreach ($findings as $finding) {
         $severity = (string)$finding['severity'];
-        $out[] = '<article class="finding sev-' . $h($severity) . '">';
+        $findingId = (string)($finding['id'] ?? '');
+        $findingStatus = '';
+        if ($hasStatuses) {
+            $findingStatus = $statuses[$findingId] ?? 'open';
+            if (!isset($statusLabels[$findingStatus])) {
+                $findingStatus = 'open';
+            }
+        }
+        $articleClass = 'finding sev-' . $severity . ($findingStatus !== '' ? ' status-' . $findingStatus : '');
+        $out[] = '<article class="' . $h($articleClass) . '" id="finding-' . $h($findingId) . '">';
         $out[] = '<h3>' . elv_report_badge($severity) . elv_report_effort_badge((string)$finding['effort'])
-            . $h($finding['title']) . '</h3>';
+            . $h($finding['title']) . ' <span class="finding-id">[' . $h($findingId) . ']</span></h3>';
         $out[] = '<dl class="meta">';
+        if ($findingStatus !== '') {
+            $out[] = '<dt>Статус</dt><dd><span class="reg-status reg-' . $h($findingStatus) . '">'
+                . $h($statusLabels[$findingStatus]) . '</span></dd>';
+        }
         $out[] = '<dt>Домен</dt><dd>' . $h(elv_report_domain((string)$finding['group'])[1]) . '</dd>';
         if ($finding['object'] !== '') {
             $out[] = '<dt>Объект</dt><dd><code>' . $h($finding['object']) . '</code></dd>';
@@ -1761,6 +2398,20 @@ CSS;
     $out[] = '<p>data/findings.json — те же проверки и находки для машинной обработки.</p>';
     $out[] = '<p class="formula">💡 Нужен список задач для подрядчика? Сформируйте реестр работ: '
         . '<code>php make-report.php --snapshot=... --registry-csv=tasks.csv --registry-md=tasks.md</code></p>';
+    if ($links !== []) {
+        $linkItems = [];
+        foreach ($links as $link) {
+            if (!is_array($link) || trim((string)($link['href'] ?? '')) === '') {
+                continue;
+            }
+            $label = (string)($link['label'] ?? $link['href']);
+            $linkItems[] = '<a href="' . $h((string)$link['href']) . '"'
+                . (!empty($link['download']) ? ' download' : '') . '>' . $h($label) . '</a>';
+        }
+        if ($linkItems !== []) {
+            $out[] = '<p class="downloads"><b>Файлы отчёта:</b> ' . implode(' · ', $linkItems) . '</p>';
+        }
+    }
     $out[] = $glossaryHtml . '</footer>';
     $out[] = '</div></body></html>';
 
@@ -1771,7 +2422,7 @@ CSS;
  * Собирает отчёт по каталогу снимка.
  *
  * @param array<string,mixed>|null $manifest передаётся из make-snapshot.php, иначе читается manifest.json
- * @param array{html?:string|null,json?:string|null,no_html?:bool} $options
+ * @param array{html?:string|null,json?:string|null,no_html?:bool,statuses?:mixed,csv_dir?:string|null,registry_csv?:string|null,registry_md?:string|null} $options
  * @return array<string,mixed> отчёт (как записан в findings.json)
  */
 function elv_report_generate(string $dir, ?array $manifest = null, array $options = []): array
@@ -1789,6 +2440,7 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
     $ddl = is_file($dir . '/db_schema.sql') ? (string)file_get_contents($dir . '/db_schema.sql') : null;
 
     $report = elv_report_build($manifest, $runtime, $ddl, $dir, $external);
+    $statuses = elv_report_normalize_statuses($options['statuses'] ?? null);
 
     $jsonPath = $options['json'] ?? ($dir . '/data/findings.json');
     if ($jsonPath !== null) {
@@ -1806,17 +2458,74 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
         file_put_contents($jsonPath, $json . "\n");
     }
 
+    $htmlPath = $options['html'] ?? ($dir . '/report.html');
+    $htmlDir = dirname($htmlPath);
+
+    // CSV-пакет: относительный --csv-dir считается от каталога report.html.
+    $csvDir = null;
+    $csvDirOption = isset($options['csv_dir']) && is_string($options['csv_dir'])
+        ? trim($options['csv_dir'])
+        : '';
+    if ($csvDirOption !== '') {
+        $isAbsolute = preg_match('#^([A-Za-z]:[\\\\/]|[\\\\/])#', $csvDirOption) === 1;
+        if ($isAbsolute) {
+            $csvDir = rtrim(str_replace('\\', '/', $csvDirOption), '/');
+        } else {
+            $csvDir = rtrim(str_replace('\\', '/', $htmlDir), '/') . '/'
+                . ltrim(str_replace('\\', '/', $csvDirOption), '/');
+        }
+        if (!is_dir($csvDir) && !mkdir($csvDir, 0775, true) && !is_dir($csvDir)) {
+            throw new RuntimeException('Не удалось создать каталог для CSV: ' . $csvDir);
+        }
+        foreach (elv_report_csv_package($report) as $name => $content) {
+            if (file_put_contents($csvDir . '/' . $name, $content) === false) {
+                throw new RuntimeException('Не удалось записать CSV: ' . $csvDir . '/' . $name);
+            }
+        }
+    }
+
     if (empty($options['no_html'])) {
-        $htmlPath = $options['html'] ?? ($dir . '/report.html');
-        $htmlDir = dirname($htmlPath);
         if (!is_dir($htmlDir) && !mkdir($htmlDir, 0775, true) && !is_dir($htmlDir)) {
             throw new RuntimeException('Не удалось создать каталог для report.html: ' . $htmlDir);
         }
-        file_put_contents($htmlPath, elv_report_render_html($report));
+        $links = [];
+        $links[] = ['href' => 'report.doc', 'label' => 'report.doc', 'download' => true];
+        if (is_file($htmlDir . '/report.pdf')) {
+            $links[] = ['href' => 'report.pdf', 'label' => 'report.pdf', 'download' => false];
+        }
+        if ($jsonPath !== null && is_file($jsonPath)) {
+            $links[] = [
+                'href' => elv_report_relative_href($htmlDir, $jsonPath),
+                'label' => 'findings.json',
+                'download' => true,
+            ];
+        }
+        $tasksSummary = null;
+        if ($csvDir !== null && is_file($csvDir . '/summary.csv')) {
+            $tasksSummary = $csvDir . '/summary.csv';
+        } elseif (is_file($htmlDir . '/tasks/summary.csv')) {
+            $tasksSummary = $htmlDir . '/tasks/summary.csv';
+        }
+        if ($tasksSummary !== null) {
+            $tasksHref = elv_report_relative_href($htmlDir, $tasksSummary);
+            $links[] = ['href' => $tasksHref, 'label' => $tasksHref, 'download' => true];
+        }
+        $links[] = ['href' => 'report-editor.html', 'label' => 'редактор статусов', 'download' => false];
+
+        $html = elv_report_render_html($report, $statuses, $links);
+        if (file_put_contents($htmlPath, $html) === false) {
+            throw new RuntimeException('Не удалось записать report.html: ' . $htmlPath);
+        }
+        if (file_put_contents($htmlDir . '/report.doc', elv_report_doc_html($html)) === false) {
+            throw new RuntimeException('Не удалось записать report.doc: ' . $htmlDir . '/report.doc');
+        }
+        $command = elv_report_rebuild_command($dir);
+        if (file_put_contents($htmlDir . '/report-editor.html', elv_report_editor_html($report, $statuses, $command)) === false) {
+            throw new RuntimeException('Не удалось записать report-editor.html: ' . $htmlDir . '/report-editor.html');
+        }
     }
 
     if (!empty($options['registry_csv']) || !empty($options['registry_md'])) {
-        $statuses = is_array($options['statuses'] ?? null) ? $options['statuses'] : [];
         $registryRows = elv_report_registry_rows($report, $statuses);
         if (!empty($options['registry_csv'])) {
             $path = (string)$options['registry_csv'];
@@ -1841,7 +2550,7 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
 
 function elv_report_main(array $argv): int
 {
-    $options = ['snapshot' => null, 'html' => null, 'json' => null, 'no_html' => false, 'quiet' => false, 'registry_csv' => null, 'registry_md' => null, 'statuses' => null, 'external' => null];
+    $options = ['snapshot' => null, 'html' => null, 'json' => null, 'no_html' => false, 'quiet' => false, 'registry_csv' => null, 'registry_md' => null, 'statuses' => null, 'external' => null, 'csv_dir' => null];
     foreach (array_slice($argv, 1) as $arg) {
         if ($arg === '--help' || $arg === '-h') {
             elv_report_usage();
@@ -1881,6 +2590,10 @@ function elv_report_main(array $argv): int
         }
         if (str_starts_with($arg, '--statuses=')) {
             $options['statuses'] = substr($arg, strlen('--statuses='));
+            continue;
+        }
+        if (str_starts_with($arg, '--csv-dir=')) {
+            $options['csv_dir'] = substr($arg, strlen('--csv-dir='));
             continue;
         }
         elv_report_fail('Неизвестный аргумент: ' . $arg . ' (см. --help)', 2);
@@ -1923,6 +2636,9 @@ function elv_report_main(array $argv): int
         }
         if (!empty($options['registry_md'])) {
             fwrite(STDOUT, 'Реестр Markdown: ' . $options['registry_md'] . "\n");
+        }
+        if (!empty($options['csv_dir'])) {
+            fwrite(STDOUT, 'CSV-пакет: ' . $options['csv_dir'] . "\n");
         }
     }
     return 0;

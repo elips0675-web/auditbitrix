@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — ALL-IN-ONE для AI-анализа
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 Витрина продаж: https://github.com/elips0675-web/elvstudio
 Репозиторий аудита: https://github.com/elips0675-web/auditbitrix
@@ -28,7 +28,7 @@
 
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -67,7 +67,7 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 |---|---|
 | `tools\bitrix\` | инструменты: снимок, метаданные, runtime, отчёт, реестр, сравнение, внешний контур, веб-страница, `.bat`, дымовой тест |
 | `tools\bitrix\README.md` | полная документация инструментов: опции, состав архива, формат данных, проверки |
-| `snapshot-2026-12-15\` | эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты дают 87 проверок, 47/100 (сам файл не перезаписывался) |
+| `snapshot-2026-12-15\` | эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты дают 87 проверок, 48/100 (сам файл не перезаписывался) |
 | `docs\` | карта документации, правила, бриф, тест-план, реестр грабель, архив |
 | `docs\audit\` | справочник из базы знаний: чек-листы аудита, регламент проверок, шаблоны отчётов, SOW, NDA/ИС, оферта, DPA, EULA, хранение |
 | `scripts\gate.bat` | одна команда: `php -l`, дымовой тест, отчёт, сверка зеркала и состава проекта |
@@ -94,19 +94,33 @@ robots/sitemap, `.htaccess`, агенты, события — и один HTML-�
 `@media print`; сводка с полосой покрытия, разбивкой по статусам и топ-3;
 план работ по `effort` с «Что уже сделано хорошо» и блоком риска на каждой
 находке; иконки и полосы 15 доменов, команда реестра и глоссарий из 13
-терминов в подвале. Сейчас открыто 2 пункта: 1×P0 (негативные сценарии
-Linux-ветки `proc_open` — таймаут, `kill -9 php-fpm`, большой архив),
-1×P1 (стенд с магазином), 0×P2.
-Блокеры: базовый `web-linux` зелёный (`runner=spawn`), но негативные сценарии
-Linux-страницы вживую не проверялись; стенда с модулями `sale`/`catalog` нет.
+терминов в подвале. 17.12.2026 закрыты 12 пунктов оценок экспорта и
+улучшений отчёта (`D:\Анализ info\171226\Экспорт и улучшения отчёта`):
+безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без
+проверок, сводка по статусам проверок и раздельные подписи, `effect` по
+конкретной находке, `agents_use_crontab = null` как `no_data`, блок «Как
+получить полный отчёт», `--statuses` в HTML, веб-сборка PHP-runtime через
+`--web-php`, `report.doc` и `--csv-dir=tasks/` (6 CSV), якоря/видимый ID,
+разбивка формулы оценки и sticky TOC, отдельный `report-editor.html` с
+`statuses.json`. Сейчас открыто 2 пункта: 1×P0 (негативные сценарии
+Linux-ветки `proc_open` — таймаут, `kill -9 php-fpm`, большой архив) и 1×P1
+(стенд с магазином `sale`/`catalog`). Блокеры: базовый `web-linux` зелёный
+(`runner=spawn`), но негативные сценарии Linux-страницы вживую не
+проверялись; стенда с модулями `sale`/`catalog` нет. Веб-сборка PHP-runtime
+проверена фикстурами и smoke, её живое подтверждение на Linux входит в P0-1.
 Эталонный снимок на диске остаётся прежним (73 проверки, 47/100, пересборка
 — только с подтверждением владельца); текущие инструменты собирают по нему
-87 проверок, 47/100, 0 критичных, 9 `warning`, 8 `info`, покрытие 55 из 87
-(`no_data` 26, `not_checked` 5, `not_applicable` 1), 15 доменов,
-`ai_summary` заполнен. Дымовой тест — 185 проверок.
-Карточка находки, реестр на 35 строк (17 находок + 18 ручных пунктов),
+87 проверок, 48/100, 0 критичных, 9 `warning`, 7 `info`, 16 находок,
+36 в норме, покрытие 54 из 87 (`no_data` 27, `not_checked` 5,
+`not_applicable` 1), 15 доменов (у 4 с `checked = 0` балл `null`),
+`ai_summary` заполнен. Дымовой тест — 227 проверок.
+Карточка находки, реестр на 34 строки (16 находок + 18 ручных пунктов),
 сравнение «до/после» и ручной чек-лист (18 пунктов по четырём слоям) на
-месте. `data/runtime.json` содержит разделы `dbconn`, `db` (размеры,
+месте; `report.html` — без JS, с блоком «Как получить полный отчёт»,
+формулой оценки, якорями находок и ссылками подвала на `report.doc`,
+`findings.json`, `tasks/summary.csv`, `report-editor.html` и `report.pdf`
+(если файл есть); `report-editor.html` — отдельный компаньон статусов.
+`data/runtime.json` содержит разделы `dbconn`, `db` (размеры,
 очередь `b_event`, администраторы, `variables` MySQL), `tree` (служебные
 пути, код в `local/`, `init.php`, `hygiene`), `shop`, `php` (SAPI, версия,
 веб-настройки: OPcache, `display_errors`, сессии) и `core` (версия, дата
@@ -119,7 +133,7 @@ HTTP). PDF эталона — 505,5 КБ, 20 страниц; зеркало си
 `scripts/mirror.php`; гейт сверяет счётчики документов, набор `pack-web` и
 `ai_summary`.
 Следующий шаг — негативные сценарии Linux-страницы (таймаут, `kill -9`,
-большой архив); P1-магазин ждёт стенд с `sale`/`catalog`.
+большой архив, P0-1) или стенд с `sale`/`catalog` (P1-2).
 
 ## Ограничения
 
@@ -162,7 +176,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен) |
 | Пакетные менеджеры | нет: ни Composer, ни npm |
-| Тесты | собственный дымовой тест на PHP, 185 проверок |
+| Тесты | собственный дымовой тест на PHP, 227 проверок |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -330,7 +344,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 185 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 227 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -343,7 +357,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (185 проверок, живой сайт не нужен)
+rem Только дымовой тест (227 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Отчёт по готовому снимку
@@ -592,9 +606,9 @@ findings.json и report.html руками.
 
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1681.
+Отслеживаемые файлы (`git ls-files`), всего 1686.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -709,6 +723,7 @@ findings.json и report.html руками.
 - `snapshot-p0/debug62.tar.gz` — 1 файл(ов)
 - `snapshot-p0/myisam` — 143 файл(ов)
 - `snapshot-p0/myisam.tar.gz` — 1 файл(ов)
+- `snapshot-p0/new-report` — 5 файл(ов)
 - `snapshot-p0/robots` — 143 файл(ов)
 - `snapshot-p0/robots.tar.gz` — 1 файл(ов)
 - `snapshot-p0/robots62` — 143 файл(ов)
@@ -730,7 +745,7 @@ findings.json и report.html руками.
 
 # Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: tools/bitrix/make-report.php =====
 
@@ -789,6 +804,13 @@ function elv_report_usage(): void
   --registry-csv=ФАЙЛ  реестр работ в CSV (Excel: BOM, разделитель «;», CRLF)
   --registry-md=ФАЙЛ   реестр работ в Markdown
   --statuses=JSON      статусы находок: JSON-карта id→open|fixed|accepted или путь к JSON-файлу
+  --csv-dir=КАТАЛОГ   пакет из 6 CSV (summary, findings, checks, manual, deps, domains);
+                       относительный путь считается от каталога report.html
+
+Рядом с report.html отчёт пишет report.doc (HTML-копия для Word с BOM и MIME
+Word.Document) и report-editor.html (правка статусов вне аудит-артефакта);
+сам report.html остаётся без JS. В подвале report.html — ссылки на
+существующие файлы (Word, PDF, JSON, пакет CSV, редактор статусов).
 
 Отчёт не меняет проект: только читает файлы снимка и пишет артефакты.
 
@@ -1137,6 +1159,7 @@ final class ElvReportBuilder
             return;
         }
         [$effect, $effort] = elv_report_advice($group, $severity);
+        $effectText = trim((string)($finding['effect'] ?? ''));
         $this->findings[] = [
             'id' => $id,
             'domain' => $domain,
@@ -1146,7 +1169,7 @@ final class ElvReportBuilder
             'object' => $finding['object'] ?? '',
             'evidence' => $finding['evidence'] ?? ($label . ': ' . $display),
             'recommendation' => $finding['recommendation'],
-            'effect' => $finding['effect'] ?? $effect,
+            'effect' => $effectText !== '' ? $effectText : $effect,
             'effort' => $finding['effort'] ?? $effort,
             'recheck' => $finding['recheck'],
         ];
@@ -1635,32 +1658,78 @@ function elv_report_registry_parse_statuses(?string $raw): array
 }
 
 /**
+ * Нормализует карту статусов: готовый массив или сырой JSON/путь из --statuses.
+ *
+ * @return array<string,string>
+ */
+function elv_report_normalize_statuses(mixed $statuses): array
+{
+    if ($statuses === null || $statuses === '' || $statuses === []) {
+        return [];
+    }
+    if (is_string($statuses)) {
+        return elv_report_registry_parse_statuses($statuses);
+    }
+    if (!is_array($statuses)) {
+        return [];
+    }
+    $allowed = elv_report_registry_statuses();
+    $map = [];
+    foreach ($statuses as $id => $status) {
+        if (is_string($id) && is_string($status) && isset($allowed[$status])) {
+            $map[$id] = $status;
+        }
+    }
+
+    return $map;
+}
+
+/**
+ * Значение для CSV: экранирование кавычек/разделителя и защита от формул.
+ */
+function elv_report_csv_escape(string $value): string
+{
+    $value = str_replace(["\r\n", "\r"], "\n", $value);
+    // CSV-инъекция: значения из снимка (пути, строки robots) с такими
+    // начальными символами Excel выполнит как формулу.
+    if ($value !== '' && strpbrk($value[0], "=+-@\t") !== false) {
+        $value = "'" . $value;
+    }
+    if (strpbrk($value, ";\n\"") !== false) {
+        return '"' . str_replace('"', '""', $value) . '"';
+    }
+    return $value;
+}
+
+/**
+ * CSV-документ для Excel: UTF-8 BOM, разделитель «;», переводы строк CRLF.
+ *
+ * @param list<string> $header
+ * @param list<list<string|int|null>> $rows
+ */
+function elv_report_csv_document(array $header, array $rows): string
+{
+    $lines = [implode(';', array_map('elv_report_csv_escape', $header))];
+    foreach ($rows as $row) {
+        $lines[] = implode(';', array_map(
+            static fn(mixed $cell): string => elv_report_csv_escape((string)($cell ?? '')),
+            $row
+        ));
+    }
+
+    return "\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n";
+}
+
+/**
  * CSV реестра для Excel: UTF-8 BOM, разделитель «;», переводы строк CRLF.
  *
  * @param array<int,array<string,string|int>> $rows
  */
 function elv_report_registry_csv(array $rows): string
 {
-    $escape = static function (string $value): string {
-        $value = str_replace(["\r\n", "\r"], "\n", $value);
-        // CSV-инъекция: значения из снимка (пути, строки robots) с такими
-        // начальными символами Excel выполнит как формулу.
-        if ($value !== '' && strpbrk($value[0], "=+-@\t") !== false) {
-            $value = "'" . $value;
-        }
-        if (strpbrk($value, ";\n\"") !== false) {
-            return '"' . str_replace('"', '""', $value) . '"';
-        }
-        return $value;
-    };
-
-    $lines = [];
-    $lines[] = implode(';', array_map($escape, [
-        '№', 'Раздел', 'id', 'Проблема', 'Где', 'Блок', 'Критичность',
-        'Рекомендация / норма', 'Последствие / почему', 'Трудозатраты', 'Как перепроверить', 'Статус',
-    ]));
+    $data = [];
     foreach ($rows as $row) {
-        $lines[] = implode(';', array_map($escape, [
+        $data[] = [
             (string)$row['n'],
             (string)$row['section_label'],
             (string)$row['id'],
@@ -1673,10 +1742,152 @@ function elv_report_registry_csv(array $rows): string
             (string)$row['effort'],
             (string)$row['recheck'],
             (string)$row['status_label'],
-        ]));
+        ];
     }
 
-    return "\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n";
+    return elv_report_csv_document([
+        '№', 'Раздел', 'id', 'Проблема', 'Где', 'Блок', 'Критичность',
+        'Рекомендация / норма', 'Последствие / почему', 'Трудозатраты', 'Как перепроверить', 'Статус',
+    ], $data);
+}
+
+/**
+ * Пакет CSV отчёта: summary, findings, checks, manual, deps, domains.
+ * Формат тот же, что у реестра: BOM, «;», CRLF, защита от формул.
+ *
+ * @param array<string,mixed> $report
+ * @return array<string,string> имя файла => содержимое
+ */
+function elv_report_csv_package(array $report): array
+{
+    $sum = is_array($report['summary'] ?? null) ? $report['summary'] : [];
+    $snap = is_array($report['snapshot'] ?? null) ? $report['snapshot'] : [];
+    $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+
+    $summaryRows = [];
+    foreach (['score', 'penalty', 'critical', 'warning', 'info', 'checks', 'checks_ok'] as $key) {
+        $summaryRows[] = [$key, (string)($sum[$key] ?? 0)];
+    }
+    foreach ([
+        'checked', 'total', 'critical', 'warning', 'info', 'pass',
+        'no_data', 'not_checked', 'not_applicable',
+    ] as $key) {
+        $summaryRows[] = ['coverage_' . $key, (string)($cov[$key] ?? 0)];
+    }
+    foreach ([
+        'format', 'collected_at', 'docroot', 'bitrix_version', 'php_version',
+        'files', 'code_bytes', 'db_tables', 'db_schema', 'active_template',
+    ] as $key) {
+        $summaryRows[] = ['snapshot_' . $key, (string)($snap[$key] ?? '')];
+    }
+
+    $findingsRows = [];
+    foreach (($report['findings'] ?? []) as $finding) {
+        if (!is_array($finding)) {
+            continue;
+        }
+        $findingsRows[] = [
+            (string)($finding['id'] ?? ''),
+            (string)($finding['domain'] ?? ''),
+            (string)($finding['severity'] ?? ''),
+            (string)($finding['title'] ?? ''),
+            (string)($finding['object'] ?? ''),
+            (string)($finding['evidence'] ?? ''),
+            (string)($finding['recommendation'] ?? ''),
+            (string)($finding['effect'] ?? ''),
+            (string)($finding['effort'] ?? ''),
+            (string)($finding['recheck'] ?? ''),
+        ];
+    }
+
+    $checksRows = [];
+    foreach (($report['checks'] ?? []) as $check) {
+        if (!is_array($check)) {
+            continue;
+        }
+        $checksRows[] = [
+            (string)($check['id'] ?? ''),
+            (string)($check['group'] ?? ''),
+            (string)($check['label'] ?? ''),
+            (string)($check['value'] ?? ''),
+            (string)($check['status'] ?? ''),
+            (string)($check['severity'] ?? ''),
+            (string)($check['reason'] ?? ''),
+        ];
+    }
+
+    $manualRows = [];
+    foreach (($report['manual']['items'] ?? []) as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $manualRows[] = [
+            (string)($item['id'] ?? ''),
+            (string)($item['layer'] ?? ''),
+            (string)($item['item'] ?? ''),
+            (string)($item['where'] ?? ''),
+            (string)($item['expect'] ?? ''),
+            (string)($item['status'] ?? ''),
+            (string)($item['why'] ?? ''),
+        ];
+    }
+
+    $depsRows = [];
+    foreach (($report['dependencies'] ?? []) as $dep) {
+        if (!is_array($dep)) {
+            continue;
+        }
+        $depsRows[] = [
+            (string)($dep['name'] ?? ''),
+            (string)($dep['agents'] ?? 0),
+            (string)($dep['events_to'] ?? 0),
+            (string)($dep['events_from'] ?? 0),
+            (string)($dep['options'] ?? 0),
+            (string)($dep['total'] ?? 0),
+        ];
+    }
+
+    $domainsRows = [];
+    foreach (($report['domains'] ?? []) as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $domainsRows[] = [
+            (string)($row['domain'] ?? ''),
+            (string)($row['label'] ?? ''),
+            (string)($row['checks'] ?? 0),
+            (string)($row['checked'] ?? 0),
+            (string)($row['pass'] ?? 0),
+            (string)($row['no_data'] ?? 0),
+            (string)($row['not_checked'] ?? 0),
+            (string)($row['not_applicable'] ?? 0),
+            (string)($row['critical'] ?? 0),
+            (string)($row['warning'] ?? 0),
+            (string)($row['info'] ?? 0),
+            $row['score'] === null ? '' : (string)(int)$row['score'],
+        ];
+    }
+
+    return [
+        'summary.csv' => elv_report_csv_document(['metric', 'value'], $summaryRows),
+        'findings.csv' => elv_report_csv_document([
+            'id', 'domain', 'severity', 'title', 'object', 'evidence',
+            'recommendation', 'effect', 'effort', 'recheck',
+        ], $findingsRows),
+        'checks.csv' => elv_report_csv_document([
+            'id', 'group', 'label', 'value', 'status', 'severity', 'reason',
+        ], $checksRows),
+        'manual.csv' => elv_report_csv_document([
+            'id', 'layer', 'item', 'where', 'expect', 'status', 'why',
+        ], $manualRows),
+        'deps.csv' => elv_report_csv_document([
+            'module', 'agents', 'events_in', 'events_out', 'options', 'total',
+        ], $depsRows),
+        'domains.csv' => elv_report_csv_document([
+            'domain', 'label', 'checks', 'checked', 'pass', 'no_data',
+            'not_checked', 'not_applicable', 'critical', 'warning', 'info', 'score',
+        ], $domainsRows),
+    ];
 }
 
 function elv_report_registry_md_cell(string $value): string
@@ -1772,6 +1983,303 @@ function elv_report_registry_md(array $rows, array $report): string
     $out[] = '';
 
     return implode("\n", $out);
+}
+
+/**
+ * Нормализует путь к виду `c:/a/b` без хвостового слэша.
+ */
+function elv_report_normalize_path(string $path): string
+{
+    $path = str_replace('\\', '/', $path);
+    $drive = '';
+    if (preg_match('#^([A-Za-z]:)(/.*)?$#', $path, $m)) {
+        $drive = strtolower($m[1]);
+        $path = $m[2] ?? '/';
+    } elseif (str_starts_with($path, '//')) {
+        $drive = '//';
+        $path = substr($path, 2);
+    }
+    $parts = [];
+    foreach (explode('/', $path) as $part) {
+        if ($part === '' || $part === '.') {
+            continue;
+        }
+        if ($part === '..') {
+            array_pop($parts);
+            continue;
+        }
+        $parts[] = $part;
+    }
+
+    return $drive . '/' . implode('/', $parts);
+}
+
+/**
+ * Относительный href из каталога $fromDir к файлу $toPath (для подвала отчёта).
+ */
+function elv_report_relative_href(string $fromDir, string $toPath): string
+{
+    $fromParts = explode('/', trim(elv_report_normalize_path($fromDir), '/'));
+    $toParts = explode('/', trim(elv_report_normalize_path($toPath), '/'));
+    if (($fromParts[0] ?? '') !== ($toParts[0] ?? '')) {
+        return elv_report_normalize_path($toPath);
+    }
+    $common = 0;
+    $max = min(count($fromParts), count($toParts));
+    while ($common < $max && strcasecmp($fromParts[$common], $toParts[$common]) === 0) {
+        $common++;
+        if ($common === count($fromParts)) {
+            break;
+        }
+    }
+    $up = count($fromParts) - $common;
+    $rest = array_slice($toParts, $common);
+    $rel = str_repeat('../', max(0, $up)) . implode('/', $rest);
+
+    return $rel === '' ? '.' : $rel;
+}
+
+/**
+ * HTML-копия отчёта для Word: MIME/ProgId и UTF-8 BOM.
+ */
+function elv_report_doc_html(string $html): string
+{
+    $meta = '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">' . "\n"
+        . '<meta name="ProgId" content="Word.Document">' . "\n"
+        . '<meta name="Generator" content="Microsoft Word 15">' . "\n";
+    $withMeta = preg_replace(
+        '/<meta\s+charset="utf-8"\s*>/i',
+        '<meta charset="utf-8">' . "\n" . $meta,
+        $html,
+        1
+    );
+
+    return "\xEF\xBB\xBF" . ($withMeta ?? $html);
+}
+
+/**
+ * Команда пересборки отчёта со статусами для редактора.
+ */
+function elv_report_rebuild_command(string $snapshotDir): string
+{
+    $dir = str_replace('\\', '/', $snapshotDir);
+    $arg = preg_match('/\s/u', $dir) === 1 ? '"' . $dir . '"' : $dir;
+
+    return 'php make-report.php --snapshot=' . $arg . ' --statuses=statuses.json';
+}
+
+/**
+ * report-editor.html — компаньон для правки статусов вне аудит-артефакта.
+ * Самостоятельный файл с инлайн-CSS/JS, работает по file://; JSON встроен.
+ *
+ * @param array<string,mixed> $report
+ * @param array<string,string> $statuses
+ */
+function elv_report_editor_html(array $report, array $statuses, string $command): string
+{
+    $findings = [];
+    foreach (($report['findings'] ?? []) as $finding) {
+        if (!is_array($finding) || (string)($finding['id'] ?? '') === '') {
+            continue;
+        }
+        $findings[] = [
+            'id' => (string)$finding['id'],
+            'severity' => (string)($finding['severity'] ?? 'info'),
+            'domain' => (string)($finding['domain'] ?? ''),
+            'title' => (string)($finding['title'] ?? ''),
+            'object' => (string)($finding['object'] ?? ''),
+            'recommendation' => (string)($finding['recommendation'] ?? ''),
+        ];
+    }
+    $data = [
+        'findings' => $findings,
+        // Пустая карта должна стать {}, а не [] — формат statuses.json
+        // плоский объект id → статус.
+        'statuses' => (object)$statuses,
+        'statusLabels' => elv_report_registry_statuses(),
+        'command' => $command,
+    ];
+    $json = json_encode(
+        $data,
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($json === false) {
+        $json = '{"findings":[],"statuses":{},"statusLabels":{},"command":""}';
+    }
+
+    $css = <<<'CSS'
+:root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 18px 48px}
+h1{margin:0 0 8px;font-size:26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 16px}
+.formula{color:var(--muted);font-size:13px;margin:8px 0}
+code{background:#f4f6f9;border:1px solid #e6ebf1;border-radius:5px;padding:1px 5px;font:13px/1.4 Consolas,Menlo,monospace;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{background:#f7f9fb;color:var(--muted);font-weight:600}
+select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:14px/1.4 inherit;background:#fff;color:var(--ink)}
+input[type=text]{min-width:180px}
+.sev-critical{color:#b42318;font-weight:600}.sev-warning{color:#b54708;font-weight:600}.sev-info{color:#475467}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font:14px/1.4 inherit;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+pre{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:12px/1.45 Consolas,Menlo,monospace}
+.ok{color:#1c7c46}
+CSS;
+
+    $js = <<<'JS'
+(function () {
+  var DATA = JSON.parse(document.getElementById('editor-data').textContent);
+  var STORE_KEY = 'elv-statuses-' + ((DATA.findings[0] && DATA.findings[0].id) || 'x');
+  var state = {};
+  var comments = {};
+  Object.keys(DATA.statuses || {}).forEach(function (id) { state[id] = DATA.statuses[id]; });
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      if (saved.statuses && typeof saved.statuses === 'object') {
+        Object.keys(saved.statuses).forEach(function (id) { state[id] = saved.statuses[id]; });
+      }
+      if (saved.comments && typeof saved.comments === 'object') {
+        Object.keys(saved.comments).forEach(function (id) { comments[id] = saved.comments[id]; });
+      }
+    }
+  } catch (e) {}
+  function saveDraft() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ statuses: state, comments: comments })); } catch (e) {}
+  }
+  function flatStatuses() {
+    var out = {};
+    DATA.findings.forEach(function (f) { out[f.id] = state[f.id] || 'open'; });
+    return out;
+  }
+  function updatePreview() {
+    document.getElementById('preview').textContent = JSON.stringify(flatStatuses(), null, 2);
+  }
+  var tbody = document.querySelector('#tbl tbody');
+  if (!DATA.findings.length) {
+    var empty = document.createElement('tr');
+    var emptyCell = document.createElement('td');
+    emptyCell.colSpan = 5;
+    emptyCell.textContent = 'Находок нет: все проверки в норме.';
+    empty.appendChild(emptyCell);
+    tbody.appendChild(empty);
+  }
+  DATA.findings.forEach(function (f) {
+    var tr = document.createElement('tr');
+    var tdId = document.createElement('td');
+    var code = document.createElement('code');
+    code.textContent = f.id;
+    tdId.appendChild(code);
+    tr.appendChild(tdId);
+    var tdSev = document.createElement('td');
+    tdSev.className = 'sev-' + f.severity;
+    tdSev.textContent = f.severity;
+    tr.appendChild(tdSev);
+    var tdTitle = document.createElement('td');
+    var strong = document.createElement('strong');
+    strong.textContent = f.title;
+    tdTitle.appendChild(strong);
+    if (f.object) {
+      var obj = document.createElement('div');
+      obj.className = 'formula';
+      obj.textContent = f.object;
+      tdTitle.appendChild(obj);
+    }
+    tr.appendChild(tdTitle);
+    var tdStatus = document.createElement('td');
+    var select = document.createElement('select');
+    select.setAttribute('data-id', f.id);
+    ['open', 'fixed', 'accepted'].forEach(function (st) {
+      var opt = document.createElement('option');
+      opt.value = st;
+      opt.textContent = (DATA.statusLabels && DATA.statusLabels[st]) || st;
+      select.appendChild(opt);
+    });
+    select.value = state[f.id] || 'open';
+    select.addEventListener('change', function () {
+      state[f.id] = select.value;
+      saveDraft();
+      updatePreview();
+    });
+    tdStatus.appendChild(select);
+    tr.appendChild(tdStatus);
+    var tdComment = document.createElement('td');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.setAttribute('data-id', f.id);
+    input.placeholder = 'Комментарий (только черновик)';
+    input.value = comments[f.id] || '';
+    input.addEventListener('input', function () {
+      comments[f.id] = input.value;
+      saveDraft();
+    });
+    tdComment.appendChild(input);
+    tr.appendChild(tdComment);
+    tbody.appendChild(tr);
+  });
+  updatePreview();
+  document.getElementById('export').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(flatStatuses(), null, 2) + '\n'], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'statuses.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    location.reload();
+  });
+  document.getElementById('copy-command').addEventListener('click', function () {
+    var text = DATA.command || '';
+    var note = document.getElementById('copy-note');
+    function done() { if (note) { note.textContent = 'Команда скопирована'; } }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  });
+})();
+JS;
+
+    $h = 'elv_report_h';
+    $out = [];
+    $out[] = '<!doctype html><html lang="ru"><head><meta charset="utf-8">';
+    $out[] = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+    $out[] = '<meta name="robots" content="noindex, nofollow">';
+    $out[] = '<title>Редактор статусов находок — отчёт по снимку</title>';
+    $out[] = '<style>' . $css . '</style></head><body><div class="wrap">';
+    $out[] = '<h1>Редактор статусов находок</h1>';
+    $out[] = '<div class="card"><p class="formula">Этот файл — рабочий компаньон отчёта: сам <code>report.html</code> остаётся неизменяемым аудит-артефактом без JS. '
+        . 'Выберите статус каждой находки и скачайте <code>statuses.json</code> (плоская карта <code>id → open|fixed|accepted</code>), '
+        . 'затем передайте его в <code>make-report.php --statuses=</code>. Комментарии хранятся только в черновике localStorage и в <code>statuses.json</code> не попадают.</p>';
+    $out[] = '<p class="formula">Команда пересборки: <code id="command">' . $h($command) . '</code></p>';
+    $out[] = '<div class="toolbar"><button type="button" class="primary" id="export">Скачать statuses.json</button>'
+        . '<button type="button" id="copy-command">Скопировать команду</button>'
+        . '<button type="button" id="reset">Сбросить черновик</button>'
+        . '<span class="formula ok" id="copy-note"></span></div></div>';
+    $out[] = '<div class="card"><table id="tbl"><thead><tr><th>ID</th><th>Критичность</th><th>Находка</th><th>Статус</th><th>Комментарий</th></tr></thead><tbody></tbody></table></div>';
+    $out[] = '<div class="card"><h2>statuses.json</h2><p class="formula">Предпросмотр файла, который скачается кнопкой выше:</p><pre id="preview"></pre></div>';
+    $out[] = '<script type="application/json" id="editor-data">' . $json . '</script>';
+    $out[] = '<script>' . "\n" . $js . "\n" . '</script>';
+    $out[] = '</div></body></html>';
+
+    return implode("\n", $out) . "\n";
 }
 
 function elv_report_count_files(string $dir): int
@@ -1929,7 +2437,17 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     }
     $score = max(0, 100 - $penalty);
     $checksOk = 0;
-    $coverage = ['checked' => 0, 'total' => count($b->checks), 'no_data' => 0, 'not_checked' => 0, 'not_applicable' => 0];
+    $coverage = [
+        'checked' => 0,
+        'total' => count($b->checks),
+        'critical' => 0,
+        'warning' => 0,
+        'info' => 0,
+        'pass' => 0,
+        'no_data' => 0,
+        'not_checked' => 0,
+        'not_applicable' => 0,
+    ];
     $domains = [];
     foreach ($b->checks as $check) {
         $status = (string)($check['status'] ?? '');
@@ -1941,21 +2459,27 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
                 'label' => $domainLabel,
                 'checks' => 0,
                 'checked' => 0,
+                'pass' => 0,
                 'no_data' => 0,
                 'not_checked' => 0,
                 'not_applicable' => 0,
                 'critical' => 0,
                 'warning' => 0,
                 'info' => 0,
-                'score' => 100,
+                'score' => null,
             ];
         }
         $domains[$domainKey]['checks']++;
         if ($status === 'pass') {
             $checksOk++;
+            $domains[$domainKey]['pass']++;
+        }
+        if (isset($coverage[$status]) && in_array($status, [
+            'critical', 'warning', 'info', 'pass', 'no_data', 'not_checked', 'not_applicable',
+        ], true)) {
+            $coverage[$status]++;
         }
         if (in_array($status, ['no_data', 'not_checked', 'not_applicable'], true)) {
-            $coverage[$status]++;
             $domains[$domainKey][$status]++;
         } else {
             $coverage['checked']++;
@@ -1973,6 +2497,11 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         }
     }
     foreach ($domains as &$domainRow) {
+        if ((int)$domainRow['checked'] === 0) {
+            // Непроверенный домен не «зелёный»: балла у него нет.
+            $domainRow['score'] = null;
+            continue;
+        }
         $domainPenalty = 0;
         foreach (ELV_REPORT_PENALTY as $severity => $weight) {
             $domainPenalty += ($domainRow[$severity] ?? 0) * $weight;
@@ -2082,10 +2611,14 @@ function elv_report_ai_summary(array $report): string
 
 /**
  * @param array<string,mixed> $report
+ * @param array<string,string> $statuses id находки => open|fixed|accepted
+ * @param list<array{href:string,label:string,download?:bool}> $links ссылки на артефакты для подвала
  */
-function elv_report_render_html(array $report): string
+function elv_report_render_html(array $report, array $statuses = [], array $links = []): string
 {
     $h = 'elv_report_h';
+    $statuses = elv_report_normalize_statuses($statuses);
+    $statusLabels = elv_report_registry_statuses();
     $snap = $report['snapshot'];
     $sum = $report['summary'];
     $findings = $report['findings'];
@@ -2097,6 +2630,17 @@ function elv_report_render_html(array $report): string
         $order = ['critical' => 0, 'warning' => 1, 'info' => 2];
         return ($order[$a['severity']] ?? 9) <=> ($order[$b['severity']] ?? 9);
     });
+    $hasStatuses = $statuses !== [];
+    $statusCounts = ['open' => 0, 'fixed' => 0, 'accepted' => 0];
+    if ($hasStatuses) {
+        foreach ($findings as $finding) {
+            $st = $statuses[(string)($finding['id'] ?? '')] ?? 'open';
+            if (!isset($statusLabels[$st])) {
+                $st = 'open';
+            }
+            $statusCounts[$st]++;
+        }
+    }
 
     $groups = [];
     foreach ($checks as $check) {
@@ -2114,9 +2658,10 @@ h1{margin:0 0 8px;font-size:30px;line-height:1.2}
 .lede{margin:0;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
 .chips li{border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;color:var(--muted);background:#fbfcfe}
-nav.toc{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0 22px;font-size:14px}
+nav.toc{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;margin:18px 0 22px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line);font-size:14px}
 nav.toc a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent}
 nav.toc a:hover{border-color:currentColor}
+section,.finding,.full-report{scroll-margin-top:64px}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 26px;margin:0 0 18px}
 section h2{margin:0 0 14px;font-size:20px}
 .summary{display:flex;flex-wrap:wrap;gap:26px;align-items:center}
@@ -2138,6 +2683,18 @@ section h2{margin:0 0 14px;font-size:20px}
 .finding.sev-warning{border-left-color:var(--warn)}
 .finding.sev-info{border-left-color:#98a2b3}
 .finding h3{margin:0 0 10px;font-size:17px}
+.finding-id{color:var(--muted);font-size:12px;font-weight:400;margin-left:6px;white-space:nowrap}
+.finding.status-fixed{border-left-color:var(--ok);background:#fbfefc}
+.finding.status-accepted{border-left-color:#7a869a;background:#fbfcfd}
+.reg-status{display:inline-block;margin:0 8px 0 0;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);vertical-align:middle}
+.reg-status.reg-open{background:#fff8ee;color:var(--warn);border-color:#f5d6a8}
+.reg-status.reg-fixed{background:#f2faf5;color:var(--ok);border-color:#c7e3d2}
+.reg-status.reg-accepted{background:#f7f9fb;color:#475467;border-color:#d7dde5}
+.full-report{margin:16px 0 0;padding:14px 16px;border:1px solid #c9d8ea;border-radius:10px;background:#f7fbff}
+.full-report h3{margin:0 0 8px;font-size:15px}
+.full-report ol{margin:0;padding-left:1.4em}
+.full-report li{margin:5px 0;font-size:14px}
+.full-report .warn-note{margin:10px 0 0;padding:8px 10px;border-left:4px solid var(--warn);background:#fff8ee;border-radius:0 6px 6px 0;font-size:13px}
 .badge{display:inline-block;margin-right:8px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;vertical-align:middle}
 .badge.sev-critical,.sev-critical .badge{background:#fff4f3;color:var(--crit);border:1px solid #f3c2bd}
 .badge.sev-warning,.sev-warning .badge{background:#fff8ee;color:var(--warn);border:1px solid #f5d6a8}
@@ -2228,11 +2785,12 @@ footer p{margin:0 0 8px}
 .effort.big{border-color:#f3c2bd;color:var(--crit);background:#fff4f3}
 .dom-ico{display:inline-block;margin-right:6px;font-size:1.05em;vertical-align:-2px}
 .dom-bar{height:6px;width:90px;display:inline-block;vertical-align:middle;margin-right:6px}
-@media (max-width:720px){dl.meta{grid-template-columns:1fr}dl.meta dt{margin-top:8px}.summary{gap:16px}.glossary dl{grid-template-columns:1fr}}
+@media (max-width:720px){dl.meta{grid-template-columns:1fr}dl.meta dt{margin-top:8px}.summary{gap:16px}.glossary dl{grid-template-columns:1fr}nav.toc{gap:6px 10px;font-size:13px;padding:6px 8px}table{font-size:13px}}
 @media print{
 body{background:#fff}.wrap{max-width:none;padding:0}
 section,header.page-head{border-color:#ccc;break-inside:avoid}
-nav.toc{display:none}
+nav.toc{position:static;display:flex;flex-wrap:wrap;background:#fff;border:1px solid #ccc;border-radius:8px;padding:6px 10px;gap:6px 12px;font-size:12px;break-inside:avoid}
+nav.toc a{color:#000}
 details.group{break-inside:avoid}
 .badge,.counts li,.cov-detail span{background:#fff !important;color:#000 !important;border:1px solid #888 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .badge.sev-critical,td.st.critical{color:#b42318 !important;border-color:#b42318 !important}
@@ -2244,7 +2802,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 .finding.sev-critical{border-left-color:#b42318 !important}
 .finding.sev-warning{border-left-color:#b54708 !important}
 .finding.sev-info{border-left-color:#98a2b3 !important}
-.top3,.legend,.cov,.action-plan,.positives,.risk-callout{break-inside:avoid}
+.top3,.legend,.cov,.action-plan,.positives,.risk-callout,.full-report{break-inside:avoid}
 }
 CSS;
 
@@ -2302,16 +2860,30 @@ CSS;
     }
 
     // Сводка.
+    $critN = (int)$sum['critical'];
+    $warnN = (int)$sum['warning'];
+    $infoN = (int)$sum['info'];
+    $scoreFormula = '100 − 15×критично − 5×внимание − 1×к сведению = ' . $score;
+    $scoreCalc = 'max(0, 100 − 15×' . $critN . ' − 5×' . $warnN . ' − 1×' . $infoN . ') = max(0, 100 − '
+        . (15 * $critN) . ' − ' . (5 * $warnN) . ' − ' . $infoN . ') = ' . $score;
     $out[] = '<section id="summary"><h2>Сводка</h2><div class="summary">';
     $out[] = '<div class="score"><b>' . $score . '</b><small>из 100</small></div>';
     $out[] = '<div class="score-bar"><div class="bar"><span style="width:' . $score . '%"></span></div>';
-    $out[] = '<p class="formula">Проверок: ' . (int)$sum['checks'] . ', в норме: ' . (int)$sum['checks_ok'] . '. Штраф: ' . (int)$sum['penalty'] . '.</p></div></div>';
+    $out[] = '<p class="formula">Проверок: ' . (int)$sum['checks'] . ', в норме: ' . (int)$sum['checks_ok'] . '. Штраф: ' . (int)$sum['penalty'] . '.</p>';
+    $out[] = '<p class="formula score-formula">' . $h($scoreFormula) . '<br>' . $h($scoreCalc) . '</p></div></div>';
     $out[] = '<ul class="counts">';
-    $out[] = '<li class="c">критично: <b>' . (int)$sum['critical'] . '</b></li>';
-    $out[] = '<li class="w">внимание: <b>' . (int)$sum['warning'] . '</b></li>';
-    $out[] = '<li class="i">к сведению: <b>' . (int)$sum['info'] . '</b></li>';
+    $out[] = '<li class="c">критичных находок: <b>' . $critN . '</b></li>';
+    $out[] = '<li class="w">находок «внимание»: <b>' . $warnN . '</b></li>';
+    $out[] = '<li class="i">находок «к сведению»: <b>' . $infoN . '</b></li>';
     $out[] = '<li class="o">проверок в норме: <b>' . (int)$sum['checks_ok'] . '</b> из ' . (int)$sum['checks'] . '</li>';
     $out[] = '</ul>';
+    if ($hasStatuses) {
+        $out[] = '<ul class="counts status-counts">';
+        $out[] = '<li>открыто находок: <b>' . $statusCounts['open'] . '</b></li>';
+        $out[] = '<li class="o">исправлено находок: <b>' . $statusCounts['fixed'] . '</b></li>';
+        $out[] = '<li>принято находок: <b>' . $statusCounts['accepted'] . '</b></li>';
+        $out[] = '</ul>';
+    }
     $cov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
     $covTotal = (int)($cov['total'] ?? ($sum['checks'] ?? 0));
     $covChecked = (int)($cov['checked'] ?? 0);
@@ -2321,13 +2893,13 @@ CSS;
         . 'Остальные не считаются «нормой».</p>';
     $out[] = '<div class="bar"><span style="width:' . $covPct . '%"></span></div>';
     $out[] = '<div class="cov-detail">';
-    $out[] = '<span class="d-crit">✗ критично: <b>' . (int)$sum['critical'] . '</b></span>';
-    $out[] = '<span class="d-warn">⚠ внимание: <b>' . (int)$sum['warning'] . '</b></span>';
-    $out[] = '<span class="d-info">ℹ к сведению: <b>' . (int)$sum['info'] . '</b></span>';
-    $out[] = '<span class="d-ok">✓ в норме: <b>' . (int)$sum['checks_ok'] . '</b></span>';
-    $out[] = '<span class="d-nodata">? нет данных: <b>' . (int)($cov['no_data'] ?? 0) . '</b></span>';
-    $out[] = '<span class="d-notchk">○ не проверялось: <b>' . (int)($cov['not_checked'] ?? 0) . '</b></span>';
-    $out[] = '<span class="d-na">— не применимо: <b>' . (int)($cov['not_applicable'] ?? 0) . '</b></span>';
+    $out[] = '<span class="d-crit">✗ критично: <b>' . (int)($cov['critical'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-warn">⚠ внимание: <b>' . (int)($cov['warning'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-info">ℹ к сведению: <b>' . (int)($cov['info'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-ok">✓ в норме: <b>' . (int)($cov['pass'] ?? ($sum['checks_ok'] ?? 0)) . '</b> проверок</span>';
+    $out[] = '<span class="d-nodata">? нет данных: <b>' . (int)($cov['no_data'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-notchk">○ не проверялось: <b>' . (int)($cov['not_checked'] ?? 0) . '</b> проверок</span>';
+    $out[] = '<span class="d-na">— не применимо: <b>' . (int)($cov['not_applicable'] ?? 0) . '</b> проверок</span>';
     $out[] = '</div></div>';
     if ($findings !== []) {
         $out[] = '<div class="top3"><h3>Что чинить первым</h3><ol>';
@@ -2337,22 +2909,89 @@ CSS;
         }
         $out[] = '</ol></div>';
     }
+    $noDataChecks = [];
+    foreach ($checks as $check) {
+        if (($check['status'] ?? '') === 'no_data') {
+            $noDataChecks[] = $check;
+        }
+    }
+    if ($noDataChecks !== []) {
+        $fullActions = [
+            1 => [
+                'label' => 'Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes)',
+                'count' => 0,
+            ],
+            2 => [
+                'label' => 'Запустить сборку с <code>--url=</code> или <code>check-external.php --url=…</code> (внешний контур)',
+                'count' => 0,
+            ],
+            3 => [
+                'label' => 'Собрать PHP-настройки из веб-процесса через <code>elv-audit.php</code>',
+                'count' => 0,
+            ],
+            4 => [
+                'label' => 'Разобраться с датой сборки ядра (<code>SM_VERSION_DATE</code>)',
+                'count' => 0,
+            ],
+        ];
+        foreach ($noDataChecks as $check) {
+            $cid = (string)($check['id'] ?? '');
+            $action = 0;
+            if (str_starts_with($cid, 'http.')) {
+                $action = 2;
+            } elseif (in_array($cid, ['php.web_version', 'php.opcache', 'php.display_errors', 'php.session'], true)) {
+                $action = 3;
+            } elseif ($cid === 'core.age') {
+                $action = 4;
+            } elseif (str_starts_with($cid, 'tree.') || str_starts_with($cid, 'code.')
+                || str_starts_with($cid, 'db.') || $cid === 'core.hashes') {
+                $action = 1;
+            }
+            if ($action > 0) {
+                $fullActions[$action]['count']++;
+            }
+        }
+        $noDataTotal = count($noDataChecks);
+        $covered = array_sum(array_column($fullActions, 'count'));
+        $remaining = $noDataTotal - $covered;
+        $out[] = '<div class="full-report" id="full-report"><h3>Как получить полный отчёт</h3>';
+        $out[] = '<p class="formula">Проверок «нет данных»: ' . $noDataTotal
+            . '. Часть из них закрывают действия ниже:</p><ol>';
+        foreach ($fullActions as $action) {
+            if ($action['count'] <= 0) {
+                continue;
+            }
+            $out[] = '<li>' . $action['label'] . ' — <b>' . $action['count'] . '</b> проверок</li>';
+        }
+        $out[] = '</ol>';
+        if ($covered > 0) {
+            $out[] = '<p class="formula">Эти действия закрывают <b>' . $covered . ' из ' . $noDataTotal
+                . '</b> проверок «нет данных».'
+                . ($remaining > 0 ? ' Ещё ' . $remaining . ' — причина видна в разделе «Что проверялось».' : '')
+                . '</p>';
+        } else {
+            $out[] = '<p class="formula">Эти действия не закрывают текущие проверки «нет данных»: их причины видны в разделе «Что проверялось».</p>';
+        }
+        $out[] = '<p class="warn-note"><b>Важно:</b> статусы проверок не меняются, а после пересборки оценка может снизиться: '
+            . 'сейчас <code>no_data</code> не штрафует, а новые находки — штрафуют.</p></div>';
+    }
     $out[] = '<p class="formula">' . $h($report['notes'][0]) . '</p>';
     $domainRows = is_array($report['domains'] ?? null) ? $report['domains'] : [];
     if ($domainRows !== []) {
-        $out[] = '<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th>'
+        $out[] = '<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th><th>В норме</th>'
             . '<th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Покрытие</th><th>Балл</th></tr></thead><tbody>';
         foreach ($domainRows as $row) {
             $domChecks = (int)$row['checks'];
             $domChecked = (int)$row['checked'];
             $domPct = $domChecks > 0 ? (int)round($domChecked / $domChecks * 100) : 0;
+            $domScore = $row['score'] ?? null;
             $out[] = '<tr><td><span class="dom-ico">' . elv_report_group_icon((string)$row['label']) . '</span>'
                 . $h((string)$row['label']) . '</td><td>' . $domChecks . '</td><td>'
-                . $domChecked . '</td><td>' . (int)$row['no_data'] . '</td><td>'
+                . $domChecked . '</td><td>' . (int)($row['pass'] ?? 0) . '</td><td>' . (int)$row['no_data'] . '</td><td>'
                 . (int)$row['not_checked'] . '</td><td>' . (int)$row['not_applicable'] . '</td><td>'
                 . '<div class="bar dom-bar"><span style="width:' . $domPct . '%"></span></div>'
                 . $domChecked . ' из ' . $domChecks . '</td><td>'
-                . (int)$row['score'] . '</td></tr>';
+                . ($domScore === null ? '—' : (string)(int)$domScore) . '</td></tr>';
         }
         $out[] = '</tbody></table>';
     }
@@ -2374,10 +3013,23 @@ CSS;
     }
     foreach ($findings as $finding) {
         $severity = (string)$finding['severity'];
-        $out[] = '<article class="finding sev-' . $h($severity) . '">';
+        $findingId = (string)($finding['id'] ?? '');
+        $findingStatus = '';
+        if ($hasStatuses) {
+            $findingStatus = $statuses[$findingId] ?? 'open';
+            if (!isset($statusLabels[$findingStatus])) {
+                $findingStatus = 'open';
+            }
+        }
+        $articleClass = 'finding sev-' . $severity . ($findingStatus !== '' ? ' status-' . $findingStatus : '');
+        $out[] = '<article class="' . $h($articleClass) . '" id="finding-' . $h($findingId) . '">';
         $out[] = '<h3>' . elv_report_badge($severity) . elv_report_effort_badge((string)$finding['effort'])
-            . $h($finding['title']) . '</h3>';
+            . $h($finding['title']) . ' <span class="finding-id">[' . $h($findingId) . ']</span></h3>';
         $out[] = '<dl class="meta">';
+        if ($findingStatus !== '') {
+            $out[] = '<dt>Статус</dt><dd><span class="reg-status reg-' . $h($findingStatus) . '">'
+                . $h($statusLabels[$findingStatus]) . '</span></dd>';
+        }
         $out[] = '<dt>Домен</dt><dd>' . $h(elv_report_domain((string)$finding['group'])[1]) . '</dd>';
         if ($finding['object'] !== '') {
             $out[] = '<dt>Объект</dt><dd><code>' . $h($finding['object']) . '</code></dd>';
@@ -2497,6 +3149,20 @@ CSS;
     $out[] = '<p>data/findings.json — те же проверки и находки для машинной обработки.</p>';
     $out[] = '<p class="formula">💡 Нужен список задач для подрядчика? Сформируйте реестр работ: '
         . '<code>php make-report.php --snapshot=... --registry-csv=tasks.csv --registry-md=tasks.md</code></p>';
+    if ($links !== []) {
+        $linkItems = [];
+        foreach ($links as $link) {
+            if (!is_array($link) || trim((string)($link['href'] ?? '')) === '') {
+                continue;
+            }
+            $label = (string)($link['label'] ?? $link['href']);
+            $linkItems[] = '<a href="' . $h((string)$link['href']) . '"'
+                . (!empty($link['download']) ? ' download' : '') . '>' . $h($label) . '</a>';
+        }
+        if ($linkItems !== []) {
+            $out[] = '<p class="downloads"><b>Файлы отчёта:</b> ' . implode(' · ', $linkItems) . '</p>';
+        }
+    }
     $out[] = $glossaryHtml . '</footer>';
     $out[] = '</div></body></html>';
 
@@ -2507,7 +3173,7 @@ CSS;
  * Собирает отчёт по каталогу снимка.
  *
  * @param array<string,mixed>|null $manifest передаётся из make-snapshot.php, иначе читается manifest.json
- * @param array{html?:string|null,json?:string|null,no_html?:bool} $options
+ * @param array{html?:string|null,json?:string|null,no_html?:bool,statuses?:mixed,csv_dir?:string|null,registry_csv?:string|null,registry_md?:string|null} $options
  * @return array<string,mixed> отчёт (как записан в findings.json)
  */
 function elv_report_generate(string $dir, ?array $manifest = null, array $options = []): array
@@ -2525,6 +3191,7 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
     $ddl = is_file($dir . '/db_schema.sql') ? (string)file_get_contents($dir . '/db_schema.sql') : null;
 
     $report = elv_report_build($manifest, $runtime, $ddl, $dir, $external);
+    $statuses = elv_report_normalize_statuses($options['statuses'] ?? null);
 
     $jsonPath = $options['json'] ?? ($dir . '/data/findings.json');
     if ($jsonPath !== null) {
@@ -2542,17 +3209,74 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
         file_put_contents($jsonPath, $json . "\n");
     }
 
+    $htmlPath = $options['html'] ?? ($dir . '/report.html');
+    $htmlDir = dirname($htmlPath);
+
+    // CSV-пакет: относительный --csv-dir считается от каталога report.html.
+    $csvDir = null;
+    $csvDirOption = isset($options['csv_dir']) && is_string($options['csv_dir'])
+        ? trim($options['csv_dir'])
+        : '';
+    if ($csvDirOption !== '') {
+        $isAbsolute = preg_match('#^([A-Za-z]:[\\\\/]|[\\\\/])#', $csvDirOption) === 1;
+        if ($isAbsolute) {
+            $csvDir = rtrim(str_replace('\\', '/', $csvDirOption), '/');
+        } else {
+            $csvDir = rtrim(str_replace('\\', '/', $htmlDir), '/') . '/'
+                . ltrim(str_replace('\\', '/', $csvDirOption), '/');
+        }
+        if (!is_dir($csvDir) && !mkdir($csvDir, 0775, true) && !is_dir($csvDir)) {
+            throw new RuntimeException('Не удалось создать каталог для CSV: ' . $csvDir);
+        }
+        foreach (elv_report_csv_package($report) as $name => $content) {
+            if (file_put_contents($csvDir . '/' . $name, $content) === false) {
+                throw new RuntimeException('Не удалось записать CSV: ' . $csvDir . '/' . $name);
+            }
+        }
+    }
+
     if (empty($options['no_html'])) {
-        $htmlPath = $options['html'] ?? ($dir . '/report.html');
-        $htmlDir = dirname($htmlPath);
         if (!is_dir($htmlDir) && !mkdir($htmlDir, 0775, true) && !is_dir($htmlDir)) {
             throw new RuntimeException('Не удалось создать каталог для report.html: ' . $htmlDir);
         }
-        file_put_contents($htmlPath, elv_report_render_html($report));
+        $links = [];
+        $links[] = ['href' => 'report.doc', 'label' => 'report.doc', 'download' => true];
+        if (is_file($htmlDir . '/report.pdf')) {
+            $links[] = ['href' => 'report.pdf', 'label' => 'report.pdf', 'download' => false];
+        }
+        if ($jsonPath !== null && is_file($jsonPath)) {
+            $links[] = [
+                'href' => elv_report_relative_href($htmlDir, $jsonPath),
+                'label' => 'findings.json',
+                'download' => true,
+            ];
+        }
+        $tasksSummary = null;
+        if ($csvDir !== null && is_file($csvDir . '/summary.csv')) {
+            $tasksSummary = $csvDir . '/summary.csv';
+        } elseif (is_file($htmlDir . '/tasks/summary.csv')) {
+            $tasksSummary = $htmlDir . '/tasks/summary.csv';
+        }
+        if ($tasksSummary !== null) {
+            $tasksHref = elv_report_relative_href($htmlDir, $tasksSummary);
+            $links[] = ['href' => $tasksHref, 'label' => $tasksHref, 'download' => true];
+        }
+        $links[] = ['href' => 'report-editor.html', 'label' => 'редактор статусов', 'download' => false];
+
+        $html = elv_report_render_html($report, $statuses, $links);
+        if (file_put_contents($htmlPath, $html) === false) {
+            throw new RuntimeException('Не удалось записать report.html: ' . $htmlPath);
+        }
+        if (file_put_contents($htmlDir . '/report.doc', elv_report_doc_html($html)) === false) {
+            throw new RuntimeException('Не удалось записать report.doc: ' . $htmlDir . '/report.doc');
+        }
+        $command = elv_report_rebuild_command($dir);
+        if (file_put_contents($htmlDir . '/report-editor.html', elv_report_editor_html($report, $statuses, $command)) === false) {
+            throw new RuntimeException('Не удалось записать report-editor.html: ' . $htmlDir . '/report-editor.html');
+        }
     }
 
     if (!empty($options['registry_csv']) || !empty($options['registry_md'])) {
-        $statuses = is_array($options['statuses'] ?? null) ? $options['statuses'] : [];
         $registryRows = elv_report_registry_rows($report, $statuses);
         if (!empty($options['registry_csv'])) {
             $path = (string)$options['registry_csv'];
@@ -2577,7 +3301,7 @@ function elv_report_generate(string $dir, ?array $manifest = null, array $option
 
 function elv_report_main(array $argv): int
 {
-    $options = ['snapshot' => null, 'html' => null, 'json' => null, 'no_html' => false, 'quiet' => false, 'registry_csv' => null, 'registry_md' => null, 'statuses' => null, 'external' => null];
+    $options = ['snapshot' => null, 'html' => null, 'json' => null, 'no_html' => false, 'quiet' => false, 'registry_csv' => null, 'registry_md' => null, 'statuses' => null, 'external' => null, 'csv_dir' => null];
     foreach (array_slice($argv, 1) as $arg) {
         if ($arg === '--help' || $arg === '-h') {
             elv_report_usage();
@@ -2617,6 +3341,10 @@ function elv_report_main(array $argv): int
         }
         if (str_starts_with($arg, '--statuses=')) {
             $options['statuses'] = substr($arg, strlen('--statuses='));
+            continue;
+        }
+        if (str_starts_with($arg, '--csv-dir=')) {
+            $options['csv_dir'] = substr($arg, strlen('--csv-dir='));
             continue;
         }
         elv_report_fail('Неизвестный аргумент: ' . $arg . ' (см. --help)', 2);
@@ -2659,6 +3387,9 @@ function elv_report_main(array $argv): int
         }
         if (!empty($options['registry_md'])) {
             fwrite(STDOUT, 'Реестр Markdown: ' . $options['registry_md'] . "\n");
+        }
+        if (!empty($options['csv_dir'])) {
+            fwrite(STDOUT, 'CSV-пакет: ' . $options['csv_dir'] . "\n");
         }
     }
     return 0;
@@ -2891,20 +3622,24 @@ declare(strict_types=1);
 /**
  * Правила для 20 галок панели «Безопасность».
  *
- * @return array<string,array{0:string,1:string,2:string,3:string}> [severity, заголовок находки, рекомендация, где перепроверить]
+ * Порядок ключей в карте — канонический порядок вывода проверок: сначала
+ * резервные коды 2FA, затем включение 2FA с проверкой входа на одном
+ * администраторе, и только потом обязательная 2FA для всех.
+ *
+ * @return array<string,array{0:string,1:string,2:string,3:string,4?:string}> [severity, заголовок находки, рекомендация, где перепроверить, последствие]
  */
 function elv_report_security_rules(): array
 {
     return [
         'filter_action' => ['critical', 'Проактивный фильтр выключен', 'Включить проактивную защиту: Настройки → Проактивная защита → «Агрессивность» = filter (или clear).', 'Панель «Безопасность» → Проактивный фильтр'],
         'filter_log' => ['warning', 'Фильтр не пишет события в журнал', 'Включить запись срабатываний фильтра в журнал.', 'Панель «Безопасность» → Проактивный фильтр → журнал'],
-        'otp_enabled' => ['warning', 'Двухфакторная авторизация выключена', 'Включить двухфакторную авторизацию и проверить вход на одном администраторе.', 'Настройки → Безопасность → Двухфакторная авторизация'],
-        'otp_mandatory_using' => ['warning', '2FA не обязательна для администраторов', 'Сделать 2FA обязательной для групп администраторов.', 'Настройки → Безопасность → Двухфакторная авторизация'],
-        'otp_allow_recovery_codes' => ['info', 'Резервные коды 2FA запрещены', 'Разрешить резервные коды: иначе потеря телефона блокирует вход администратора.', 'Настройки → Безопасность → Двухфакторная авторизация'],
+        'otp_allow_recovery_codes' => ['warning', 'Резервные коды 2FA запрещены', 'Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе.', 'Настройки → Безопасность → Двухфакторная авторизация'],
+        'otp_enabled' => ['warning', 'Двухфакторная авторизация выключена', 'Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов.', 'Настройки → Безопасность → Двухфакторная авторизация'],
+        'otp_mandatory_using' => ['info', '2FA не обязательна для администраторов', 'Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами.', 'Настройки → Безопасность → Двухфакторная авторизация'],
         'redirect_href_sign' => ['warning', 'Внешние ссылки не подписаны', 'Включить подпись внешних ссылок (redirect_href_sign = Y).', 'Настройки → Безопасность → Редиректы'],
         'redirect_referer_check' => ['info', 'Нет проверки Referer при редиректе', 'Включить проверку Referer при редиректе.', 'Настройки → Безопасность → Редиректы'],
         'redirect_log' => ['info', 'Редиректы не пишутся в журнал', 'Включить журнал редиректов.', 'Настройки → Безопасность → Редиректы'],
-        'session_db' => ['info', 'Сессии не хранятся в БД', 'Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.', 'Настройки → Безопасность → Сессии'],
+        'session_db' => ['info', 'Сессии не хранятся в БД', 'Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.', 'Настройки → Безопасность → Сессии', 'Без хранения сессий в БД при нескольких серверах пользователь «теряет» вход между ними, а принудительно разлогинить администратора со всех устройств не получится.'],
         'security_event_db_active' => ['warning', 'События безопасности не пишутся в БД', 'Включить запись событий безопасности в БД.', 'Настройки → Безопасность → Журнал событий'],
         'checker_region_kernel' => ['warning', 'Проверка целостности ядра выключена', 'Включить проверку целостности ядра.', 'Настройки → Безопасность → Проверка целостности'],
         'checker_region_public' => ['warning', 'Проверка целостности публичной части выключена', 'Включить проверку целостности публичной части.', 'Настройки → Безопасность → Проверка целостности'],
@@ -2912,7 +3647,7 @@ function elv_report_security_rules(): array
         'captcha_restoring_password' => ['warning', 'CAPTCHA при восстановлении пароля выключена', 'Включить CAPTCHA при восстановлении пароля.', 'Настройки → Безопасность → CAPTCHA'],
         'secure_logout' => ['warning', 'Нет разлогина при смене IP или браузера', 'Включить разлогин при смене IP или браузера (secure_logout).', 'Настройки → Безопасность → Сессии'],
         'secure_auth_forms' => ['warning', 'Формы входа не защищены (secure_auth_forms)', 'Включить защиту форм входа (secure_auth_forms).', 'Настройки → Безопасность → Авторизация'],
-        'use_secure_password_cookies' => ['info', 'Cookie паролей без Secure', 'Включить Secure-cookie для паролей, если сайт работает по HTTPS.', 'Настройки → Безопасность → Авторизация'],
+        'use_secure_password_cookies' => ['info', 'Cookie паролей без Secure', 'Включить Secure-cookie для паролей, если сайт работает по HTTPS.', 'Настройки → Безопасность → Авторизация', 'Cookie с данными авторизации могут передаться по открытому HTTP и быть перехвачены: чужой человек получит доступ к аккаунту.'],
         'session_auth_only' => ['info', 'Сессия доступна неавторизованным', 'Ограничить сессию только авторизованными пользователями.', 'Настройки → Безопасность → Сессии'],
         'update_use_https' => ['warning', 'HTTPS не обязателен для обновлений и авторизации', 'Включить HTTPS для обновлений и авторизации.', 'Настройки → Безопасность → Авторизация'],
         'event_log_login' => ['warning', 'Журнал входов выключен', 'Включить журнал успешных и неуспешных входов.', 'Настройки → Безопасность → Журнал событий'],
@@ -2928,7 +3663,27 @@ function elv_report_checks_security(array $ctx): array
 
     if ($runtime !== null && is_array($runtime['security']['checks'] ?? null)) {
         $rules = elv_report_security_rules();
-        foreach ($runtime['security']['checks'] as $check) {
+        // Канонический порядок вывода не зависит от порядка в старом снимке:
+        // сначала резервные коды 2FA, затем включение, затем обязательность.
+        $runtimeChecks = $runtime['security']['checks'];
+        $byKey = [];
+        foreach ($runtimeChecks as $runtimeCheck) {
+            $runtimeKey = (string)($runtimeCheck['key'] ?? '');
+            if ($runtimeKey !== '' && !isset($byKey[$runtimeKey])) {
+                $byKey[$runtimeKey] = $runtimeCheck;
+            }
+        }
+        $orderedChecks = [];
+        foreach (array_keys($rules) as $ruleKey) {
+            if (isset($byKey[$ruleKey])) {
+                $orderedChecks[] = $byKey[$ruleKey];
+                unset($byKey[$ruleKey]);
+            }
+        }
+        foreach ($byKey as $runtimeCheck) {
+            $orderedChecks[] = $runtimeCheck;
+        }
+        foreach ($orderedChecks as $check) {
             $key = (string)($check['key'] ?? '');
             if ($key === '') {
                 continue;
@@ -2955,6 +3710,16 @@ function elv_report_checks_security(array $ctx): array
                 $ok++;
             }
             $rule = $rules[$key] ?? ['warning', 'Не выполнена проверка: ' . $label, 'Проверить настройку ' . $key . ' в панели «Безопасность».', 'Панель «Безопасность»'];
+            $finding = [
+                'title' => $rule[1],
+                'object' => 'Опция ' . $key . ' модуля security/main',
+                'evidence' => 'security.checks["' . $key . '"] = ' . (is_scalar($check['value'] ?? null) ? (string)$check['value'] : '—'),
+                'recommendation' => $rule[2],
+                'recheck' => $rule[3],
+            ];
+            if (isset($rule[4]) && trim($rule[4]) !== '') {
+                $finding['effect'] = $rule[4];
+            }
             $checks[] = [
                 'id' => 'security.' . $key,
                 'group' => 'Безопасность',
@@ -2962,13 +3727,7 @@ function elv_report_checks_security(array $ctx): array
                 'value' => $check['value'] ?? '',
                 'ok' => $passed,
                 'severity' => $rule[0],
-                'finding' => [
-                    'title' => $rule[1],
-                    'object' => 'Опция ' . $key . ' модуля security/main',
-                    'evidence' => 'security.checks["' . $key . '"] = ' . (is_scalar($check['value'] ?? null) ? (string)$check['value'] : '—'),
-                    'recommendation' => $rule[2],
-                    'recheck' => $rule[3],
-                ],
+                'finding' => $finding,
             ];
         }
     } else {
@@ -3407,8 +4166,8 @@ function elv_report_checks_files(array $ctx): array
                 'title' => 'Нет bitrix/.htaccess',
                 'object' => '/bitrix/.htaccess',
                 'evidence' => 'htaccess.bitrix.present = false',
-                'recommendation' => 'Закрыть прямой доступ к служебным скриптам (deny from all), если веб-сервер это позволяет.',
-                'recheck' => 'Открыть /bitrix/',
+                'recommendation' => 'Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы.',
+                'recheck' => 'Проверить на тестовом стенде: сайт, админка и публичные формы работают; закрытые служебные подкаталоги отдают 403.',
             ],
         ];
     }
@@ -3800,6 +4559,7 @@ function elv_report_checks_settings_php(array $ctx): array
                 'evidence' => 'cookies.secure = false, update_use_https = Y',
                 'recommendation' => 'Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.',
                 'recheck' => 'Ответ сервера: Set-Cookie с Secure',
+                'effect' => 'Cookie сессии могут уйти по незащищённому HTTP и быть перехвачены: сессия администратора или пользователя окажется под угрозой.',
             ],
         ];
         $remote = false;
@@ -3821,6 +4581,7 @@ function elv_report_checks_settings_php(array $ctx): array
                 'evidence' => 'host = remote',
                 'recommendation' => 'Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.',
                 'recheck' => 'Замер TTFB и время запросов',
+                'effect' => 'Каждый запрос к базе идёт по сети: страницы отвечают медленнее, а обрыв канала между серверами делает сайт недоступным.',
             ],
         ];
     }
@@ -3887,21 +4648,35 @@ function elv_report_checks_agents(array $ctx): array
             ],
         ];
         $crontab = $runtime['cache']['agents_use_crontab'] ?? null;
-        $checks[] = [
-            'id' => 'agents.crontab',
-            'group' => 'Агенты',
-            'label' => 'Агенты выполняются по cron',
-            'value' => $crontab === null ? 'не задано' : (string)$crontab,
-            'ok' => $crontab === 'Y',
-            'severity' => 'info',
-            'finding' => [
-                'title' => 'Агенты работают на хитах',
-                'object' => 'Настройки → Агенты → «Выполнять по cron»',
-                'evidence' => 'agents_use_crontab = ' . ($crontab === null ? 'null' : (string)$crontab),
-                'recommendation' => 'Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.',
-                'recheck' => 'Настройки → Агенты',
-            ],
-        ];
+        if ($crontab === null) {
+            // null — опции нет в снимке: режим неизвестен, это no_data, а не «агенты на хитах».
+            $checks[] = [
+                'id' => 'agents.crontab',
+                'group' => 'Агенты',
+                'label' => 'Агенты выполняются по cron',
+                'value' => 'нет данных: agents_use_crontab не задано',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'в снимке нет опции agents_use_crontab (null): обновите export-runtime.php или соберите снимок заново',
+            ];
+        } else {
+            $checks[] = [
+                'id' => 'agents.crontab',
+                'group' => 'Агенты',
+                'label' => 'Агенты выполняются по cron',
+                'value' => (string)$crontab,
+                'ok' => $crontab === 'Y',
+                'severity' => 'info',
+                'finding' => [
+                    'title' => 'Агенты работают на хитах',
+                    'object' => 'Настройки → Агенты → «Выполнять по cron»',
+                    'evidence' => 'agents_use_crontab = ' . (string)$crontab,
+                    'recommendation' => 'Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.',
+                    'recheck' => 'Настройки → Агенты',
+                ],
+            ];
+        }
     }
 
     return $checks;
@@ -5225,7 +6000,7 @@ function elv_report_checks_manual(array $ctx): array
 
 # Сбор снимка: оркестратор, метаданные и настройки
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -5310,6 +6085,7 @@ function elv_snapshot_usage(): void
                         [--keep] [--skip-db] [--skip-meta] [--skip-runtime]
                         [--no-report] [--no-secret-check] [--max-file-bytes=2097152]
                         [--url=https://site.example/] [--skip-external]
+                        [--web-php=/path/to/web-php.json]
 
   --docroot=        корень сайта (где лежит bitrix/), обязателен
   --out=            путь к архиву вне DOCUMENT_ROOT; по умолчанию системный tmp
@@ -5317,6 +6093,8 @@ function elv_snapshot_usage(): void
   --skip-db         не снимать DDL (не рекомендуется)
   --skip-meta       не собирать bitrix_metadata.json (не рекомендуется)
   --skip-runtime    не собирать data/runtime.json (настройки, агенты, события)
+  --web-php=        JSON с разделом php, собранным веб-процессом (elv-audit.php):
+                    подмешивается в data/runtime.json вместо CLI-значений
   --url=            адрес сайта для внешней проверки: TLS, заголовки, служебные
                     пути, TTFB → data/external.json; без него проверка пропускается
   --skip-external   не выполнять внешнюю проверку, даже если --url= указан
@@ -5326,6 +6104,46 @@ function elv_snapshot_usage(): void
   --max-file-bytes  лимит размера одного файла кода (по умолчанию 2 МБ)
 
 TXT);
+}
+
+/**
+ * Читает раздел php, собранный веб-процессом (--web-php=). Некорректный
+ * файл или CLI-данные игнорируются: лучше no_data, чем подмена веб-настроек.
+ *
+ * @return array<string,mixed>|null
+ */
+function elv_snapshot_read_web_php(?string $path): ?array
+{
+    if ($path === null || trim($path) === '' || !is_file($path)) {
+        return null;
+    }
+    $raw = @file_get_contents($path);
+    if ($raw === false || trim($raw) === '') {
+        return null;
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data) || empty($data['is_web']) || empty($data['sapi']) || empty($data['version'])) {
+        return null;
+    }
+
+    return $data;
+}
+
+/**
+ * Подмешивает раздел php веб-процесса в runtime перед записью.
+ *
+ * @param array<string,mixed> $runtime
+ * @param array<string,mixed>|null $webPhp
+ * @return array<string,mixed>
+ */
+function elv_snapshot_merge_web_php(array $runtime, ?array $webPhp): array
+{
+    if ($webPhp === null || empty($webPhp['is_web']) || empty($webPhp['sapi']) || empty($webPhp['version'])) {
+        return $runtime;
+    }
+    $runtime['php'] = $webPhp;
+
+    return $runtime;
 }
 
 function elv_snapshot_fail(string $message, int $code = 1): void
@@ -5913,6 +6731,7 @@ function elv_snapshot_main(array $argv): int
         'skip-runtime' => false,
         'skip-external' => false,
         'external-url' => null,
+        'web-php' => null,
         'no-report' => false,
         'no-secret-check' => false,
         'exclude' => [],
@@ -5961,6 +6780,10 @@ function elv_snapshot_main(array $argv): int
         }
         if (str_starts_with($arg, '--external-url=')) {
             $options['external-url'] = substr($arg, strlen('--external-url='));
+            continue;
+        }
+        if (str_starts_with($arg, '--web-php=')) {
+            $options['web-php'] = substr($arg, strlen('--web-php='));
             continue;
         }
         if (str_starts_with($arg, '--out=')) {
@@ -6098,6 +6921,14 @@ function elv_snapshot_main(array $argv): int
                 $runtime = elv_bitrix_export_runtime($docroot);
             } catch (Throwable $e) {
                 throw new RuntimeException('Не удалось собрать настроечный слой: ' . $e->getMessage(), 0, $e);
+            }
+            if ($options['web-php'] !== null) {
+                $webPhp = elv_snapshot_read_web_php((string)$options['web-php']);
+                if ($webPhp === null) {
+                    $warnings[] = 'веб-раздел php не подмешан: --web-php не прочитан или не содержит веб-данных';
+                } else {
+                    $runtime = elv_snapshot_merge_web_php($runtime, $webPhp);
+                }
             }
             elv_snapshot_mkdir($payload . '/data');
             $runtimeJson = json_encode(
@@ -6979,9 +7810,9 @@ function elv_runtime_security_checks(): array
     return [
         ['key' => 'filter_action', 'module' => 'security', 'option' => 'filter_action', 'label' => 'Проактивный фильтр включён (filter/clear, не none)', 'ok' => ['filter', 'clear']],
         ['key' => 'filter_log', 'module' => 'security', 'option' => 'filter_log', 'label' => 'Фильтр пишет события в журнал', 'ok' => ['Y']],
+        ['key' => 'otp_allow_recovery_codes', 'module' => 'security', 'option' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'ok' => ['Y']],
         ['key' => 'otp_enabled', 'module' => 'security', 'option' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'ok' => ['Y']],
         ['key' => 'otp_mandatory_using', 'module' => 'security', 'option' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'ok' => ['Y']],
-        ['key' => 'otp_allow_recovery_codes', 'module' => 'security', 'option' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'ok' => ['Y']],
         ['key' => 'redirect_href_sign', 'module' => 'security', 'option' => 'redirect_href_sign', 'label' => 'Внешние ссылки подписаны', 'ok' => ['Y']],
         ['key' => 'redirect_referer_check', 'module' => 'security', 'option' => 'redirect_referer_check', 'label' => 'Проверка Referer при редиректе', 'ok' => ['Y']],
         ['key' => 'redirect_log', 'module' => 'security', 'option' => 'redirect_log', 'label' => 'Редиректы пишутся в журнал', 'ok' => ['Y']],
@@ -8823,7 +9654,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
 
 # Внешний контур, веб-страница сбора и PDF
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: tools/bitrix/check-external.php =====
 
@@ -11384,6 +12215,7 @@ if ($action !== null) {
 
         $exitCode = 1;
         $runner = null;
+        $webPhpFile = null;
         try {
             if ($kind === 'snapshot') {
                 $args = [
@@ -11415,7 +12247,33 @@ if ($action !== null) {
                         $args[] = $flag;
                     }
                 }
+                // Веб-настройки PHP (SAPI, OPcache, display_errors, сессии)
+                // собираем здесь, в веб-процессе: CLI-сборщик их не видит.
+                if (empty($_POST['skip_runtime'])) {
+                    $runtimeLib = $toolsDir . '/export-runtime.php';
+                    if (is_file($runtimeLib)) {
+                        require_once $runtimeLib;
+                        if (function_exists('elv_runtime_php_process')) {
+                            $phpFacts = elv_runtime_php_process();
+                            if (!empty($phpFacts['is_web'])) {
+                                $path = $runPath . '/.web-php.json';
+                                $encoded = json_encode(
+                                    $phpFacts,
+                                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+                                );
+                                if ($encoded !== false && @file_put_contents($path, $encoded) !== false) {
+                                    $webPhpFile = $path;
+                                    $args[] = '--web-php=' . $path;
+                                }
+                            }
+                        }
+                    }
+                }
                 $exitCode = elv_audit_run_tool($toolsDir . '/make-snapshot.php', $args, $toolsDir, $runner);
+                if ($webPhpFile !== null) {
+                    @unlink($webPhpFile);
+                    $webPhpFile = null;
+                }
                 if ($exitCode === 0) {
                     elv_audit_finalize_snapshot($runPath);
                 }
@@ -11436,6 +12294,9 @@ if ($action !== null) {
         } catch (Throwable $e) {
             echo '<span class="err">', elv_audit_h($e->getMessage()), "</span>\n";
             $exitCode = 1;
+        }
+        if ($webPhpFile !== null) {
+            @unlink($webPhpFile);
         }
 
         echo '</pre>';
@@ -12001,7 +12862,7 @@ exit(0);
 
 # Сравнение прогонов и дымовой тест
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -14450,6 +15311,719 @@ smoke_check(
     json_encode($secretFindings, JSON_UNESCAPED_UNICODE)
 );
 
+// 9. Доработки по оценкам экспорта и улучшений отчёта (пункты 3–14).
+
+// 9.1. Пункт 3: безопасная рекомендация для bitrix/.htaccess.
+$bitrixHtChecks = elv_report_checks_files([
+    'runtime' => [
+        'htaccess' => [
+            'root' => ['present' => false],
+            'upload' => ['present' => false],
+            'bitrix' => ['present' => false],
+        ],
+    ],
+]);
+$bitrixHt = null;
+foreach ($bitrixHtChecks as $candidate) {
+    if (($candidate['id'] ?? '') === 'htaccess.bitrix') {
+        $bitrixHt = $candidate;
+        break;
+    }
+}
+$bitrixHtRec = (string)($bitrixHt['finding']['recommendation'] ?? '');
+$bitrixHtRecheck = (string)($bitrixHt['finding']['recheck'] ?? '');
+smoke_check(
+    'п.3 файлы: bitrix/.htaccess — без «deny from all», про подкаталоги и стенд',
+    $bitrixHt !== null
+        && stripos($bitrixHtRec, 'deny from all') === false
+        && str_contains($bitrixHtRec, 'подкаталог')
+        && str_contains($bitrixHtRec, 'стенд')
+        && str_contains($bitrixHtRecheck, 'стенд'),
+    $bitrixHtRec
+);
+
+// Общая фикстура для пунктов 4–14: старый порядок OTP в снимке, null у
+// agents_use_crontab, удалённая БД и cookie без Secure.
+$polishSnap = $root . '/polish-snapshot';
+@mkdir($polishSnap . '/data', 0777, true);
+file_put_contents($polishSnap . '/manifest.json', json_encode([
+    'format' => 'elv-bitrix-snapshot/1',
+    'db_schema' => 'mysqldump',
+    'counts' => ['db_tables' => 1],
+    'files' => 1,
+    'code_bytes' => 1,
+], JSON_UNESCAPED_UNICODE));
+file_put_contents(
+    $polishSnap . '/db_schema.sql',
+    "CREATE TABLE `b_demo` (\n  `ID` int NOT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n"
+);
+file_put_contents($polishSnap . '/data/runtime.json', json_encode([
+    'htaccess' => [
+        'root' => [
+            'present' => true,
+            'rewrite_rules' => 1,
+            'no_indexes' => true,
+            'limit_request_body' => true,
+            'https_redirect' => true,
+        ],
+        'upload' => ['present' => true, 'php_disabled' => true, 'bytes' => 120],
+        'bitrix' => ['present' => false],
+    ],
+    'upload' => ['present' => true, 'scanned' => 1, 'count' => 0, 'php' => [], 'truncated' => false],
+    'security' => [
+        'checks' => [
+            ['key' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'value' => 'N', 'ok' => false],
+            ['key' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'value' => 'Y', 'ok' => true],
+            ['key' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'value' => 'N', 'ok' => false],
+            ['key' => 'session_db', 'label' => 'Сессии хранятся в БД', 'value' => 'N', 'ok' => false],
+            ['key' => 'use_secure_password_cookies', 'label' => 'Защищённые cookie паролей', 'value' => 'N', 'ok' => false],
+            ['key' => 'update_use_https', 'label' => 'HTTPS для обновлений и авторизации', 'value' => 'Y', 'ok' => true],
+        ],
+        'settings' => [],
+    ],
+    'settings_php' => [
+        'present' => true,
+        'safe_values' => ['exception_handling.debug' => false, 'cookies.secure' => false],
+        'connections' => [['host' => 'local'], ['host' => 'remote']],
+    ],
+    'agents' => ['total' => 1, 'active' => 1, 'items' => []],
+], JSON_UNESCAPED_UNICODE));
+$polishReport = elv_report_generate($polishSnap, null, ['no_html' => true]);
+$polishById = [];
+foreach ($polishReport['checks'] as $polishCheck) {
+    $polishById[(string)$polishCheck['id']] = $polishCheck;
+}
+$polishFindingsById = [];
+foreach ($polishReport['findings'] as $polishFinding) {
+    $polishFindingsById[(string)$polishFinding['id']] = $polishFinding;
+}
+$polishIds = array_map(static fn(array $f): string => (string)$f['id'], $polishReport['findings']);
+$polishHtml = elv_report_render_html($polishReport);
+
+// 9.2. Пункт 4: порядок 2FA — резервные коды → включение → обязательная.
+$secDefs = elv_runtime_security_checks();
+$secDefKeys = array_column($secDefs, 'key');
+$posRec = array_search('otp_allow_recovery_codes', $secDefKeys, true);
+$posEn = array_search('otp_enabled', $secDefKeys, true);
+$posMan = array_search('otp_mandatory_using', $secDefKeys, true);
+smoke_check(
+    'п.4 2FA: канонический порядок в export-runtime — резервные, включение, обязательная',
+    $posRec !== false && $posEn !== false && $posMan !== false && $posRec < $posEn && $posEn < $posMan,
+    'позиции: ' . var_export($posRec, true) . '/' . var_export($posEn, true) . '/' . var_export($posMan, true)
+);
+$otpCheckOrder = [];
+foreach ($polishReport['checks'] as $polishCheck) {
+    if (str_starts_with((string)$polishCheck['id'], 'security.otp_')) {
+        $otpCheckOrder[] = (string)$polishCheck['id'];
+    }
+}
+smoke_check(
+    'п.4 2FA: порядок проверок не зависит от порядка в снимке',
+    $otpCheckOrder === ['security.otp_allow_recovery_codes', 'security.otp_enabled', 'security.otp_mandatory_using'],
+    implode(', ', $otpCheckOrder)
+);
+$recFinding = $polishFindingsById['security.otp_allow_recovery_codes'] ?? [];
+$manFinding = $polishFindingsById['security.otp_mandatory_using'] ?? [];
+smoke_check(
+    'п.4 2FA: резервные коды — warning, обязательность — info',
+    ($recFinding['severity'] ?? '') === 'warning' && ($manFinding['severity'] ?? '') === 'info',
+    (string)($recFinding['severity'] ?? '') . ' / ' . (string)($manFinding['severity'] ?? '')
+);
+$recText = (string)($recFinding['recommendation'] ?? '');
+$manText = (string)($manFinding['recommendation'] ?? '');
+smoke_check(
+    'п.4 2FA: рекомендации ссылаются на предыдущий шаг',
+    str_contains($recText, 'Шаг 1') && str_contains($recText, 'Следующий шаг')
+        && str_contains($manText, 'Шаг 3') && str_contains($manText, 'после того, как вход'),
+    'резервные: ' . mb_substr($recText, 0, 80) . '; обязательная: ' . mb_substr($manText, 0, 80)
+);
+$polishPlanHtml = preg_match('/<section id="action-plan">.*?<\/section>/s', $polishHtml, $planPolishM)
+    ? $planPolishM[0]
+    : '';
+$posRecPlan = $polishPlanHtml === '' ? false : strpos($polishPlanHtml, 'Резервные коды 2FA запрещены');
+$posManPlan = $polishPlanHtml === '' ? false : strpos($polishPlanHtml, '2FA не обязательна для администраторов');
+smoke_check(
+    'п.4 2FA: в плане работ резервные коды раньше обязательной 2FA',
+    $polishPlanHtml !== '' && $posRecPlan !== false && $posManPlan !== false && $posRecPlan < $posManPlan,
+    'позиции в плане: ' . var_export($posRecPlan, true) . ' / ' . var_export($posManPlan, true)
+);
+
+// 9.3. Пункт 5: домен без проверенных проверок не имеет балла.
+$zeroDomains = array_values(array_filter(
+    $polishReport['domains'],
+    static fn(array $row): bool => (int)($row['checked'] ?? 0) === 0
+));
+$zeroScoresOk = $zeroDomains !== [];
+foreach ($zeroDomains as $zeroDomain) {
+    if (!array_key_exists('score', $zeroDomain) || $zeroDomain['score'] !== null) {
+        $zeroScoresOk = false;
+    }
+}
+$zeroRowsOk = $zeroDomains !== [];
+foreach ($zeroDomains as $zeroDomain) {
+    $zeroLabel = elv_report_h((string)$zeroDomain['label']);
+    if (!preg_match(
+        '/<tr><td><span class="dom-ico">.*?<\/span>' . preg_quote($zeroLabel, '/') . '<\/td>.*?<td>—<\/td><\/tr>/su',
+        $polishHtml
+    )) {
+        $zeroRowsOk = false;
+    }
+}
+smoke_check(
+    'п.5 домен без проверок не имеет балла: score=null и «—» в HTML',
+    $zeroScoresOk && $zeroRowsOk,
+    'доменов без проверок ' . count($zeroDomains)
+);
+
+// 9.4. Пункт 6: сумма 7 статусов покрытия и раздельные подписи.
+$cov6 = is_array($polishReport['summary']['coverage'] ?? null) ? $polishReport['summary']['coverage'] : [];
+$covStatusKeys = ['critical', 'warning', 'info', 'pass', 'no_data', 'not_checked', 'not_applicable'];
+$covSum6 = 0;
+foreach ($covStatusKeys as $covStatusKey) {
+    $covSum6 += (int)($cov6[$covStatusKey] ?? 0);
+}
+$covChips6 = preg_match_all(
+    '/class="d-(?:crit|warn|info|ok|nodata|notchk|na)">[^<]*<b>\d+<\/b> проверок<\/span>/u',
+    $polishHtml
+);
+smoke_check(
+    'п.6 покрытие: 7 плашек по статусам в сумме дают число проверок',
+    $covSum6 === count($polishReport['checks'])
+        && (int)($cov6['total'] ?? -1) === count($polishReport['checks'])
+        && (int)($cov6['checked'] ?? -1) === (int)($cov6['critical'] ?? 0)
+            + (int)($cov6['warning'] ?? 0) + (int)($cov6['info'] ?? 0) + (int)($cov6['pass'] ?? 0)
+        && $covChips6 === 7,
+    'сумма ' . $covSum6 . ' из ' . count($polishReport['checks']) . ', плашек ' . $covChips6
+);
+smoke_check(
+    'п.6 подписи: находки и проверки различаются',
+    str_contains($polishHtml, 'критичных находок: <b>')
+        && str_contains($polishHtml, 'находок «внимание»: <b>')
+        && str_contains($polishHtml, 'находок «к сведению»: <b>')
+        && str_contains($polishHtml, 'проверок в норме: <b>')
+);
+$domPassSum = array_sum(array_map(
+    static fn(array $row): int => (int)($row['pass'] ?? 0),
+    $polishReport['domains']
+));
+smoke_check(
+    'п.6 таблица доменов: колонки «Проверено» и «В норме» раздельно',
+    str_contains($polishHtml, '<th>Проверено</th><th>В норме</th>')
+        && substr_count($polishHtml, '<th>В норме</th>') === 1
+        && $domPassSum === (int)($cov6['pass'] ?? -1)
+        && $domPassSum === (int)($polishReport['summary']['checks_ok'] ?? -1),
+    'pass по доменам ' . $domPassSum
+);
+
+// 9.5. Пункт 7: effect по конкретной находке, а не по группе.
+$emptyEffects = [];
+foreach ($polishReport['findings'] as $polishFinding) {
+    if (trim((string)($polishFinding['effect'] ?? '')) === '') {
+        $emptyEffects[] = (string)($polishFinding['id'] ?? '');
+    }
+}
+smoke_check('п.7 последствие effect заполнено у всех находок', $emptyEffects === [], implode(', ', $emptyEffects));
+$cookiesSettingEffect = (string)($polishFindingsById['settings_php.cookies_secure']['effect'] ?? '');
+$dbLocalEffect = (string)($polishFindingsById['settings_php.db_local']['effect'] ?? '');
+smoke_check(
+    'п.7 effect настроек PHP — про cookie и удалённую БД, без «утечки путей и ошибок»',
+    $cookiesSettingEffect !== '' && $dbLocalEffect !== ''
+        && !str_contains($cookiesSettingEffect, 'утечки путей и ошибок')
+        && !str_contains($dbLocalEffect, 'утечки путей и ошибок')
+        && stripos($cookiesSettingEffect, 'cookie') !== false
+        && str_contains($dbLocalEffect, 'запрос')
+        && str_contains($dbLocalEffect, 'сети'),
+    rawurlencode($cookiesSettingEffect) . ' / ' . rawurlencode($dbLocalEffect)
+);
+$sessionEffect = (string)($polishFindingsById['security.session_db']['effect'] ?? '');
+$cookieSecEffect = (string)($polishFindingsById['security.use_secure_password_cookies']['effect'] ?? '');
+smoke_check(
+    'п.7 effect безопасности: сессии — про разлогин и серверы, cookie — про перехват',
+    str_contains($sessionEffect, 'сесси')
+        && str_contains($sessionEffect, 'разлогин')
+        && stripos($cookieSecEffect, 'cookie') !== false
+        && str_contains($cookieSecEffect, 'перехвач'),
+    mb_substr($sessionEffect, 0, 90)
+);
+
+// 9.6. Пункт 8: agents_use_crontab = null — no_data, N — находка, Y — pass.
+$agentsFixtureReport = static function (?string $crontab): array {
+    $builder = new ElvReportBuilder();
+    foreach (elv_report_checks_agents([
+        'runtime' => [
+            'agents' => ['total' => 1, 'active' => 1, 'items' => []],
+            'cache' => ['agents_use_crontab' => $crontab],
+        ],
+    ]) as $agentCheck) {
+        $builder->check(
+            (string)$agentCheck['id'],
+            (string)$agentCheck['group'],
+            (string)$agentCheck['label'],
+            $agentCheck['value'],
+            (bool)($agentCheck['ok'] ?? false),
+            (string)($agentCheck['severity'] ?? 'info'),
+            isset($agentCheck['finding']) && is_array($agentCheck['finding']) ? $agentCheck['finding'] : null,
+            (string)($agentCheck['status'] ?? ''),
+            (string)($agentCheck['reason'] ?? '')
+        );
+    }
+    return ['checks' => $builder->checks, 'findings' => $builder->findings];
+};
+$agentsCheckById = static function (array $report): ?array {
+    foreach ($report['checks'] as $agentCheck) {
+        if (($agentCheck['id'] ?? '') === 'agents.crontab') {
+            return $agentCheck;
+        }
+    }
+    return null;
+};
+$agentsFindingById = static function (array $report): ?array {
+    foreach ($report['findings'] as $agentFinding) {
+        if (($agentFinding['id'] ?? '') === 'agents.crontab') {
+            return $agentFinding;
+        }
+    }
+    return null;
+};
+$agNullReport = $agentsFixtureReport(null);
+$agNReport = $agentsFixtureReport('N');
+$agYReport = $agentsFixtureReport('Y');
+$agNullCheck = $agentsCheckById($agNullReport);
+smoke_check(
+    'п.8 агенты: null — no_data с причиной и без находки про хиты',
+    $agNullCheck !== null
+        && ($agNullCheck['status'] ?? '') === 'no_data'
+        && trim((string)($agNullCheck['reason'] ?? '')) !== ''
+        && $agentsFindingById($agNullReport) === null,
+    (string)($agNullCheck['status'] ?? '') . ' / ' . (string)($agNullCheck['reason'] ?? '')
+);
+$agNCheck = $agentsCheckById($agNReport);
+$agNFind = $agentsFindingById($agNReport);
+$agYCheck = $agentsCheckById($agYReport);
+smoke_check(
+    'п.8 агенты: N — находка про хиты, Y — pass',
+    $agNCheck !== null && ($agNCheck['status'] ?? '') === 'info'
+        && $agNFind !== null && str_contains((string)($agNFind['title'] ?? ''), 'хитах')
+        && $agYCheck !== null && ($agYCheck['status'] ?? '') === 'pass'
+        && $agentsFindingById($agYReport) === null,
+    'N=' . (string)($agNCheck['status'] ?? '') . ', Y=' . (string)($agYCheck['status'] ?? '')
+);
+
+// 9.7. Пункт 9: блок «Как получить полный отчёт» только при no_data.
+$mkNoDataCheck = static fn(string $id, string $group): array => [
+    'id' => $id,
+    'domain' => 'other',
+    'group' => $group,
+    'label' => 'Проверка ' . $id,
+    'value' => 'нет данных',
+    'ok' => false,
+    'status' => 'no_data',
+    'severity' => 'info',
+    'reason' => 'нет данных в фикстуре',
+];
+$noDataChecks9 = [];
+for ($i = 0; $i < 6; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('tree.item' . $i, 'Файлы и веб-сервер');
+}
+for ($i = 0; $i < 3; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('code.item' . $i, 'Код проекта');
+}
+for ($i = 0; $i < 3; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('db.item' . $i, 'База данных');
+}
+$noDataChecks9[] = $mkNoDataCheck('core.hashes', 'Инфраструктура');
+for ($i = 0; $i < 8; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('http.item' . $i, 'Внешний контур');
+}
+foreach (['php.web_version', 'php.opcache', 'php.display_errors', 'php.session'] as $phpNoDataId) {
+    $noDataChecks9[] = $mkNoDataCheck($phpNoDataId, 'Настройки PHP');
+}
+$noDataChecks9[] = $mkNoDataCheck('core.age', 'Инфраструктура');
+$noDataChecks9[] = $mkNoDataCheck('security.checks', 'Безопасность');
+$withNoData9 = $polishReport;
+$withNoData9['checks'] = $noDataChecks9;
+$withNoDataHtml9 = elv_report_render_html($withNoData9);
+$fullReportBlock9 = preg_match('/<div class="full-report" id="full-report">.*?<\/div>/s', $withNoDataHtml9, $frM9)
+    ? $frM9[0]
+    : '';
+smoke_check(
+    'п.9 блок «Как получить полный отчёт»: 4 действия, 26 из 27, предупреждение',
+    $fullReportBlock9 !== ''
+        && substr_count($fullReportBlock9, '<li>') === 4
+        && str_contains($fullReportBlock9, '<b>13</b> проверок')
+        && str_contains($fullReportBlock9, '<b>8</b> проверок')
+        && str_contains($fullReportBlock9, '<b>4</b> проверок')
+        && str_contains($fullReportBlock9, '<b>1</b> проверок')
+        && str_contains($fullReportBlock9, '<b>26 из 27</b> проверок «нет данных»')
+        && str_contains($fullReportBlock9, 'оценка может снизиться')
+        && str_contains($withNoDataHtml9, '.full-report{break-inside:avoid}'),
+    strip_tags($fullReportBlock9)
+);
+$withoutNoData9 = $polishReport;
+$withoutNoData9['checks'] = array_values(array_filter(
+    $polishReport['checks'],
+    static fn(array $check): bool => ($check['status'] ?? '') !== 'no_data'
+));
+$withoutNoDataHtml9 = elv_report_render_html($withoutNoData9);
+smoke_check(
+    'п.9 без no_data блока «Как получить полный отчёт» нет',
+    !str_contains($withoutNoDataHtml9, 'class="full-report"')
+        && !str_contains($withoutNoDataHtml9, 'Как получить полный отчёт')
+);
+
+// 9.8. Пункт 10: --statuses доходит до report.html, без карты HTML не меняется.
+$fixId10 = $polishIds[0] ?? '';
+$accId10 = $polishIds[1] ?? '';
+$statusMap10 = [];
+if ($fixId10 !== '') {
+    $statusMap10[$fixId10] = 'fixed';
+}
+if ($accId10 !== '') {
+    $statusMap10[$accId10] = 'accepted';
+}
+$statusFile10 = $root . '/statuses-norm.json';
+file_put_contents($statusFile10, json_encode($statusMap10, JSON_UNESCAPED_UNICODE));
+smoke_check(
+    'п.10 статусы: нормализация из массива, JSON-строки и файла, мусор отброшен',
+    count($statusMap10) === 2
+        && elv_report_normalize_statuses(['a' => 'fixed', 'b' => 'bad', 'c' => 'accepted']) === ['a' => 'fixed', 'c' => 'accepted']
+        && elv_report_normalize_statuses('{"x":"fixed","y":"bad"}') === ['x' => 'fixed']
+        && elv_report_normalize_statuses($statusFile10) === $statusMap10,
+    json_encode($statusMap10, JSON_UNESCAPED_UNICODE)
+);
+$plainHtml10 = elv_report_render_html($polishReport);
+$plainHtml10Again = elv_report_render_html($polishReport, []);
+smoke_check(
+    'п.10 статусы: без карты HTML без статусов и не меняется',
+    $plainHtml10 === $plainHtml10Again
+        && !str_contains($plainHtml10, 'class="reg-status')
+        && preg_match('/class="finding [^"]*status-(?:fixed|accepted)/', $plainHtml10) === 0
+        && !str_contains($plainHtml10, 'class="counts status-counts"')
+        && !str_contains($plainHtml10, 'исправлено находок'),
+    'длина ' . strlen($plainHtml10)
+);
+$statusHtml10 = elv_report_render_html($polishReport, $statusMap10);
+smoke_check(
+    'п.10 статусы: fixed/accepted видны в карточке и сводке',
+    str_contains($statusHtml10, 'id="finding-' . $fixId10 . '"')
+        && preg_match('/class="[^"]*status-fixed[^"]*"/', $statusHtml10) === 1
+        && preg_match('/class="[^"]*status-accepted[^"]*"/', $statusHtml10) === 1
+        && str_contains($statusHtml10, 'class="reg-status reg-fixed">исправлен</span>')
+        && str_contains($statusHtml10, 'class="reg-status reg-accepted">принят: решено не исправлять</span>')
+        && str_contains($statusHtml10, '<li>открыто находок: <b>' . (count($polishIds) - 2) . '</b></li>')
+        && str_contains($statusHtml10, '<li class="o">исправлено находок: <b>1</b></li>')
+        && str_contains($statusHtml10, '<li>принято находок: <b>1</b></li>'),
+    'исправлен ' . $fixId10 . ', принят ' . $accId10
+);
+$statusOut10 = $root . '/status-out';
+$statusReport10 = elv_report_generate($polishSnap, null, [
+    'html' => $statusOut10 . '/report.html',
+    'json' => $statusOut10 . '/findings.json',
+    'statuses' => $statusMap10,
+]);
+$statusOutHtml10 = (string)file_get_contents($statusOut10 . '/report.html');
+smoke_check(
+    'п.10 статусы: generate передаёт карту в report.html',
+    (int)($statusReport10['summary']['checks'] ?? -1) === count($polishReport['checks'])
+        && str_contains($statusOutHtml10, 'class="reg-status reg-fixed"')
+        && str_contains($statusOutHtml10, 'class="reg-status reg-accepted"')
+);
+
+// 9.9. Пункт 11: слияние веб-настроек PHP и --web-php.
+$webPhp11 = [
+    'is_web' => true,
+    'sapi' => 'fpm-fcgi',
+    'version' => '8.4.27',
+    'version_id' => 80427,
+    'opcache' => ['enabled' => true],
+    'display_errors' => '0',
+    'session' => ['save_path' => '/var/lib/php/sessions'],
+];
+$cliPhp11 = ['sapi' => 'cli', 'version' => '8.3.30', 'version_id' => 80330, 'is_web' => false];
+$merged11 = elv_snapshot_merge_web_php(['php' => $cliPhp11, 'stage' => 'x'], $webPhp11);
+smoke_check(
+    'п.11 runtime: раздел php заменяется веб-настройками, прочее сохраняется',
+    ($merged11['php'] ?? null) === $webPhp11 && ($merged11['stage'] ?? '') === 'x'
+);
+smoke_check(
+    'п.11 runtime: null или CLI-данные не подменяют php',
+    elv_snapshot_merge_web_php(['php' => $cliPhp11], null) === ['php' => $cliPhp11]
+        && elv_snapshot_merge_web_php(['php' => $cliPhp11], $cliPhp11) === ['php' => $cliPhp11]
+);
+$webPhpFile11 = $root . '/web-php.json';
+$cliPhpFile11 = $root . '/cli-php.json';
+$garbageWebPhp11 = $root . '/garbage-web-php.json';
+file_put_contents($webPhpFile11, json_encode($webPhp11, JSON_UNESCAPED_UNICODE));
+file_put_contents($cliPhpFile11, json_encode($cliPhp11, JSON_UNESCAPED_UNICODE));
+file_put_contents($garbageWebPhp11, '{"is_web":true}');
+smoke_check(
+    'п.11 --web-php: валидный JSON веб-процесса читается, CLI и мусор игнорируются',
+    elv_snapshot_read_web_php($webPhpFile11) === $webPhp11
+        && elv_snapshot_read_web_php($cliPhpFile11) === null
+        && elv_snapshot_read_web_php($garbageWebPhp11) === null
+        && elv_snapshot_read_web_php($root . '/missing-web-php.json') === null
+);
+$auditSource11 = (string)file_get_contents(__DIR__ . '/../elv-audit.php');
+smoke_check(
+    'п.11 elv-audit.php: собирает php в веб-процессе и передаёт --web-php',
+    str_contains($auditSource11, 'elv_runtime_php_process()')
+        && str_contains($auditSource11, "--web-php=' . \$path")
+        && str_contains($auditSource11, '@unlink($webPhpFile)')
+        && str_contains($auditSource11, "if (empty(\$_POST['skip_runtime']))")
+);
+
+// 9.10. Пункт 12: report.doc, CSV-пакет, ссылки в подвале.
+$exportDir = $root . '/export-out';
+$exportOptions = [
+    'html' => $exportDir . '/report.html',
+    'json' => $exportDir . '/findings.json',
+    'csv_dir' => 'tasks',
+    'statuses' => $statusMap10,
+];
+elv_report_generate($polishSnap, null, $exportOptions);
+$expectedCsvNames = ['summary.csv', 'findings.csv', 'checks.csv', 'manual.csv', 'deps.csv', 'domains.csv'];
+$csvMissing = [];
+foreach ($expectedCsvNames as $csvName) {
+    if (!is_file($exportDir . '/tasks/' . $csvName)) {
+        $csvMissing[] = $csvName;
+    }
+}
+smoke_check(
+    'п.12 --csv-dir: 6 CSV рядом с отчётом, относительный путь от report.html',
+    $csvMissing === []
+        && is_file($exportDir . '/report.html')
+        && is_file($exportDir . '/report.doc')
+        && is_file($exportDir . '/report-editor.html'),
+    'нет: ' . implode(', ', $csvMissing)
+);
+$csvHeaders12 = [
+    'summary.csv' => 'metric;value',
+    'findings.csv' => 'id;domain;severity;title;object;evidence;recommendation;effect;effort;recheck',
+    'checks.csv' => 'id;group;label;value;status;severity;reason',
+    'manual.csv' => 'id;layer;item;where;expect;status;why',
+    'deps.csv' => 'module;agents;events_in;events_out;options;total',
+    'domains.csv' => 'domain;label;checks;checked;pass;no_data;not_checked;not_applicable;critical;warning;info;score',
+];
+$csvExpectedRows12 = [
+    'findings.csv' => count($polishReport['findings']) + 1,
+    'checks.csv' => count($polishReport['checks']) + 1,
+    'manual.csv' => count($polishReport['manual']['items'] ?? []) + 1,
+    'deps.csv' => count($polishReport['dependencies'] ?? []) + 1,
+    'domains.csv' => count($polishReport['domains'] ?? []) + 1,
+];
+$csvOk12 = true;
+$csvProblem12 = '';
+foreach ($csvHeaders12 as $csvName => $csvHeader) {
+    $csvContent = (string)file_get_contents($exportDir . '/tasks/' . $csvName);
+    $csvBody = str_starts_with($csvContent, "\xEF\xBB\xBF") ? substr($csvContent, 3) : $csvContent;
+    $csvLines = explode("\r\n", rtrim($csvBody, "\r\n"));
+    if (!str_starts_with($csvContent, "\xEF\xBB\xBF")
+        || ($csvLines[0] ?? '') !== $csvHeader
+        || !str_contains($csvContent, "\r\n")) {
+        $csvOk12 = false;
+        $csvProblem12 = $csvName . ': BOM/шапка/CRLF';
+        break;
+    }
+    if (isset($csvExpectedRows12[$csvName]) && count($csvLines) !== $csvExpectedRows12[$csvName]) {
+        $csvOk12 = false;
+        $csvProblem12 = $csvName . ': строк ' . count($csvLines) . ' вместо ' . $csvExpectedRows12[$csvName];
+        break;
+    }
+}
+smoke_check('п.12 CSV: BOM, «;», CRLF, шапки и число строк', $csvOk12, $csvProblem12);
+$summaryCsv12 = (string)file_get_contents($exportDir . '/tasks/summary.csv');
+smoke_check(
+    'п.12 summary.csv: оценка, покрытие и снимок',
+    str_contains($summaryCsv12, "metric;value\r\nscore;")
+        && str_contains($summaryCsv12, "\r\ncoverage_pass;")
+        && str_contains($summaryCsv12, "\r\nsnapshot_format;")
+);
+$csvEscape12 = elv_report_csv_document(['a', 'b', 'c'], [
+    ['=SUM(A1:A2)', 'x;y', 'q"z'],
+    ['-1+1', '@cmd', '+1'],
+    ["line1\nline2", '', 'ok'],
+]);
+smoke_check(
+    'п.12 CSV: экранирование формул, кавычек, «;» и переводов строк',
+    str_starts_with($csvEscape12, "\xEF\xBB\xBF")
+        && str_contains($csvEscape12, "'=SUM(A1:A2);\"x;y\";\"q\"\"z\"")
+        && str_contains($csvEscape12, "'-1+1;'@cmd;'+1")
+        && str_contains($csvEscape12, "\"line1\nline2\";;ok")
+        && substr_count($csvEscape12, "\r\n") === 4
+);
+$exportDoc12 = (string)file_get_contents($exportDir . '/report.doc');
+smoke_check(
+    'п.12 report.doc: HTML-копия с Word Meta и UTF-8 BOM',
+    str_starts_with($exportDoc12, "\xEF\xBB\xBF<!doctype html>")
+        && str_contains($exportDoc12, '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">')
+        && str_contains($exportDoc12, '<meta name="ProgId" content="Word.Document">')
+        && str_contains($exportDoc12, '<meta name="Generator" content="Microsoft Word 15">'),
+    'байт ' . strlen($exportDoc12)
+);
+$exportHtml12 = (string)file_get_contents($exportDir . '/report.html');
+$exportFooter12 = preg_match('/<footer>.*?<\/footer>/s', $exportHtml12, $footerExportM)
+    ? $footerExportM[0]
+    : '';
+smoke_check(
+    'п.12 подвал: ссылки на Word, JSON, CSV и редактор; PDF только при наличии',
+    str_contains($exportFooter12, '<a href="report.doc" download>report.doc</a>')
+        && str_contains($exportFooter12, '<a href="findings.json" download>findings.json</a>')
+        && str_contains($exportFooter12, '<a href="tasks/summary.csv" download>tasks/summary.csv</a>')
+        && str_contains($exportFooter12, '<a href="report-editor.html">редактор статусов</a>')
+        && !str_contains($exportFooter12, 'report.pdf'),
+    strip_tags($exportFooter12)
+);
+file_put_contents($exportDir . '/report.pdf', "%PDF-1.4 smoke");
+elv_report_generate($polishSnap, null, $exportOptions);
+$exportHtmlPdf12 = (string)file_get_contents($exportDir . '/report.html');
+smoke_check(
+    'п.12 подвал: report.pdf подхватывается, если файл есть',
+    str_contains($exportHtmlPdf12, '<a href="report.pdf">report.pdf</a>')
+);
+$nested12 = $exportDir . '/nested';
+@mkdir($nested12, 0777, true);
+elv_report_generate($polishSnap, null, [
+    'html' => $nested12 . '/report.html',
+    'json' => $exportDir . '/findings.json',
+]);
+$nestedHtml12 = (string)file_get_contents($nested12 . '/report.html');
+smoke_check(
+    'п.12 относительные ссылки подвала: JSON из вложенного каталога',
+    elv_report_relative_href('C:\\tmp\\a\\b', 'C:/tmp/a/c/d.json') === '../c/d.json'
+        && elv_report_relative_href('C:\\tmp\\a', 'C:/tmp/a/d.json') === 'd.json'
+        && str_contains($nestedHtml12, '<a href="../findings.json" download>findings.json</a>')
+);
+smoke_check(
+    'п.12 report.html: без JS, внешних стилей, select/input и contenteditable',
+    !preg_match('/<\s*(script|link)\b/i', $exportHtmlPdf12)
+        && !str_contains($exportHtmlPdf12, '@import')
+        && !preg_match('/href="https?:/i', $exportHtmlPdf12)
+        && !preg_match('/<\s*(select|input)\b/i', $exportHtmlPdf12)
+        && stripos($exportHtmlPdf12, 'contenteditable') === false,
+    'HTML ' . strlen($exportHtmlPdf12) . ' байт'
+);
+
+// 9.11. Пункт 13: якоря/ID находок, формула оценки, sticky TOC.
+$anchors13Ok = $polishReport['findings'] !== [];
+foreach ($polishReport['findings'] as $polishFinding) {
+    $fid13 = (string)$polishFinding['id'];
+    if (!str_contains($polishHtml, 'id="finding-' . elv_report_h($fid13) . '"')
+        || !str_contains($polishHtml, '<span class="finding-id">[' . elv_report_h($fid13) . ']</span>')) {
+        $anchors13Ok = false;
+        break;
+    }
+}
+smoke_check(
+    'п.13 якоря и видимые ID у всех находок',
+    $anchors13Ok
+        && preg_match_all('/id="finding-[^"]+"/', $polishHtml) === count($polishReport['findings']),
+    'находок ' . count($polishReport['findings'])
+);
+$sum13 = $polishReport['summary'];
+$expectedFormula13 = '100 − 15×критично − 5×внимание − 1×к сведению = ' . (int)$sum13['score'];
+$expectedCalc13 = 'max(0, 100 − 15×' . (int)$sum13['critical'] . ' − 5×' . (int)$sum13['warning']
+    . ' − 1×' . (int)$sum13['info'] . ') = max(0, 100 − ' . (15 * (int)$sum13['critical'])
+    . ' − ' . (5 * (int)$sum13['warning']) . ' − ' . (int)$sum13['info'] . ') = ' . (int)$sum13['score'];
+smoke_check(
+    'п.13 формула оценки совпадает с summary.score',
+    str_contains($polishHtml, $expectedFormula13) && str_contains($polishHtml, $expectedCalc13),
+    $expectedCalc13
+);
+$zeroReport13 = $polishReport;
+$zeroReport13['summary']['critical'] = 0;
+$zeroReport13['summary']['warning'] = 0;
+$zeroReport13['summary']['info'] = 0;
+$zeroReport13['summary']['score'] = 100;
+$zeroReport13['summary']['penalty'] = 0;
+$zeroHtml13 = elv_report_render_html($zeroReport13);
+$clampReport13 = $polishReport;
+$clampReport13['summary']['critical'] = 8;
+$clampReport13['summary']['warning'] = 0;
+$clampReport13['summary']['info'] = 0;
+$clampReport13['summary']['score'] = 0;
+$clampReport13['summary']['penalty'] = 120;
+$clampHtml13 = elv_report_render_html($clampReport13);
+smoke_check(
+    'п.13 формула оценки: нули не скрываются, штраф больше 100 даёт 0',
+    str_contains($zeroHtml13, 'max(0, 100 − 15×0 − 5×0 − 1×0) = max(0, 100 − 0 − 0 − 0) = 100')
+        && str_contains($clampHtml13, '100 − 15×критично − 5×внимание − 1×к сведению = 0')
+        && str_contains($clampHtml13, 'max(0, 100 − 15×8 − 5×0 − 1×0) = max(0, 100 − 120 − 0 − 0) = 0')
+);
+$printStart13 = strpos($polishHtml, '@media print{');
+$styleEnd13 = $printStart13 === false ? false : strpos($polishHtml, '</style>', $printStart13);
+$printCss13 = ($printStart13 !== false && $styleEnd13 !== false)
+    ? substr($polishHtml, $printStart13, $styleEnd13 - $printStart13)
+    : '';
+smoke_check(
+    'п.13 оглавление: sticky на экране, видимо в печати и на узком экране',
+    str_contains($polishHtml, 'nav.toc{position:sticky;top:0;')
+        && $printCss13 !== ''
+        && str_contains($printCss13, 'nav.toc{position:static;display:flex;')
+        && preg_match('/nav\.toc\{[^}]*display\s*:\s*none/', $printCss13) === 0
+        && str_contains($polishHtml, '@media (max-width:720px)')
+        && str_contains($polishHtml, 'nav.toc{gap:6px 10px;font-size:13px;padding:6px 8px}'),
+    'print CSS ' . strlen($printCss13) . ' байт'
+);
+
+// 9.12. Пункт 14: report-editor.html — компаньон статусов.
+$editor14 = (string)file_get_contents($exportDir . '/report-editor.html');
+$editorJson14Ok = preg_match(
+    '/<script type="application\/json" id="editor-data">(.*?)<\/script>/s',
+    $editor14,
+    $editorM14
+) === 1;
+$editorData14 = $editorJson14Ok ? json_decode($editorM14[1], true) : null;
+$editorIds14 = is_array($editorData14['findings'] ?? null)
+    ? array_map(static fn(array $row): string => (string)($row['id'] ?? ''), $editorData14['findings'])
+    : [];
+smoke_check(
+    'п.14 редактор: встроенный JSON с находками, статусами и командой',
+    $editorJson14Ok && is_array($editorData14)
+        && $editorIds14 === $polishIds
+        && ($editorData14['statuses'] ?? null) === $statusMap10
+        && isset(
+            $editorData14['statusLabels']['open'],
+            $editorData14['statusLabels']['fixed'],
+            $editorData14['statusLabels']['accepted']
+        )
+        && str_contains((string)($editorData14['command'] ?? ''), '--statuses=statuses.json')
+        && !str_contains($editorM14[1], '<'),
+    'находок ' . count($editorIds14)
+);
+smoke_check(
+    'п.14 редактор: open/fixed/accepted, комментарий, localStorage, экспорт и команда',
+    str_contains($editor14, 'id="export"')
+        && str_contains($editor14, 'id="reset"')
+        && str_contains($editor14, 'id="copy-command"')
+        && str_contains($editor14, "['open', 'fixed', 'accepted']")
+        && str_contains($editor14, 'input.placeholder')
+        && str_contains($editor14, 'localStorage.getItem')
+        && str_contains($editor14, 'localStorage.setItem')
+        && str_contains($editor14, 'function flatStatuses()')
+        && str_contains($editor14, "a.download = 'statuses.json'")
+        && str_contains($editor14, 'navigator.clipboard')
+        && str_contains($editor14, "setAttribute('data-id'")
+);
+smoke_check(
+    'п.14 report.html остаётся read-only: без JS, select, input и contenteditable',
+    !preg_match('/<\s*script\b/i', $exportHtml12)
+        && !preg_match('/<\s*(select|input)\b/i', $exportHtml12)
+        && stripos($exportHtml12, 'contenteditable') === false
+);
+$cycleDir14 = $root . '/cycle-out';
+elv_report_generate($polishSnap, null, [
+    'html' => $cycleDir14 . '/report.html',
+    'json' => $cycleDir14 . '/findings.json',
+    'statuses' => is_array($editorData14['statuses'] ?? null) ? $editorData14['statuses'] : [],
+]);
+$cycleHtml14 = (string)file_get_contents($cycleDir14 . '/report.html');
+smoke_check(
+    'п.14 цикл: статусы из редактора доходят до report.html через --statuses',
+    str_contains($cycleHtml14, 'class="reg-status reg-fixed"')
+        && str_contains($cycleHtml14, 'class="reg-status reg-accepted"'),
+    'статусов в карте ' . count($statusMap10)
+);
+
 smoke_rm($root);
 
 echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;
@@ -14461,7 +16035,7 @@ exit($fail === 0 ? 0 : 1);
 
 # Гейт, зеркало и CI
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -15370,18 +16944,18 @@ jobs:
 
 # Документация: инструменты, правила, тест-план и чек-лист
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: tools/bitrix/README.md =====
 
 ---
 status: проверено
 owner: команда Info
-updated: 2026-12-16
+updated: 2026-12-17
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
 artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — 87 проверок, 47/100, 36 в норме (покрытие 55 из 87); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 185 проверок smoke
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 227 проверок smoke
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -15399,11 +16973,11 @@ proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26
 | `export-meta.php` | поднимает ядро и печатает JSON: `SM_VERSION`, PHP, модули с версиями, типы инфоблоков, инфоблоки (ID, код, URL, свойства с `USER_TYPE`, привязки `SECTION_PROPERTY`), HL-блоки с полями, сайты, шаблоны |
 | `export-runtime.php` | читает из БД то, что определяет поведение сайта: активный шаблон (`b_site_template`), опции безопасности и кеша (`b_option`, белый список), агенты (`b_agent`), события (`b_module_to_module`), счётчики пользователей, размеры БД, очередь `b_event`, администраторов, `SHOW VARIABLES` MySQL и агрегаты магазина; отдельно — константы `bitrix/php_interface/dbconn.php` без выполнения файла, живое дерево (служебные пути, дампы, права 777, кеш, диск), веб-настройки PHP и хеши ключевых файлов ядра. Секреты, ключи и `~crypto_*` не выгружаются |
 | `make-snapshot.php` | собирает архив: метаданные + `data/runtime.json` + `db_schema.sql` + кастомный код + `file_tree.txt` + `manifest.json` (включает `ai_summary` из отчёта) |
-| `make-report.php` | читает готовый снимок и делает `data/findings.json` (проверки, находки, покрытие и домены, `ai_summary`, зависимости) и `report.html` — самодостаточный отчёт для человека; по флагам выгружает реестр работ в CSV и Markdown |
+| `make-report.php` | читает готовый снимок и делает `data/findings.json` (проверки, находки, покрытие и домены, `ai_summary`, зависимости), `report.html` — самодостаточный отчёт для человека, `report.doc` — HTML-копию для Word, `report-editor.html` — компаньон для правки статусов; по флагам выгружает реестр работ в CSV и Markdown и CSV-пакет `--csv-dir=tasks/` (6 файлов) |
 | `compare-reports.php` | сравнивает два отчёта «до/после»: новые, закрытые и оставшиеся находки, смену критичности, дельту оценки и проверок по доменам; пишет HTML и JSON |
 | `check-external.php` | внешний контур по URL: сертификат TLS, редирект HTTP→HTTPS, защитные заголовки, коды служебных путей (`.git`, `.env`, `init.php`, …), TTFB без времени подключения, сжатие/кеш статики, SEO-теги главной и доступность sitemap по HTTP, пометка возможной блокировки WAF/CDN; пишет `data/external.json`, отчёт подхватывает его сам |
 | `make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge: находит браузер сам или `--browser=`, проверяет сигнатуру и размер файла |
-| `elv-audit.php` | веб-страница «одной кнопкой»: вход по ключу с CSRF, снимок и отчёт из браузера, журнал прогона; проверяет полноту набора инструментов и пишет в `meta.json`, каким путём шёл прогон (`spawn`/`inline`) |
+| `elv-audit.php` | веб-страница «одной кнопкой»: вход по ключу с CSRF, снимок и отчёт из браузера, журнал прогона; проверяет полноту набора инструментов, собирает веб-настройки PHP в веб-процессе и передаёт их CLI через `--web-php`, пишет в `meta.json`, каким путём шёл прогон (`spawn`/`inline`) |
 | `snapshot-report.bat` | одна кнопка для Windows: снимок + отчёт + распаковка + открытие `report.html`; путь к сайту запоминает |
 
 Оба коллектора, сборщик и отчёт — только CLI: прямой веб-запрос к ним получает
@@ -15563,6 +17137,7 @@ tar -xzf /tmp/site-snapshot.tar.gz -C /tmp/site-report
 | `--skip-meta` | не собирать `bitrix_metadata.json` |
 | `--skip-runtime` | не собирать `data/runtime.json` (настройки, агенты, события) |
 | `--url=` / `--external-url=` | адрес сайта для внешней проверки: TLS, редирект, заголовки, служебные пути, TTFB → `data/external.json`; без него шаг пропускается |
+| `--web-php=` | JSON раздела `php`, собранный в веб-процессе (`elv-audit.php`): подменяет `php` в `runtime.json` после CLI-сборки, чтобы веб-настройки PHP не становились `no_data` при `runner: spawn`; CLI-данные и битый файл игнорируются |
 | `--skip-external` | не выполнять внешнюю проверку, даже если `--url=` указан |
 | `--no-report` | не собирать `report.html` и `data/findings.json` |
 | `--no-secret-check` | не падать на найденных секретах, только предупредить |
@@ -15770,6 +17345,33 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 инлайн-CSS без JS и CDN; `@media print` сохраняет смысл в ч/б (рамки, иконки,
 полосу критичности), убирая заливку.
 
+Дополнительно 17.12.2026:
+
+- у каждой находки есть якорь `id="finding-<id>"` и видимый ID; рядом с
+  оценкой — разбивка `100 − 15×критично − 5×внимание − 1×к сведению = N` и
+  пошаговый расчёт (нули не скрываются, штраф больше 100 даёт 0);
+  оглавление `position: sticky`, в печати и на узком экране остаётся
+  читаемым;
+- при `no_data > 0` выводится блок «Как получить полный отчёт» с 4 действиями
+  (пересборка снимка, `--url=`, веб-PHP, дата ядра), числом закрываемых
+  проверок и предупреждением, что после пересборки оценка может снизиться;
+  без `no_data` блока нет; статусы `no_data`/`not_checked`/`not_applicable`
+  не меняются;
+- `--statuses` (JSON-карта `id → open|fixed|accepted` или путь к файлу)
+  доходит до карточки находки и сводки: закрытые и принятые находки видны
+  как `исправлен` / `принят: решено не исправлять`; без карты HTML не
+  меняется;
+- рядом с `report.html` пишутся `report.doc` (копия HTML с Word MIME/`ProgId`
+  и UTF-8 BOM, без DOCX/PHPWord) и `report-editor.html` (встроенный JSON,
+  `open`/`fixed`/`accepted`, комментарий, `localStorage`, скачивание
+  `statuses.json` и копирование команды пересборки); `report.html` остаётся
+  read-only без `<script>`, `<select>`, `<input>` и `contenteditable`;
+- `--csv-dir=tasks/` пишет 6 CSV (`summary`, `findings`, `checks`, `manual`,
+  `deps`, `domains`) с UTF-8 BOM, разделителем «;», CRLF и экранированием
+  формул; ссылки в подвале относительные и появляются только на
+  существующие файлы (`report.doc`, `findings.json`, `tasks/summary.csv`,
+  `report-editor.html`, `report.pdf` — если он есть).
+
 У каждой находки в `findings.json` и в HTML есть карточка для ручной работы:
 
 | Поле | Что внутри |
@@ -15853,7 +17455,7 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 ### Реестр работ и акт приёмки
 
 Тот же отчёт умеет выгрузить таблицу «проблема → место → что сделать →
-статус»: 17 автоматических находок и 18 ручных пунктов, 35 строк. Это рабочий
+статус»: 16 автоматических находок и 18 ручных пунктов, 34 строки. Это рабочий
 документ для заказчика и подрядчика, а не ещё один отчёт.
 
 ```bash
@@ -15866,7 +17468,8 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot \
 |---|---|
 | `--registry-csv=` | CSV для Excel: UTF-8 BOM, разделитель «;», переводы строк CRLF |
 | `--registry-md=` | Markdown: раздел находок и раздел ручного чек-листа |
-| `--statuses=` | JSON-карта `id → open\|fixed\|accepted` или путь к JSON-файлу |
+| `--statuses=` | JSON-карта `id → open\|fixed\|accepted` или путь к JSON-файлу; статусы отражаются и в реестре, и в `report.html` |
+| `--csv-dir=` | каталог CSV-пакета (относительно `report.html` или абсолютный): 6 файлов `summary`, `findings`, `checks`, `manual`, `deps`, `domains` с UTF-8 BOM, «;» и CRLF |
 
 Статус ставит исполнитель: по умолчанию находка «открыта», «исправлен» —
 проверка пройдена повторно, «принят» — решено не исправлять (риск осознан).
@@ -15958,8 +17561,8 @@ php tools/bitrix/make-pdf.php \
 | `data/runtime.json` | 139 КБ |
 | `data/external.json` | в эталонном снимке нет: он собран без `--url=`, поэтому `http.*` — `no_data` |
 | `report.html` | 53,5 КБ, оценка 47/100: критично 0, внимание 9, к сведению 8; проверок 73, в норме 36; ручной чек-лист — 18 пунктов |
-| `data/findings.json` | 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей; отчёт, собираемый текущими инструментами из этого снимка, даёт проверок 87, 36 в норме, 47/100, покрытие 55 из 87 (`no_data` 26, `not_checked` 5, `not_applicable` 1), 15 доменов и `ai_summary`; сам файл `report.html` в эталонном снимке не перезаписывался (пересборка — только с подтверждением владельца) |
-| `registry.csv`, `registry.md` | реестр работ: 35 строк (17 находок + 18 ручных пунктов), все находки «открыты» |
+| `data/findings.json` | на диске 17 находок и 18 ручных пунктов, 44 модуля в индексе зависимостей; отчёт, собираемый текущими инструментами из этого снимка, даёт проверок 87, 36 в норме, 48/100, 16 находок (9 `warning`, 7 `info`), покрытие 54 из 87 (`no_data` 27, `not_checked` 5, `not_applicable` 1), 15 доменов и `ai_summary`; сам файл `report.html` в эталонном снимке не перезаписывался (пересборка — только с подтверждением владельца) |
+| `registry.csv`, `registry.md` | реестр работ на диске: 35 строк (17 находок + 18 ручных пунктов), все находки «открыты»; текущие инструменты собирают 34 строки (16 находок + 18 ручных пунктов) |
 | Файлов в архиве | 133 (128 кода + `robots.txt`, `sw.js`, `manifest.webmanifest`, `offline.html`, `preview/sitemap.xml`) |
 | Размер архива | 0,38 МБ |
 | `check-secrets` на распакованной копии | 0 находок (138 файлов) |
@@ -16017,7 +17620,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-185 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+227 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -16207,9 +17810,9 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
 
 | Путь | Что это |
 |---|---|
-| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты собирают по нему 87 проверок, 47/100 |
+| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты собирают по нему 87 проверок, 48/100 |
 | `snapshot-2026-12-15\bitrix-snapshot\data\findings.json` | Машинный результат проверок |
-| `snapshot-2026-12-15\bitrix-snapshot\registry.csv`, `registry.md` | Реестр работ: 35 строк (17 находок + 18 ручных пунктов) |
+| `snapshot-2026-12-15\bitrix-snapshot\registry.csv`, `registry.md` | Реестр работ на диске: 35 строк (17 находок + 18 ручных пунктов); текущие инструменты собирают 34 строки (16 + 18) |
 | `snapshot-2026-12-15\bitrix-snapshot\report.pdf` | Печать `report.html` через `make-pdf.php` (Chrome/Edge), 20 страниц |
 | `snapshot-p0\compare\` | Сравнения «до/после» по снимкам P0: self, MyISAM, debug |
 | `tools\bitrix\snapshots\` | Рабочие прогоны `.bat` (в git не входят) |
@@ -16534,9 +18137,9 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Полнота проверок | 87 проверок, 36 `pass`, 0 критичных по эталонному снимку стенда 04 (на диске `report.html` — 73 проверки, не перезаписывался) | не меньше | `data/findings.json` → `summary` |
 | Внешний контур | 5 проверок `http.*` на 8081: 2 `pass`, 1 `warning`, 2 `not_applicable` | TLS и редирект проверяются на HTTPS-сайте | `check-external.php --findings=` |
 | Размер снимка кода | 311 файлов / 0,34 МБ без БД | без медиа и ядра | `manifest.json` |
-| Повторяемость | оценка 47/100 на эталонном снимке | та же после правок | `make-report.php` |
+| Повторяемость | оценка 48/100 на эталонном снимке | та же после правок | `make-report.php` |
 | Доказательство закрытия | каждый прогон живёт отдельно | новые, закрытые и оставшиеся находки + дельта оценки | `compare-reports.php` |
-| Реестр для акта | список находок в отчёте | 35 строк (17 + 18) со статусами | `--registry-csv`, `--registry-md` |
+| Реестр для акта | список находок в отчёте | 34 строки (16 + 18) со статусами | `--registry-csv`, `--registry-md` |
 
 Оценка — не рейтинг сайта: `100 − 15×критичных − 5×внимание − 1×к сведению`.
 Она нужна, чтобы видеть динамику, а не чтобы «продать» сайт.
@@ -16596,8 +18199,8 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Уровень | Чем | Что ловит | Где |
 |---|---|---|---|
 | Синтаксис | `php -l` каждого изменённого файла | опечатки, незакрытые скобки | локально |
-| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок; guard `PHP_SAPI` во всех инструментах, `pack-web`, плейсхолдеры секретов, CSV-инъекция, инвариант `check()`, TLS из `OpenSSLCertificate`, TTFB без подключения, мягкие заголовки, вердикты путей и WAF/CDN, магазин на фикстурах, `db.variables`, `tree.hygiene`, `php.*`, `core.hashes`, `http.static`/`http.seo`/`http.sitemap`, покрытие, домены и `ai_summary`, визуальный слой отчёта (иконки и классы 7 статусов, легенда, печать, блок покрытия и топ-3, план работ, «Что уже сделано хорошо», риск на каждой находке, иконки и полосы доменов, команда реестра и глоссарий) | 185 проверок |
-| Отчёт | `make-report.php` по эталонному снимку | регрессия проверок и оценки | 87 проверок, 47/100 |
+| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок; guard `PHP_SAPI` во всех инструментах, `pack-web`, плейсхолдеры секретов, CSV-инъекция, инвариант `check()`, TLS из `OpenSSLCertificate`, TTFB без подключения, мягкие заголовки, вердикты путей и WAF/CDN, магазин на фикстурах, `db.variables`, `tree.hygiene`, `php.*`, `core.hashes`, `http.static`/`http.seo`/`http.sitemap`, покрытие, домены и `ai_summary`, визуальный слой отчёта (иконки и классы 7 статусов, легенда, печать, блок покрытия и топ-3, план работ, «Что уже сделано хорошо», риск на каждой находке, иконки и полосы доменов, команда реестра и глоссарий); доработки 17.12.2026 (безопасный `htaccess.bitrix`, порядок 2FA, `score = null`, 7 плашек покрытия и раздельные подписи, `effect` по находке, `crontab = null`, блок «Как получить полный отчёт», `--statuses` в HTML, слияние `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`) | 227 проверок |
+| Отчёт | `make-report.php` по эталонному снимку | регрессия проверок и оценки | 87 проверок, 48/100 |
 | Состав проекта | `scripts\gate.bat` | нет файла, разошлось зеркало, нет отчёта, счётчики документов, `pack-web` в чистом процессе | exit 0 |
 | Веб-доступ | ручной прогон `elv-audit.php` на `php -S` | ключ, CSRF, лимит по IP, «прерван», 404 на прямой вызов инструментов | по чек-листу; в CI — задача `web-linux` (прогон `49811347083` — success, `runner=spawn`) |
 | Стенд | снимок на Docker `D:\bitrix doker` | реальные БД, ядро, runtime | 8081 работает; 8080 — trial истёк |
@@ -16667,7 +18270,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - `php -l` изменённых файлов — 0 ошибок;
 - `scripts\gate.bat` — exit `0` (состав, smoke, отчёт, зеркало, счётчики документов, `pack-web`);
-- отчёт по эталонному снимку собирается и содержит 87 проверок (47/100);
+- отчёт по эталонному снимку собирается и содержит 87 проверок (48/100);
 - `report.pdf` новее `report.html` (пересобран `make-pdf.php`);
 - CI на GitHub по запушенному коммиту — success на матрице PHP 8.0/8.1/8.3/8.4, а задачи `tls-live` и `web-linux` — пройдены;
 - в снимке нет `elv-audit*`, `.env`, дампов и медиа;
@@ -16699,7 +18302,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (185 smoke, 87 отчёт);
+- число проверок совпадает с ожидаемым (227 smoke, 87 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -16729,11 +18332,11 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - [ ] `php -l` изменённых файлов — 0 ошибок.
 - [ ] `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — «Все проверки
-      прошли: 170».
+      прошли: 227».
 - [ ] `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт, зеркало,
       счётчики документов, набор `pack-web`).
-- [ ] Отчёт по эталонному снимку собирается: 87 проверок, 47/100.
-- [ ] Реестр по эталонному снимку — 35 строк (17 + 18), сравнение снимка с
+- [ ] Отчёт по эталонному снимку собирается: 87 проверок, 48/100.
+- [ ] Реестр по эталонному снимку — 34 строки (16 + 18), сравнение снимка с
       самим собой — 0 изменений.
 - [ ] В снимке нет `elv-audit*`, `.env`, дампов, медиа и `upload/`.
 - [ ] Зеркало `D:\info-main\00-Общее\tools\bitrix` совпадает по SHA-256.
@@ -16757,7 +18360,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (185 smoke, 87 отчёт);
+- число проверок совпадает с ожидаемым (227 smoke, 87 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -16773,7 +18376,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 ```text
 Изменено: tools/bitrix/make-report.php:959
-Проверено: php -l — 0, smoke — 185/185, gate — exit 0, отчёт — 87 проверок, 47/100
+Проверено: php -l — 0, smoke — 227/227, gate — exit 0, отчёт — 87 проверок, 48/100
 Не проверено: негативные сценарии spawn на Linux (таймаут, обрыв воркера, большой архив; базовый CI web-linux прогон 49811347083 success), стенд с магазином
 Следующий шаг: <одна строка>
 ```
@@ -16784,7 +18387,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 # История и планы: журнал, бэклог, changelog
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: CHANGELOG.md =====
 
@@ -16793,6 +18396,63 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 История изменений комплекта. Формат — Keep a Changelog; версия комплекта, а не
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
+
+## [0.8.0] — 2026-12-17
+
+Доработки по оценкам экспорта и улучшений отчёта
+(`D:\Анализ info\171226\Экспорт и улучшения отчёта`: `клауд.txt`,
+`Общее.txt`): закрыты 12 пунктов бэклога (8 P1, 4 P2), открытыми остались
+2 заблокированных пункта (1×P0, 1×P1).
+
+### Добавлено
+
+- `--web-php=` в `make-snapshot.php` и `elv_runtime_php_process()` в
+  `export-runtime.php`: `elv-audit.php` собирает веб-настройки PHP до
+  запуска CLI и подмешивает раздел `php` в `runtime.json` через временный
+  JSON-файл (удаляется после прогона); CLI-режим не изменился.
+- `report.doc` — HTML-копия отчёта с Word MIME (`application/msword`),
+  `ProgId` и UTF-8 BOM (без DOCX/PHPWord); `--csv-dir=tasks/` пишет 6 CSV
+  (`summary`, `findings`, `checks`, `manual`, `deps`, `domains`) с UTF-8
+  BOM, «;», CRLF и экранированием формул; в подвале `report.html` —
+  относительные ссылки на существующие `report.doc`, `findings.json`,
+  `tasks/summary.csv`, `report-editor.html` и `report.pdf`.
+- `report.html`: якоря `id="finding-<id>"` и видимый ID у находок; рядом с
+  оценкой — разбивка `100 − 15×критично − 5×внимание − 1×к сведению = N` и
+  пошаговый расчёт (нули не скрываются, штраф больше 100 даёт 0); оглавление
+  `position: sticky`, читаемое в печати и на узком экране.
+- Блок «Как получить полный отчёт» при `no_data > 0` — 4 действия
+  (13/8/4/1 проверок, итого 26 из 27 по эталону), предупреждение о
+  возможном снижении оценки и печатный CSS; без `no_data` блока нет.
+- `report-editor.html` — отдельный компаньон статусов: встроенный JSON,
+  выбор `open`/`fixed`/`accepted`, комментарий, черновик в `localStorage`,
+  скачивание `statuses.json`, копирование команды пересборки и сброс;
+  `report.html` остаётся read-only без JS/`<select>`/`<input>`.
+- `tools/bitrix/tests/smoke.php` — раздел 9 по пунктам 3–14; всего 227
+  проверок (было 185).
+
+### Исправлено
+
+- `checks-files.php`: рекомендация `htaccess.bitrix` больше не советует
+  `deny from all` на весь `/bitrix/` — точечно закрыть служебные
+  подкаталоги (не админку, JS/CSS и обработчики) и проверить на стенде.
+- `export-runtime.php`, `checks-security.php`: канонический порядок 2FA
+  (резервные коды → проверка входа → обязательная 2FA);
+  `otp_allow_recovery_codes` — `warning`, `otp_mandatory_using` — `info`;
+  порядок сохраняется в топ-3, «Плане работ» и карточках.
+- `make-report.php`: балл домена `score = null` при `checked = 0` (в HTML
+  «—» вместо 100); 7 плашек покрытия считаются по статусам проверок и в
+  сумме дают `summary.checks`, подписи «находок»/«проверок» и
+  «Проверено»/«В норме» разделены; `finding.effect` берётся из провайдера
+  для конкретной находки (групповой фолбэк сохранён); `agents.crontab`
+  при `agents_use_crontab = null` получает `no_data` без находки,
+  `N`/`Y` — как раньше; `--statuses` нормализуется (массив, JSON-строка,
+  путь к файлу) и отражается в карточке и сводке (`fixed`/`accepted`), без
+  карты HTML не меняется.
+- Эталонный прогон текущими инструментами: 87 проверок, 48/100 (было
+  47/100), 0 критичных, 9 `warning`, 7 `info`, 16 находок, 36 в норме,
+  покрытие 54 из 87 (`no_data` 27, `not_checked` 5, `not_applicable` 1),
+  реестр 34 строки (16 + 18). Сам эталонный снимок на диске не
+  перезаписывался.
 
 ## [0.7.0] — 2026-12-17
 
@@ -17299,7 +18959,14 @@ P0-1, сравнения прогонов, реестра работ, конст
 отчёта (иконки статусов, легенда, печать), сводка (покрытие и топ-3), план
 работ с «Что уже сделано хорошо» и последствиями находки, домены и подвал
 (иконки, полосы, команда реестра, глоссарий); отклонённые предложения — в
-примечании внизу.
+примечании внизу. 17.12.2026 закрыты 12 пунктов оценок экспорта и улучшений
+отчёта (`D:\Анализ info\171226\Экспорт и улучшения отчёта`): безопасная
+рекомендация `bitrix/.htaccess`, порядок 2FA, `score = null` без проверок,
+сводка по статусам проверок, `effect` по находке, `agents_use_crontab = null`
+как `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML,
+веб-сборка PHP-runtime, `report.doc` и CSV-пакет, якоря/формула/sticky TOC,
+`report-editor.html`. Остались только заблокированные внешними условиями
+пункты 1–2.
 Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0.
 Закрытое — в `Что сделано.txt`. Формат пункта — `docs\AGENTS-workflow.md` §2.
 
@@ -17325,6 +18992,11 @@ P0-1, сравнения прогонов, реестра работ, конст
    Примечание 16.12.2026: Docker установлен (`docker --version` 29.9.1), стенд
    `D:\bitrix doker` уже Linux с PHP (порт 8081), в CI есть `ubuntu-latest`.
    После прогона негативных сценариев пункт закрывается или уточняется блокер.
+   Примечание 17.12.2026: веб-сборка PHP-runtime (закрытый P2-11) собирает
+   `php` в веб-процессе и передаёт его в CLI через `--web-php`; слияние,
+   чтение файла и передача из `elv-audit.php` проверены smoke и фикстурами,
+   но живое подтверждение ветки `spawn` на Linux остаётся в рамках этого
+   пункта.
 
 ## P1 — покрытие и CI
 
@@ -17342,14 +19014,10 @@ P0-1, сравнения прогонов, реестра работ, конст
    сверка с админкой.
    Блокер: нужен стенд с модулями магазина.
 
-## P2 — архитектура, расширение покрытия, AI
-
-Пунктов нет.
-
 Примечание по эталонному снимку: `report.html` и `data/findings.json` в
 `snapshot-2026-12-15\bitrix-snapshot` на диске не перезаписывались (73
-проверки); текущие инструменты собирают по нему 87 проверок, 47/100. Пересборка
-эталона — риск-домен, только с подтверждением владельца.
+проверки); текущие инструменты собирают по нему 87 проверок, 48/100.
+Пересборка эталона — риск-домен, только с подтверждением владельца.
 
 Примечание по проверенным, но не взятым пунктам оценок 16.12.2026:
 - SSRF через `--url` из веб-формы не применим: `elv-audit.php` не передаёт
@@ -17374,12 +19042,170 @@ P0-1, сравнения прогонов, реестра работ, конст
 - Кнопка «Скачать CSV» внутри HTML — отклонена: `report.html` статический,
   кнопка без сервера не работает; честнее команда `--registry-csv` в подвале.
 
+Примечание по оценкам экспорта и улучшений отчёта 17.12.2026
+(`D:\Анализ info\171226\Экспорт и улучшения отчёта`):
+- Не берутся сейчас: тёмная тема, heatmap и «горячие» домены, сворачивание
+  таблицы доменов, отдельная секция «Только критичные», номера страниц PDF
+  через `@page`, поле `impact` (повторно: возможный первый шаг — производное
+  `severity + domain`), сравнение «до/после» в HTML, печать одной находки,
+  QR inline SVG, `<abbr>` в отчёте, XLSX через ZipArchive,
+  `--registry-jira=`: не меняют решений по отчёту или требуют отдельного
+  формата/шаблона; вернуться при запросе заказчика.
+- Не берутся: JS-фильтры/кнопки и чек-боксы/localStorage в `report.html`
+  (ломают контракт «без JS» и неизменяемый аудит-артефакт), DOCX через
+  PHPWord и XLSX через PHPWord/phpoffice (лишние зависимости; достаточно
+  `.doc` и CSV), кнопка «Скачать CSV» как `<button>` без сервера (только
+  `<a download>` на файлы `--csv-dir`).
+- Пересборка эталонного снимка с `--url=` и свежим `export-runtime.php`
+  (в рецензии — «закрыть 22 из 26 `no_data`»; текущий отчёт — 27 `no_data`,
+  блок «Как получить полный отчёт» закрывает 26 из 27) не заводится отдельным
+  пунктом: перезапись эталона — риск-домен, только с подтверждением
+  владельца; после подтверждения — прогон на копии, оценка может снизиться
+  (например, медленный TTFB сразу даёт −5).
+- `no_data` не переводить в `pass`/`not_applicable` ради покрытия — это
+  правило проекта, а не задача.
+
 ===== FILE: Что сделано.txt =====
 
 # Что сделано — аудит сайтов на 1С-Битрикс
 
 Журнал, свежее сверху. Формат: дата, что было, что сделано, чем проверено,
 что **не** проверено.
+
+---
+
+## 17.12.2026 — закрыты 12 пунктов оценок экспорта и улучшений отчёта (3–14)
+
+**Было:** в `Что доделать.txt` после разбора рецензий лежали 12 пунктов по
+оценкам экспорта и улучшений отчёта: 8 P1 (опасная рекомендация
+`deny from all` для `bitrix/.htaccess`, неверный порядок работ по 2FA, балл 100
+непроверенным доменам, сводка покрытия 85 при 87 проверках и смешанные
+подписи, групповой `effect` вместо последствия конкретной находки,
+`agents_use_crontab = null` как находка про хиты, отсутствие блока «Как
+получить полный отчёт», `--statuses` не доходит до HTML) и 4 P2 (веб-сборка
+PHP-runtime, экспорт Word/CSV и ссылки в подвале, якоря/формула оценки/sticky
+TOC, отдельный редактор статусов). По эталонному снимку текущие инструменты
+давали 87 проверок, 47/100, 17 находок, покрытие 55 из 87 (`no_data` 26).
+
+**Сделано:**
+
+- `tools\bitrix\report\checks-files.php` — рекомендация для `bitrix/.htaccess`
+  больше не советует `deny from all` на весь каталог: точечно закрыть
+  служебные подкаталоги (не админку, JS/CSS и обработчики) и проверить на
+  стенде; обновлены рекомендация и перепроверка.
+- `tools\bitrix\export-runtime.php`, `tools\bitrix\report\checks-security.php`
+  — канонический порядок 2FA: резервные коды → включение/проверка входа →
+  обязательная 2FA; `otp_allow_recovery_codes` получил `warning`,
+  `otp_mandatory_using` — `info`; рекомендации ссылаются на предыдущий шаг,
+  порядок сохраняется в топ-3, «Плане работ» и карточках.
+- `tools\bitrix\make-report.php`:
+  - балл домена `score = null` при `checked = 0`; в HTML и таблице доменов
+    выводится «—», а не 100;
+  - 7 плашек покрытия считаются по статусам проверок и в сумме дают
+    `summary.checks`; подписи «находок» и «проверок» разделены; в таблице
+    доменов — отдельные колонки «Проверено» и «В норме»;
+  - `finding.effect` из провайдеров используется для конкретной находки
+    (`settings_php.cookies_secure`, `settings_php.db_local`,
+    `security.session_db`, `security.use_secure_password_cookies` и др.),
+    групповой фолбэк сохранён;
+  - `agents.crontab` при `agents_use_crontab = null` получает `no_data` с
+    причиной и не создаёт находку про хиты; `N` даёт находку, `Y` — `pass`;
+  - блок «Как получить полный отчёт» при `no_data > 0`: 4 действия
+    (13/8/4/1 проверок, итого 26 из 27), предупреждение о возможном снижении
+    оценки и печатный CSS; без `no_data` блока нет;
+  - `--statuses` нормализуется (массив, JSON-строка, путь к файлу) и
+    передаётся в `elv_report_render_html()`; `fixed`/`accepted` видны в
+    карточке и сводке, без карты HTML не меняется;
+  - `--csv-dir=tasks/` пишет 6 CSV (`summary`, `findings`, `checks`, `manual`,
+    `deps`, `domains`) с UTF-8 BOM, «;», CRLF и экранированием формул;
+    `make-report.php` пишет `report.doc` — HTML-копию с Word MIME/`ProgId` и
+    UTF-8 BOM (без DOCX/PHPWord); в подвале `report.html` — относительные
+    ссылки на существующие `report.doc`, `findings.json`, `tasks/summary.csv`,
+    `report-editor.html` и `report.pdf` (если файл есть); `report.html`
+    остаётся без JS, внешних стилей, `<select>`/`<input>` и `contenteditable`;
+  - у каждой находки якорь `id="finding-<id>"` и видимый ID; рядом с оценкой
+    — разбивка `100 − 15×критично − 5×внимание − 1×к сведению = N` и
+    пошаговый расчёт (нули не скрываются, штраф больше 100 даёт 0);
+    оглавление `position: sticky`, в печати и на узком экране остаётся
+    читаемым;
+  - `report-editor.html` — отдельный компаньон с встроенным JSON, выбором
+    `open`/`fixed`/`accepted`, комментарием, черновиком в `localStorage`,
+    кнопками скачивания `statuses.json`, копирования команды пересборки и
+    сброса; `report.html` остаётся read-only.
+- `tools\bitrix\export-runtime.php` — `elv_runtime_php_process()` собирает
+  веб-настройки PHP в веб-процессе; `tools\bitrix\make-snapshot.php`
+  получил `--web-php=` и слияние `elv_snapshot_merge_web_php()`;
+  `tools\bitrix\elv-audit.php` собирает раздел `php` до запуска CLI,
+  передаёт временный JSON через `--web-php` и удаляет его; CLI-режим не
+  изменился.
+- `tools\bitrix\tests\smoke.php` — добавлен раздел 9 по пунктам 3–14; всего
+  **227 проверок** (было 185), все проходят.
+- Обновлены бэклог (закрыты и удалены пункты 3–14, остались 2: P0-1 и P1-2),
+  `ЧИТАЙ.md`, `README.md`, `AGENTS.md`, `project-context.md`,
+  `docs\Тест-план.md`, `docs\Бриф.md`, `docs\README.md`,
+  `templates\verify-checklist.md`, `tools\bitrix\README.md`, `CHANGELOG.md`,
+  оба `01-context.txt`, пересобраны снимки `test\ai-chat` и зеркало
+  `D:\info-main\00-Общее\tools\bitrix`.
+- Эталонный снимок на диске не перезаписывался. Временный прогон текущими
+  инструментами по нему даёт 87 проверок, **48/100**, 0 критичных, 9 `warning`,
+  7 `info`, 16 находок, 36 в норме, покрытие 54 из 87 (`no_data` 27,
+  `not_checked` 5, `not_applicable` 1), 15 доменов (у 4 с `checked = 0`
+  `score = null`), блок «Как получить полный отчёт» — 27 `no_data`, 26 из 27
+  закрываются четырьмя действиями, у всех 16 находок есть `effect` и якоря.
+
+**Проверено:** `php -l` всех изменённых PHP-файлов — 0 ошибок;
+`php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 227/227, exit 0;
+временный `make-report.php` по эталонному снимку — 87 проверок, 48/100,
+`findings.json`/`report.html`/`report.doc`/`report-editor.html` и 6 CSV
+собраны, проверены BOM, MIME, ссылки подвала, статусы, формула, якоря и
+отсутствие JS/`<select>`/`<input>`; `scripts\mirror.php` — синхронизировано
+10 файлов, зеркало совпадает (27 файлов); снимки `test\ai-chat` пересобраны
+(`make-test-snapshot.php`, `make-compact-snapshot.php`); `scripts\gate.php` —
+exit 0, 79 проверок, 0 провалов.
+
+**Не проверено:** живой прогон `elv-audit.php` на Linux с `proc_open`
+(ветка `spawn`, включая веб-сборку PHP-runtime через `--web-php`) и
+негативные сценарии таймаута/обрыва FPM/большого архива — это остаётся
+открытым P0-1; стенд с модулями `sale`/`catalog` — открытый P1-2;
+интерактивная работа `report-editor.html` в реальном браузере по `file://`
+и открытие `report.doc` в Microsoft Word (проверены структура, JSON, JS и
+цикл статусов); `report.pdf` и артефакты эталонного снимка на диске не
+пересобирались; живой сайт и внешний контур не трогались.
+
+---
+
+## 17.12.2026 — разбор оценок экспорта и улучшений отчёта: 12 пунктов в бэклог
+
+**Было:** в `D:\Анализ info\171226\Экспорт и улучшения отчёта` лежали две
+рецензии (`клауд.txt`, `Общее.txt`): первая указывала на места, где отчёт
+вводит в заблуждение (опасный совет `deny from all` для `bitrix/.htaccess`,
+порядок 2FA, балл 100 непроверенным доменам, расхождение сводки 85/87,
+групповой `effect`, `agents_use_crontab = null`, отсутствие блока «Как
+получить полный отчёт», `--statuses` не доходит до HTML), вторая предлагала
+экспорт Word/CSV, якоря, разбивку оценки, редактор статусов и набор
+необязательных улучшений.
+
+**Сделано:**
+
+- `Что доделать.txt`: добавлены 12 пунктов — 8 P1 (безопасная рекомендация
+  `htaccess.bitrix`; порядок 2FA; `score = null` без проверок; сводка по
+  статусам проверок и подписи; `effect` по находке; `crontab = null` →
+  `no_data`; блок «Как получить полный отчёт»; `--statuses` в HTML) и 4 P2
+  (веб-сборка PHP-runtime; `report.doc` + `--csv-dir` + ссылки; якоря,
+  формула оценки и sticky TOC; `report-editor.html`). В примечании внизу
+  перечислены отложенные и отклонённые предложения (тёмная тема, heatmap,
+  impact, XLSX, Jira CSV, JS и чек-боксы в `report.html`, DOCX/PHPWord,
+  пересборка эталона без подтверждения владельца).
+- Счётчики: `Всего 14 пунктов: P0 — 1, P1 — 9, P2 — 4`; обновлены
+  `ЧИТАЙ.md` и `test\ai-chat\compact\01-context.txt` (открытых пунктов 14),
+  пересобраны снимки `test\ai-chat`.
+- Код инструментов не менялся: пункты только заведены в бэклог.
+
+**Проверено:** `php scripts\gate.php` — exit 0, проверки счётчиков бэклога,
+документов и снимков совпадают; `git diff --check` — чисто.
+
+**Не проверено:** ни один из 12 пунктов ещё не реализован; живой сайт,
+стенд и эталонный снимок не трогались.
 
 ---
 
@@ -18505,7 +20331,7 @@ PHP (`C:\laragon\bin\php\php-8.3.30`).
 
 # Эталонный снимок: манифест, находки и реестр работ
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/manifest.json =====
 

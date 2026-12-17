@@ -67,9 +67,9 @@
 
 | Путь | Что это |
 |---|---|
-| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты собирают по нему 87 проверок, 47/100 |
+| `snapshot-2026-12-15\bitrix-snapshot\` | Эталонный снимок стенда 04: на диске 47/100, 73 проверки, 0 критичных; текущие инструменты собирают по нему 87 проверок, 48/100 |
 | `snapshot-2026-12-15\bitrix-snapshot\data\findings.json` | Машинный результат проверок |
-| `snapshot-2026-12-15\bitrix-snapshot\registry.csv`, `registry.md` | Реестр работ: 35 строк (17 находок + 18 ручных пунктов) |
+| `snapshot-2026-12-15\bitrix-snapshot\registry.csv`, `registry.md` | Реестр работ на диске: 35 строк (17 находок + 18 ручных пунктов); текущие инструменты собирают 34 строки (16 + 18) |
 | `snapshot-2026-12-15\bitrix-snapshot\report.pdf` | Печать `report.html` через `make-pdf.php` (Chrome/Edge), 20 страниц |
 | `snapshot-p0\compare\` | Сравнения «до/после» по снимкам P0: self, MyISAM, debug |
 | `tools\bitrix\snapshots\` | Рабочие прогоны `.bat` (в git не входят) |

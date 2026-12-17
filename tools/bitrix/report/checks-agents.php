@@ -55,21 +55,35 @@ function elv_report_checks_agents(array $ctx): array
             ],
         ];
         $crontab = $runtime['cache']['agents_use_crontab'] ?? null;
-        $checks[] = [
-            'id' => 'agents.crontab',
-            'group' => 'Агенты',
-            'label' => 'Агенты выполняются по cron',
-            'value' => $crontab === null ? 'не задано' : (string)$crontab,
-            'ok' => $crontab === 'Y',
-            'severity' => 'info',
-            'finding' => [
-                'title' => 'Агенты работают на хитах',
-                'object' => 'Настройки → Агенты → «Выполнять по cron»',
-                'evidence' => 'agents_use_crontab = ' . ($crontab === null ? 'null' : (string)$crontab),
-                'recommendation' => 'Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.',
-                'recheck' => 'Настройки → Агенты',
-            ],
-        ];
+        if ($crontab === null) {
+            // null — опции нет в снимке: режим неизвестен, это no_data, а не «агенты на хитах».
+            $checks[] = [
+                'id' => 'agents.crontab',
+                'group' => 'Агенты',
+                'label' => 'Агенты выполняются по cron',
+                'value' => 'нет данных: agents_use_crontab не задано',
+                'ok' => false,
+                'severity' => 'info',
+                'status' => 'no_data',
+                'reason' => 'в снимке нет опции agents_use_crontab (null): обновите export-runtime.php или соберите снимок заново',
+            ];
+        } else {
+            $checks[] = [
+                'id' => 'agents.crontab',
+                'group' => 'Агенты',
+                'label' => 'Агенты выполняются по cron',
+                'value' => (string)$crontab,
+                'ok' => $crontab === 'Y',
+                'severity' => 'info',
+                'finding' => [
+                    'title' => 'Агенты работают на хитах',
+                    'object' => 'Настройки → Агенты → «Выполнять по cron»',
+                    'evidence' => 'agents_use_crontab = ' . (string)$crontab,
+                    'recommendation' => 'Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.',
+                    'recheck' => 'Настройки → Агенты',
+                ],
+            ];
+        }
     }
 
     return $checks;

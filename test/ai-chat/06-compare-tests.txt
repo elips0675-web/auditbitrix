@@ -1,6 +1,6 @@
 # Сравнение прогонов и дымовой тест
 
-Срез: 17.12.2026. Коммит: `4b960f8`.
+Срез: 17.12.2026. Коммит: `5df6474`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -2447,6 +2447,719 @@ smoke_check(
         && ($secretFindings[0]['rule'] ?? '') === 'generic-assignment'
         && ($secretFindings[0]['line'] ?? 0) === 2,
     json_encode($secretFindings, JSON_UNESCAPED_UNICODE)
+);
+
+// 9. Доработки по оценкам экспорта и улучшений отчёта (пункты 3–14).
+
+// 9.1. Пункт 3: безопасная рекомендация для bitrix/.htaccess.
+$bitrixHtChecks = elv_report_checks_files([
+    'runtime' => [
+        'htaccess' => [
+            'root' => ['present' => false],
+            'upload' => ['present' => false],
+            'bitrix' => ['present' => false],
+        ],
+    ],
+]);
+$bitrixHt = null;
+foreach ($bitrixHtChecks as $candidate) {
+    if (($candidate['id'] ?? '') === 'htaccess.bitrix') {
+        $bitrixHt = $candidate;
+        break;
+    }
+}
+$bitrixHtRec = (string)($bitrixHt['finding']['recommendation'] ?? '');
+$bitrixHtRecheck = (string)($bitrixHt['finding']['recheck'] ?? '');
+smoke_check(
+    'п.3 файлы: bitrix/.htaccess — без «deny from all», про подкаталоги и стенд',
+    $bitrixHt !== null
+        && stripos($bitrixHtRec, 'deny from all') === false
+        && str_contains($bitrixHtRec, 'подкаталог')
+        && str_contains($bitrixHtRec, 'стенд')
+        && str_contains($bitrixHtRecheck, 'стенд'),
+    $bitrixHtRec
+);
+
+// Общая фикстура для пунктов 4–14: старый порядок OTP в снимке, null у
+// agents_use_crontab, удалённая БД и cookie без Secure.
+$polishSnap = $root . '/polish-snapshot';
+@mkdir($polishSnap . '/data', 0777, true);
+file_put_contents($polishSnap . '/manifest.json', json_encode([
+    'format' => 'elv-bitrix-snapshot/1',
+    'db_schema' => 'mysqldump',
+    'counts' => ['db_tables' => 1],
+    'files' => 1,
+    'code_bytes' => 1,
+], JSON_UNESCAPED_UNICODE));
+file_put_contents(
+    $polishSnap . '/db_schema.sql',
+    "CREATE TABLE `b_demo` (\n  `ID` int NOT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n"
+);
+file_put_contents($polishSnap . '/data/runtime.json', json_encode([
+    'htaccess' => [
+        'root' => [
+            'present' => true,
+            'rewrite_rules' => 1,
+            'no_indexes' => true,
+            'limit_request_body' => true,
+            'https_redirect' => true,
+        ],
+        'upload' => ['present' => true, 'php_disabled' => true, 'bytes' => 120],
+        'bitrix' => ['present' => false],
+    ],
+    'upload' => ['present' => true, 'scanned' => 1, 'count' => 0, 'php' => [], 'truncated' => false],
+    'security' => [
+        'checks' => [
+            ['key' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'value' => 'N', 'ok' => false],
+            ['key' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'value' => 'Y', 'ok' => true],
+            ['key' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'value' => 'N', 'ok' => false],
+            ['key' => 'session_db', 'label' => 'Сессии хранятся в БД', 'value' => 'N', 'ok' => false],
+            ['key' => 'use_secure_password_cookies', 'label' => 'Защищённые cookie паролей', 'value' => 'N', 'ok' => false],
+            ['key' => 'update_use_https', 'label' => 'HTTPS для обновлений и авторизации', 'value' => 'Y', 'ok' => true],
+        ],
+        'settings' => [],
+    ],
+    'settings_php' => [
+        'present' => true,
+        'safe_values' => ['exception_handling.debug' => false, 'cookies.secure' => false],
+        'connections' => [['host' => 'local'], ['host' => 'remote']],
+    ],
+    'agents' => ['total' => 1, 'active' => 1, 'items' => []],
+], JSON_UNESCAPED_UNICODE));
+$polishReport = elv_report_generate($polishSnap, null, ['no_html' => true]);
+$polishById = [];
+foreach ($polishReport['checks'] as $polishCheck) {
+    $polishById[(string)$polishCheck['id']] = $polishCheck;
+}
+$polishFindingsById = [];
+foreach ($polishReport['findings'] as $polishFinding) {
+    $polishFindingsById[(string)$polishFinding['id']] = $polishFinding;
+}
+$polishIds = array_map(static fn(array $f): string => (string)$f['id'], $polishReport['findings']);
+$polishHtml = elv_report_render_html($polishReport);
+
+// 9.2. Пункт 4: порядок 2FA — резервные коды → включение → обязательная.
+$secDefs = elv_runtime_security_checks();
+$secDefKeys = array_column($secDefs, 'key');
+$posRec = array_search('otp_allow_recovery_codes', $secDefKeys, true);
+$posEn = array_search('otp_enabled', $secDefKeys, true);
+$posMan = array_search('otp_mandatory_using', $secDefKeys, true);
+smoke_check(
+    'п.4 2FA: канонический порядок в export-runtime — резервные, включение, обязательная',
+    $posRec !== false && $posEn !== false && $posMan !== false && $posRec < $posEn && $posEn < $posMan,
+    'позиции: ' . var_export($posRec, true) . '/' . var_export($posEn, true) . '/' . var_export($posMan, true)
+);
+$otpCheckOrder = [];
+foreach ($polishReport['checks'] as $polishCheck) {
+    if (str_starts_with((string)$polishCheck['id'], 'security.otp_')) {
+        $otpCheckOrder[] = (string)$polishCheck['id'];
+    }
+}
+smoke_check(
+    'п.4 2FA: порядок проверок не зависит от порядка в снимке',
+    $otpCheckOrder === ['security.otp_allow_recovery_codes', 'security.otp_enabled', 'security.otp_mandatory_using'],
+    implode(', ', $otpCheckOrder)
+);
+$recFinding = $polishFindingsById['security.otp_allow_recovery_codes'] ?? [];
+$manFinding = $polishFindingsById['security.otp_mandatory_using'] ?? [];
+smoke_check(
+    'п.4 2FA: резервные коды — warning, обязательность — info',
+    ($recFinding['severity'] ?? '') === 'warning' && ($manFinding['severity'] ?? '') === 'info',
+    (string)($recFinding['severity'] ?? '') . ' / ' . (string)($manFinding['severity'] ?? '')
+);
+$recText = (string)($recFinding['recommendation'] ?? '');
+$manText = (string)($manFinding['recommendation'] ?? '');
+smoke_check(
+    'п.4 2FA: рекомендации ссылаются на предыдущий шаг',
+    str_contains($recText, 'Шаг 1') && str_contains($recText, 'Следующий шаг')
+        && str_contains($manText, 'Шаг 3') && str_contains($manText, 'после того, как вход'),
+    'резервные: ' . mb_substr($recText, 0, 80) . '; обязательная: ' . mb_substr($manText, 0, 80)
+);
+$polishPlanHtml = preg_match('/<section id="action-plan">.*?<\/section>/s', $polishHtml, $planPolishM)
+    ? $planPolishM[0]
+    : '';
+$posRecPlan = $polishPlanHtml === '' ? false : strpos($polishPlanHtml, 'Резервные коды 2FA запрещены');
+$posManPlan = $polishPlanHtml === '' ? false : strpos($polishPlanHtml, '2FA не обязательна для администраторов');
+smoke_check(
+    'п.4 2FA: в плане работ резервные коды раньше обязательной 2FA',
+    $polishPlanHtml !== '' && $posRecPlan !== false && $posManPlan !== false && $posRecPlan < $posManPlan,
+    'позиции в плане: ' . var_export($posRecPlan, true) . ' / ' . var_export($posManPlan, true)
+);
+
+// 9.3. Пункт 5: домен без проверенных проверок не имеет балла.
+$zeroDomains = array_values(array_filter(
+    $polishReport['domains'],
+    static fn(array $row): bool => (int)($row['checked'] ?? 0) === 0
+));
+$zeroScoresOk = $zeroDomains !== [];
+foreach ($zeroDomains as $zeroDomain) {
+    if (!array_key_exists('score', $zeroDomain) || $zeroDomain['score'] !== null) {
+        $zeroScoresOk = false;
+    }
+}
+$zeroRowsOk = $zeroDomains !== [];
+foreach ($zeroDomains as $zeroDomain) {
+    $zeroLabel = elv_report_h((string)$zeroDomain['label']);
+    if (!preg_match(
+        '/<tr><td><span class="dom-ico">.*?<\/span>' . preg_quote($zeroLabel, '/') . '<\/td>.*?<td>—<\/td><\/tr>/su',
+        $polishHtml
+    )) {
+        $zeroRowsOk = false;
+    }
+}
+smoke_check(
+    'п.5 домен без проверок не имеет балла: score=null и «—» в HTML',
+    $zeroScoresOk && $zeroRowsOk,
+    'доменов без проверок ' . count($zeroDomains)
+);
+
+// 9.4. Пункт 6: сумма 7 статусов покрытия и раздельные подписи.
+$cov6 = is_array($polishReport['summary']['coverage'] ?? null) ? $polishReport['summary']['coverage'] : [];
+$covStatusKeys = ['critical', 'warning', 'info', 'pass', 'no_data', 'not_checked', 'not_applicable'];
+$covSum6 = 0;
+foreach ($covStatusKeys as $covStatusKey) {
+    $covSum6 += (int)($cov6[$covStatusKey] ?? 0);
+}
+$covChips6 = preg_match_all(
+    '/class="d-(?:crit|warn|info|ok|nodata|notchk|na)">[^<]*<b>\d+<\/b> проверок<\/span>/u',
+    $polishHtml
+);
+smoke_check(
+    'п.6 покрытие: 7 плашек по статусам в сумме дают число проверок',
+    $covSum6 === count($polishReport['checks'])
+        && (int)($cov6['total'] ?? -1) === count($polishReport['checks'])
+        && (int)($cov6['checked'] ?? -1) === (int)($cov6['critical'] ?? 0)
+            + (int)($cov6['warning'] ?? 0) + (int)($cov6['info'] ?? 0) + (int)($cov6['pass'] ?? 0)
+        && $covChips6 === 7,
+    'сумма ' . $covSum6 . ' из ' . count($polishReport['checks']) . ', плашек ' . $covChips6
+);
+smoke_check(
+    'п.6 подписи: находки и проверки различаются',
+    str_contains($polishHtml, 'критичных находок: <b>')
+        && str_contains($polishHtml, 'находок «внимание»: <b>')
+        && str_contains($polishHtml, 'находок «к сведению»: <b>')
+        && str_contains($polishHtml, 'проверок в норме: <b>')
+);
+$domPassSum = array_sum(array_map(
+    static fn(array $row): int => (int)($row['pass'] ?? 0),
+    $polishReport['domains']
+));
+smoke_check(
+    'п.6 таблица доменов: колонки «Проверено» и «В норме» раздельно',
+    str_contains($polishHtml, '<th>Проверено</th><th>В норме</th>')
+        && substr_count($polishHtml, '<th>В норме</th>') === 1
+        && $domPassSum === (int)($cov6['pass'] ?? -1)
+        && $domPassSum === (int)($polishReport['summary']['checks_ok'] ?? -1),
+    'pass по доменам ' . $domPassSum
+);
+
+// 9.5. Пункт 7: effect по конкретной находке, а не по группе.
+$emptyEffects = [];
+foreach ($polishReport['findings'] as $polishFinding) {
+    if (trim((string)($polishFinding['effect'] ?? '')) === '') {
+        $emptyEffects[] = (string)($polishFinding['id'] ?? '');
+    }
+}
+smoke_check('п.7 последствие effect заполнено у всех находок', $emptyEffects === [], implode(', ', $emptyEffects));
+$cookiesSettingEffect = (string)($polishFindingsById['settings_php.cookies_secure']['effect'] ?? '');
+$dbLocalEffect = (string)($polishFindingsById['settings_php.db_local']['effect'] ?? '');
+smoke_check(
+    'п.7 effect настроек PHP — про cookie и удалённую БД, без «утечки путей и ошибок»',
+    $cookiesSettingEffect !== '' && $dbLocalEffect !== ''
+        && !str_contains($cookiesSettingEffect, 'утечки путей и ошибок')
+        && !str_contains($dbLocalEffect, 'утечки путей и ошибок')
+        && stripos($cookiesSettingEffect, 'cookie') !== false
+        && str_contains($dbLocalEffect, 'запрос')
+        && str_contains($dbLocalEffect, 'сети'),
+    rawurlencode($cookiesSettingEffect) . ' / ' . rawurlencode($dbLocalEffect)
+);
+$sessionEffect = (string)($polishFindingsById['security.session_db']['effect'] ?? '');
+$cookieSecEffect = (string)($polishFindingsById['security.use_secure_password_cookies']['effect'] ?? '');
+smoke_check(
+    'п.7 effect безопасности: сессии — про разлогин и серверы, cookie — про перехват',
+    str_contains($sessionEffect, 'сесси')
+        && str_contains($sessionEffect, 'разлогин')
+        && stripos($cookieSecEffect, 'cookie') !== false
+        && str_contains($cookieSecEffect, 'перехвач'),
+    mb_substr($sessionEffect, 0, 90)
+);
+
+// 9.6. Пункт 8: agents_use_crontab = null — no_data, N — находка, Y — pass.
+$agentsFixtureReport = static function (?string $crontab): array {
+    $builder = new ElvReportBuilder();
+    foreach (elv_report_checks_agents([
+        'runtime' => [
+            'agents' => ['total' => 1, 'active' => 1, 'items' => []],
+            'cache' => ['agents_use_crontab' => $crontab],
+        ],
+    ]) as $agentCheck) {
+        $builder->check(
+            (string)$agentCheck['id'],
+            (string)$agentCheck['group'],
+            (string)$agentCheck['label'],
+            $agentCheck['value'],
+            (bool)($agentCheck['ok'] ?? false),
+            (string)($agentCheck['severity'] ?? 'info'),
+            isset($agentCheck['finding']) && is_array($agentCheck['finding']) ? $agentCheck['finding'] : null,
+            (string)($agentCheck['status'] ?? ''),
+            (string)($agentCheck['reason'] ?? '')
+        );
+    }
+    return ['checks' => $builder->checks, 'findings' => $builder->findings];
+};
+$agentsCheckById = static function (array $report): ?array {
+    foreach ($report['checks'] as $agentCheck) {
+        if (($agentCheck['id'] ?? '') === 'agents.crontab') {
+            return $agentCheck;
+        }
+    }
+    return null;
+};
+$agentsFindingById = static function (array $report): ?array {
+    foreach ($report['findings'] as $agentFinding) {
+        if (($agentFinding['id'] ?? '') === 'agents.crontab') {
+            return $agentFinding;
+        }
+    }
+    return null;
+};
+$agNullReport = $agentsFixtureReport(null);
+$agNReport = $agentsFixtureReport('N');
+$agYReport = $agentsFixtureReport('Y');
+$agNullCheck = $agentsCheckById($agNullReport);
+smoke_check(
+    'п.8 агенты: null — no_data с причиной и без находки про хиты',
+    $agNullCheck !== null
+        && ($agNullCheck['status'] ?? '') === 'no_data'
+        && trim((string)($agNullCheck['reason'] ?? '')) !== ''
+        && $agentsFindingById($agNullReport) === null,
+    (string)($agNullCheck['status'] ?? '') . ' / ' . (string)($agNullCheck['reason'] ?? '')
+);
+$agNCheck = $agentsCheckById($agNReport);
+$agNFind = $agentsFindingById($agNReport);
+$agYCheck = $agentsCheckById($agYReport);
+smoke_check(
+    'п.8 агенты: N — находка про хиты, Y — pass',
+    $agNCheck !== null && ($agNCheck['status'] ?? '') === 'info'
+        && $agNFind !== null && str_contains((string)($agNFind['title'] ?? ''), 'хитах')
+        && $agYCheck !== null && ($agYCheck['status'] ?? '') === 'pass'
+        && $agentsFindingById($agYReport) === null,
+    'N=' . (string)($agNCheck['status'] ?? '') . ', Y=' . (string)($agYCheck['status'] ?? '')
+);
+
+// 9.7. Пункт 9: блок «Как получить полный отчёт» только при no_data.
+$mkNoDataCheck = static fn(string $id, string $group): array => [
+    'id' => $id,
+    'domain' => 'other',
+    'group' => $group,
+    'label' => 'Проверка ' . $id,
+    'value' => 'нет данных',
+    'ok' => false,
+    'status' => 'no_data',
+    'severity' => 'info',
+    'reason' => 'нет данных в фикстуре',
+];
+$noDataChecks9 = [];
+for ($i = 0; $i < 6; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('tree.item' . $i, 'Файлы и веб-сервер');
+}
+for ($i = 0; $i < 3; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('code.item' . $i, 'Код проекта');
+}
+for ($i = 0; $i < 3; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('db.item' . $i, 'База данных');
+}
+$noDataChecks9[] = $mkNoDataCheck('core.hashes', 'Инфраструктура');
+for ($i = 0; $i < 8; $i++) {
+    $noDataChecks9[] = $mkNoDataCheck('http.item' . $i, 'Внешний контур');
+}
+foreach (['php.web_version', 'php.opcache', 'php.display_errors', 'php.session'] as $phpNoDataId) {
+    $noDataChecks9[] = $mkNoDataCheck($phpNoDataId, 'Настройки PHP');
+}
+$noDataChecks9[] = $mkNoDataCheck('core.age', 'Инфраструктура');
+$noDataChecks9[] = $mkNoDataCheck('security.checks', 'Безопасность');
+$withNoData9 = $polishReport;
+$withNoData9['checks'] = $noDataChecks9;
+$withNoDataHtml9 = elv_report_render_html($withNoData9);
+$fullReportBlock9 = preg_match('/<div class="full-report" id="full-report">.*?<\/div>/s', $withNoDataHtml9, $frM9)
+    ? $frM9[0]
+    : '';
+smoke_check(
+    'п.9 блок «Как получить полный отчёт»: 4 действия, 26 из 27, предупреждение',
+    $fullReportBlock9 !== ''
+        && substr_count($fullReportBlock9, '<li>') === 4
+        && str_contains($fullReportBlock9, '<b>13</b> проверок')
+        && str_contains($fullReportBlock9, '<b>8</b> проверок')
+        && str_contains($fullReportBlock9, '<b>4</b> проверок')
+        && str_contains($fullReportBlock9, '<b>1</b> проверок')
+        && str_contains($fullReportBlock9, '<b>26 из 27</b> проверок «нет данных»')
+        && str_contains($fullReportBlock9, 'оценка может снизиться')
+        && str_contains($withNoDataHtml9, '.full-report{break-inside:avoid}'),
+    strip_tags($fullReportBlock9)
+);
+$withoutNoData9 = $polishReport;
+$withoutNoData9['checks'] = array_values(array_filter(
+    $polishReport['checks'],
+    static fn(array $check): bool => ($check['status'] ?? '') !== 'no_data'
+));
+$withoutNoDataHtml9 = elv_report_render_html($withoutNoData9);
+smoke_check(
+    'п.9 без no_data блока «Как получить полный отчёт» нет',
+    !str_contains($withoutNoDataHtml9, 'class="full-report"')
+        && !str_contains($withoutNoDataHtml9, 'Как получить полный отчёт')
+);
+
+// 9.8. Пункт 10: --statuses доходит до report.html, без карты HTML не меняется.
+$fixId10 = $polishIds[0] ?? '';
+$accId10 = $polishIds[1] ?? '';
+$statusMap10 = [];
+if ($fixId10 !== '') {
+    $statusMap10[$fixId10] = 'fixed';
+}
+if ($accId10 !== '') {
+    $statusMap10[$accId10] = 'accepted';
+}
+$statusFile10 = $root . '/statuses-norm.json';
+file_put_contents($statusFile10, json_encode($statusMap10, JSON_UNESCAPED_UNICODE));
+smoke_check(
+    'п.10 статусы: нормализация из массива, JSON-строки и файла, мусор отброшен',
+    count($statusMap10) === 2
+        && elv_report_normalize_statuses(['a' => 'fixed', 'b' => 'bad', 'c' => 'accepted']) === ['a' => 'fixed', 'c' => 'accepted']
+        && elv_report_normalize_statuses('{"x":"fixed","y":"bad"}') === ['x' => 'fixed']
+        && elv_report_normalize_statuses($statusFile10) === $statusMap10,
+    json_encode($statusMap10, JSON_UNESCAPED_UNICODE)
+);
+$plainHtml10 = elv_report_render_html($polishReport);
+$plainHtml10Again = elv_report_render_html($polishReport, []);
+smoke_check(
+    'п.10 статусы: без карты HTML без статусов и не меняется',
+    $plainHtml10 === $plainHtml10Again
+        && !str_contains($plainHtml10, 'class="reg-status')
+        && preg_match('/class="finding [^"]*status-(?:fixed|accepted)/', $plainHtml10) === 0
+        && !str_contains($plainHtml10, 'class="counts status-counts"')
+        && !str_contains($plainHtml10, 'исправлено находок'),
+    'длина ' . strlen($plainHtml10)
+);
+$statusHtml10 = elv_report_render_html($polishReport, $statusMap10);
+smoke_check(
+    'п.10 статусы: fixed/accepted видны в карточке и сводке',
+    str_contains($statusHtml10, 'id="finding-' . $fixId10 . '"')
+        && preg_match('/class="[^"]*status-fixed[^"]*"/', $statusHtml10) === 1
+        && preg_match('/class="[^"]*status-accepted[^"]*"/', $statusHtml10) === 1
+        && str_contains($statusHtml10, 'class="reg-status reg-fixed">исправлен</span>')
+        && str_contains($statusHtml10, 'class="reg-status reg-accepted">принят: решено не исправлять</span>')
+        && str_contains($statusHtml10, '<li>открыто находок: <b>' . (count($polishIds) - 2) . '</b></li>')
+        && str_contains($statusHtml10, '<li class="o">исправлено находок: <b>1</b></li>')
+        && str_contains($statusHtml10, '<li>принято находок: <b>1</b></li>'),
+    'исправлен ' . $fixId10 . ', принят ' . $accId10
+);
+$statusOut10 = $root . '/status-out';
+$statusReport10 = elv_report_generate($polishSnap, null, [
+    'html' => $statusOut10 . '/report.html',
+    'json' => $statusOut10 . '/findings.json',
+    'statuses' => $statusMap10,
+]);
+$statusOutHtml10 = (string)file_get_contents($statusOut10 . '/report.html');
+smoke_check(
+    'п.10 статусы: generate передаёт карту в report.html',
+    (int)($statusReport10['summary']['checks'] ?? -1) === count($polishReport['checks'])
+        && str_contains($statusOutHtml10, 'class="reg-status reg-fixed"')
+        && str_contains($statusOutHtml10, 'class="reg-status reg-accepted"')
+);
+
+// 9.9. Пункт 11: слияние веб-настроек PHP и --web-php.
+$webPhp11 = [
+    'is_web' => true,
+    'sapi' => 'fpm-fcgi',
+    'version' => '8.4.27',
+    'version_id' => 80427,
+    'opcache' => ['enabled' => true],
+    'display_errors' => '0',
+    'session' => ['save_path' => '/var/lib/php/sessions'],
+];
+$cliPhp11 = ['sapi' => 'cli', 'version' => '8.3.30', 'version_id' => 80330, 'is_web' => false];
+$merged11 = elv_snapshot_merge_web_php(['php' => $cliPhp11, 'stage' => 'x'], $webPhp11);
+smoke_check(
+    'п.11 runtime: раздел php заменяется веб-настройками, прочее сохраняется',
+    ($merged11['php'] ?? null) === $webPhp11 && ($merged11['stage'] ?? '') === 'x'
+);
+smoke_check(
+    'п.11 runtime: null или CLI-данные не подменяют php',
+    elv_snapshot_merge_web_php(['php' => $cliPhp11], null) === ['php' => $cliPhp11]
+        && elv_snapshot_merge_web_php(['php' => $cliPhp11], $cliPhp11) === ['php' => $cliPhp11]
+);
+$webPhpFile11 = $root . '/web-php.json';
+$cliPhpFile11 = $root . '/cli-php.json';
+$garbageWebPhp11 = $root . '/garbage-web-php.json';
+file_put_contents($webPhpFile11, json_encode($webPhp11, JSON_UNESCAPED_UNICODE));
+file_put_contents($cliPhpFile11, json_encode($cliPhp11, JSON_UNESCAPED_UNICODE));
+file_put_contents($garbageWebPhp11, '{"is_web":true}');
+smoke_check(
+    'п.11 --web-php: валидный JSON веб-процесса читается, CLI и мусор игнорируются',
+    elv_snapshot_read_web_php($webPhpFile11) === $webPhp11
+        && elv_snapshot_read_web_php($cliPhpFile11) === null
+        && elv_snapshot_read_web_php($garbageWebPhp11) === null
+        && elv_snapshot_read_web_php($root . '/missing-web-php.json') === null
+);
+$auditSource11 = (string)file_get_contents(__DIR__ . '/../elv-audit.php');
+smoke_check(
+    'п.11 elv-audit.php: собирает php в веб-процессе и передаёт --web-php',
+    str_contains($auditSource11, 'elv_runtime_php_process()')
+        && str_contains($auditSource11, "--web-php=' . \$path")
+        && str_contains($auditSource11, '@unlink($webPhpFile)')
+        && str_contains($auditSource11, "if (empty(\$_POST['skip_runtime']))")
+);
+
+// 9.10. Пункт 12: report.doc, CSV-пакет, ссылки в подвале.
+$exportDir = $root . '/export-out';
+$exportOptions = [
+    'html' => $exportDir . '/report.html',
+    'json' => $exportDir . '/findings.json',
+    'csv_dir' => 'tasks',
+    'statuses' => $statusMap10,
+];
+elv_report_generate($polishSnap, null, $exportOptions);
+$expectedCsvNames = ['summary.csv', 'findings.csv', 'checks.csv', 'manual.csv', 'deps.csv', 'domains.csv'];
+$csvMissing = [];
+foreach ($expectedCsvNames as $csvName) {
+    if (!is_file($exportDir . '/tasks/' . $csvName)) {
+        $csvMissing[] = $csvName;
+    }
+}
+smoke_check(
+    'п.12 --csv-dir: 6 CSV рядом с отчётом, относительный путь от report.html',
+    $csvMissing === []
+        && is_file($exportDir . '/report.html')
+        && is_file($exportDir . '/report.doc')
+        && is_file($exportDir . '/report-editor.html'),
+    'нет: ' . implode(', ', $csvMissing)
+);
+$csvHeaders12 = [
+    'summary.csv' => 'metric;value',
+    'findings.csv' => 'id;domain;severity;title;object;evidence;recommendation;effect;effort;recheck',
+    'checks.csv' => 'id;group;label;value;status;severity;reason',
+    'manual.csv' => 'id;layer;item;where;expect;status;why',
+    'deps.csv' => 'module;agents;events_in;events_out;options;total',
+    'domains.csv' => 'domain;label;checks;checked;pass;no_data;not_checked;not_applicable;critical;warning;info;score',
+];
+$csvExpectedRows12 = [
+    'findings.csv' => count($polishReport['findings']) + 1,
+    'checks.csv' => count($polishReport['checks']) + 1,
+    'manual.csv' => count($polishReport['manual']['items'] ?? []) + 1,
+    'deps.csv' => count($polishReport['dependencies'] ?? []) + 1,
+    'domains.csv' => count($polishReport['domains'] ?? []) + 1,
+];
+$csvOk12 = true;
+$csvProblem12 = '';
+foreach ($csvHeaders12 as $csvName => $csvHeader) {
+    $csvContent = (string)file_get_contents($exportDir . '/tasks/' . $csvName);
+    $csvBody = str_starts_with($csvContent, "\xEF\xBB\xBF") ? substr($csvContent, 3) : $csvContent;
+    $csvLines = explode("\r\n", rtrim($csvBody, "\r\n"));
+    if (!str_starts_with($csvContent, "\xEF\xBB\xBF")
+        || ($csvLines[0] ?? '') !== $csvHeader
+        || !str_contains($csvContent, "\r\n")) {
+        $csvOk12 = false;
+        $csvProblem12 = $csvName . ': BOM/шапка/CRLF';
+        break;
+    }
+    if (isset($csvExpectedRows12[$csvName]) && count($csvLines) !== $csvExpectedRows12[$csvName]) {
+        $csvOk12 = false;
+        $csvProblem12 = $csvName . ': строк ' . count($csvLines) . ' вместо ' . $csvExpectedRows12[$csvName];
+        break;
+    }
+}
+smoke_check('п.12 CSV: BOM, «;», CRLF, шапки и число строк', $csvOk12, $csvProblem12);
+$summaryCsv12 = (string)file_get_contents($exportDir . '/tasks/summary.csv');
+smoke_check(
+    'п.12 summary.csv: оценка, покрытие и снимок',
+    str_contains($summaryCsv12, "metric;value\r\nscore;")
+        && str_contains($summaryCsv12, "\r\ncoverage_pass;")
+        && str_contains($summaryCsv12, "\r\nsnapshot_format;")
+);
+$csvEscape12 = elv_report_csv_document(['a', 'b', 'c'], [
+    ['=SUM(A1:A2)', 'x;y', 'q"z'],
+    ['-1+1', '@cmd', '+1'],
+    ["line1\nline2", '', 'ok'],
+]);
+smoke_check(
+    'п.12 CSV: экранирование формул, кавычек, «;» и переводов строк',
+    str_starts_with($csvEscape12, "\xEF\xBB\xBF")
+        && str_contains($csvEscape12, "'=SUM(A1:A2);\"x;y\";\"q\"\"z\"")
+        && str_contains($csvEscape12, "'-1+1;'@cmd;'+1")
+        && str_contains($csvEscape12, "\"line1\nline2\";;ok")
+        && substr_count($csvEscape12, "\r\n") === 4
+);
+$exportDoc12 = (string)file_get_contents($exportDir . '/report.doc');
+smoke_check(
+    'п.12 report.doc: HTML-копия с Word Meta и UTF-8 BOM',
+    str_starts_with($exportDoc12, "\xEF\xBB\xBF<!doctype html>")
+        && str_contains($exportDoc12, '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">')
+        && str_contains($exportDoc12, '<meta name="ProgId" content="Word.Document">')
+        && str_contains($exportDoc12, '<meta name="Generator" content="Microsoft Word 15">'),
+    'байт ' . strlen($exportDoc12)
+);
+$exportHtml12 = (string)file_get_contents($exportDir . '/report.html');
+$exportFooter12 = preg_match('/<footer>.*?<\/footer>/s', $exportHtml12, $footerExportM)
+    ? $footerExportM[0]
+    : '';
+smoke_check(
+    'п.12 подвал: ссылки на Word, JSON, CSV и редактор; PDF только при наличии',
+    str_contains($exportFooter12, '<a href="report.doc" download>report.doc</a>')
+        && str_contains($exportFooter12, '<a href="findings.json" download>findings.json</a>')
+        && str_contains($exportFooter12, '<a href="tasks/summary.csv" download>tasks/summary.csv</a>')
+        && str_contains($exportFooter12, '<a href="report-editor.html">редактор статусов</a>')
+        && !str_contains($exportFooter12, 'report.pdf'),
+    strip_tags($exportFooter12)
+);
+file_put_contents($exportDir . '/report.pdf', "%PDF-1.4 smoke");
+elv_report_generate($polishSnap, null, $exportOptions);
+$exportHtmlPdf12 = (string)file_get_contents($exportDir . '/report.html');
+smoke_check(
+    'п.12 подвал: report.pdf подхватывается, если файл есть',
+    str_contains($exportHtmlPdf12, '<a href="report.pdf">report.pdf</a>')
+);
+$nested12 = $exportDir . '/nested';
+@mkdir($nested12, 0777, true);
+elv_report_generate($polishSnap, null, [
+    'html' => $nested12 . '/report.html',
+    'json' => $exportDir . '/findings.json',
+]);
+$nestedHtml12 = (string)file_get_contents($nested12 . '/report.html');
+smoke_check(
+    'п.12 относительные ссылки подвала: JSON из вложенного каталога',
+    elv_report_relative_href('C:\\tmp\\a\\b', 'C:/tmp/a/c/d.json') === '../c/d.json'
+        && elv_report_relative_href('C:\\tmp\\a', 'C:/tmp/a/d.json') === 'd.json'
+        && str_contains($nestedHtml12, '<a href="../findings.json" download>findings.json</a>')
+);
+smoke_check(
+    'п.12 report.html: без JS, внешних стилей, select/input и contenteditable',
+    !preg_match('/<\s*(script|link)\b/i', $exportHtmlPdf12)
+        && !str_contains($exportHtmlPdf12, '@import')
+        && !preg_match('/href="https?:/i', $exportHtmlPdf12)
+        && !preg_match('/<\s*(select|input)\b/i', $exportHtmlPdf12)
+        && stripos($exportHtmlPdf12, 'contenteditable') === false,
+    'HTML ' . strlen($exportHtmlPdf12) . ' байт'
+);
+
+// 9.11. Пункт 13: якоря/ID находок, формула оценки, sticky TOC.
+$anchors13Ok = $polishReport['findings'] !== [];
+foreach ($polishReport['findings'] as $polishFinding) {
+    $fid13 = (string)$polishFinding['id'];
+    if (!str_contains($polishHtml, 'id="finding-' . elv_report_h($fid13) . '"')
+        || !str_contains($polishHtml, '<span class="finding-id">[' . elv_report_h($fid13) . ']</span>')) {
+        $anchors13Ok = false;
+        break;
+    }
+}
+smoke_check(
+    'п.13 якоря и видимые ID у всех находок',
+    $anchors13Ok
+        && preg_match_all('/id="finding-[^"]+"/', $polishHtml) === count($polishReport['findings']),
+    'находок ' . count($polishReport['findings'])
+);
+$sum13 = $polishReport['summary'];
+$expectedFormula13 = '100 − 15×критично − 5×внимание − 1×к сведению = ' . (int)$sum13['score'];
+$expectedCalc13 = 'max(0, 100 − 15×' . (int)$sum13['critical'] . ' − 5×' . (int)$sum13['warning']
+    . ' − 1×' . (int)$sum13['info'] . ') = max(0, 100 − ' . (15 * (int)$sum13['critical'])
+    . ' − ' . (5 * (int)$sum13['warning']) . ' − ' . (int)$sum13['info'] . ') = ' . (int)$sum13['score'];
+smoke_check(
+    'п.13 формула оценки совпадает с summary.score',
+    str_contains($polishHtml, $expectedFormula13) && str_contains($polishHtml, $expectedCalc13),
+    $expectedCalc13
+);
+$zeroReport13 = $polishReport;
+$zeroReport13['summary']['critical'] = 0;
+$zeroReport13['summary']['warning'] = 0;
+$zeroReport13['summary']['info'] = 0;
+$zeroReport13['summary']['score'] = 100;
+$zeroReport13['summary']['penalty'] = 0;
+$zeroHtml13 = elv_report_render_html($zeroReport13);
+$clampReport13 = $polishReport;
+$clampReport13['summary']['critical'] = 8;
+$clampReport13['summary']['warning'] = 0;
+$clampReport13['summary']['info'] = 0;
+$clampReport13['summary']['score'] = 0;
+$clampReport13['summary']['penalty'] = 120;
+$clampHtml13 = elv_report_render_html($clampReport13);
+smoke_check(
+    'п.13 формула оценки: нули не скрываются, штраф больше 100 даёт 0',
+    str_contains($zeroHtml13, 'max(0, 100 − 15×0 − 5×0 − 1×0) = max(0, 100 − 0 − 0 − 0) = 100')
+        && str_contains($clampHtml13, '100 − 15×критично − 5×внимание − 1×к сведению = 0')
+        && str_contains($clampHtml13, 'max(0, 100 − 15×8 − 5×0 − 1×0) = max(0, 100 − 120 − 0 − 0) = 0')
+);
+$printStart13 = strpos($polishHtml, '@media print{');
+$styleEnd13 = $printStart13 === false ? false : strpos($polishHtml, '</style>', $printStart13);
+$printCss13 = ($printStart13 !== false && $styleEnd13 !== false)
+    ? substr($polishHtml, $printStart13, $styleEnd13 - $printStart13)
+    : '';
+smoke_check(
+    'п.13 оглавление: sticky на экране, видимо в печати и на узком экране',
+    str_contains($polishHtml, 'nav.toc{position:sticky;top:0;')
+        && $printCss13 !== ''
+        && str_contains($printCss13, 'nav.toc{position:static;display:flex;')
+        && preg_match('/nav\.toc\{[^}]*display\s*:\s*none/', $printCss13) === 0
+        && str_contains($polishHtml, '@media (max-width:720px)')
+        && str_contains($polishHtml, 'nav.toc{gap:6px 10px;font-size:13px;padding:6px 8px}'),
+    'print CSS ' . strlen($printCss13) . ' байт'
+);
+
+// 9.12. Пункт 14: report-editor.html — компаньон статусов.
+$editor14 = (string)file_get_contents($exportDir . '/report-editor.html');
+$editorJson14Ok = preg_match(
+    '/<script type="application\/json" id="editor-data">(.*?)<\/script>/s',
+    $editor14,
+    $editorM14
+) === 1;
+$editorData14 = $editorJson14Ok ? json_decode($editorM14[1], true) : null;
+$editorIds14 = is_array($editorData14['findings'] ?? null)
+    ? array_map(static fn(array $row): string => (string)($row['id'] ?? ''), $editorData14['findings'])
+    : [];
+smoke_check(
+    'п.14 редактор: встроенный JSON с находками, статусами и командой',
+    $editorJson14Ok && is_array($editorData14)
+        && $editorIds14 === $polishIds
+        && ($editorData14['statuses'] ?? null) === $statusMap10
+        && isset(
+            $editorData14['statusLabels']['open'],
+            $editorData14['statusLabels']['fixed'],
+            $editorData14['statusLabels']['accepted']
+        )
+        && str_contains((string)($editorData14['command'] ?? ''), '--statuses=statuses.json')
+        && !str_contains($editorM14[1], '<'),
+    'находок ' . count($editorIds14)
+);
+smoke_check(
+    'п.14 редактор: open/fixed/accepted, комментарий, localStorage, экспорт и команда',
+    str_contains($editor14, 'id="export"')
+        && str_contains($editor14, 'id="reset"')
+        && str_contains($editor14, 'id="copy-command"')
+        && str_contains($editor14, "['open', 'fixed', 'accepted']")
+        && str_contains($editor14, 'input.placeholder')
+        && str_contains($editor14, 'localStorage.getItem')
+        && str_contains($editor14, 'localStorage.setItem')
+        && str_contains($editor14, 'function flatStatuses()')
+        && str_contains($editor14, "a.download = 'statuses.json'")
+        && str_contains($editor14, 'navigator.clipboard')
+        && str_contains($editor14, "setAttribute('data-id'")
+);
+smoke_check(
+    'п.14 report.html остаётся read-only: без JS, select, input и contenteditable',
+    !preg_match('/<\s*script\b/i', $exportHtml12)
+        && !preg_match('/<\s*(select|input)\b/i', $exportHtml12)
+        && stripos($exportHtml12, 'contenteditable') === false
+);
+$cycleDir14 = $root . '/cycle-out';
+elv_report_generate($polishSnap, null, [
+    'html' => $cycleDir14 . '/report.html',
+    'json' => $cycleDir14 . '/findings.json',
+    'statuses' => is_array($editorData14['statuses'] ?? null) ? $editorData14['statuses'] : [],
+]);
+$cycleHtml14 = (string)file_get_contents($cycleDir14 . '/report.html');
+smoke_check(
+    'п.14 цикл: статусы из редактора доходят до report.html через --statuses',
+    str_contains($cycleHtml14, 'class="reg-status reg-fixed"')
+        && str_contains($cycleHtml14, 'class="reg-status reg-accepted"'),
+    'статусов в карте ' . count($statusMap10)
 );
 
 smoke_rm($root);

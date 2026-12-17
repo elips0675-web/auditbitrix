@@ -189,9 +189,9 @@ function elv_runtime_security_checks(): array
     return [
         ['key' => 'filter_action', 'module' => 'security', 'option' => 'filter_action', 'label' => 'Проактивный фильтр включён (filter/clear, не none)', 'ok' => ['filter', 'clear']],
         ['key' => 'filter_log', 'module' => 'security', 'option' => 'filter_log', 'label' => 'Фильтр пишет события в журнал', 'ok' => ['Y']],
+        ['key' => 'otp_allow_recovery_codes', 'module' => 'security', 'option' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'ok' => ['Y']],
         ['key' => 'otp_enabled', 'module' => 'security', 'option' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'ok' => ['Y']],
         ['key' => 'otp_mandatory_using', 'module' => 'security', 'option' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'ok' => ['Y']],
-        ['key' => 'otp_allow_recovery_codes', 'module' => 'security', 'option' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'ok' => ['Y']],
         ['key' => 'redirect_href_sign', 'module' => 'security', 'option' => 'redirect_href_sign', 'label' => 'Внешние ссылки подписаны', 'ok' => ['Y']],
         ['key' => 'redirect_referer_check', 'module' => 'security', 'option' => 'redirect_referer_check', 'label' => 'Проверка Referer при редиректе', 'ok' => ['Y']],
         ['key' => 'redirect_log', 'module' => 'security', 'option' => 'redirect_log', 'label' => 'Редиректы пишутся в журнал', 'ok' => ['Y']],

@@ -924,6 +924,7 @@ if ($action !== null) {
 
         $exitCode = 1;
         $runner = null;
+        $webPhpFile = null;
         try {
             if ($kind === 'snapshot') {
                 $args = [
@@ -955,7 +956,33 @@ if ($action !== null) {
                         $args[] = $flag;
                     }
                 }
+                // Веб-настройки PHP (SAPI, OPcache, display_errors, сессии)
+                // собираем здесь, в веб-процессе: CLI-сборщик их не видит.
+                if (empty($_POST['skip_runtime'])) {
+                    $runtimeLib = $toolsDir . '/export-runtime.php';
+                    if (is_file($runtimeLib)) {
+                        require_once $runtimeLib;
+                        if (function_exists('elv_runtime_php_process')) {
+                            $phpFacts = elv_runtime_php_process();
+                            if (!empty($phpFacts['is_web'])) {
+                                $path = $runPath . '/.web-php.json';
+                                $encoded = json_encode(
+                                    $phpFacts,
+                                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+                                );
+                                if ($encoded !== false && @file_put_contents($path, $encoded) !== false) {
+                                    $webPhpFile = $path;
+                                    $args[] = '--web-php=' . $path;
+                                }
+                            }
+                        }
+                    }
+                }
                 $exitCode = elv_audit_run_tool($toolsDir . '/make-snapshot.php', $args, $toolsDir, $runner);
+                if ($webPhpFile !== null) {
+                    @unlink($webPhpFile);
+                    $webPhpFile = null;
+                }
                 if ($exitCode === 0) {
                     elv_audit_finalize_snapshot($runPath);
                 }
@@ -976,6 +1003,9 @@ if ($action !== null) {
         } catch (Throwable $e) {
             echo '<span class="err">', elv_audit_h($e->getMessage()), "</span>\n";
             $exitCode = 1;
+        }
+        if ($webPhpFile !== null) {
+            @unlink($webPhpFile);
         }
 
         echo '</pre>';
