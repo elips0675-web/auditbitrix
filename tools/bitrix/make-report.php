@@ -36,6 +36,7 @@ const ELV_REPORT_SEVERITY_LABEL = [
 
 require_once __DIR__ . '/check-external.php';
 require_once __DIR__ . '/report/providers.php';
+require_once __DIR__ . '/report/checks-server.php';
 require_once __DIR__ . '/report/checks-lighthouse.php';
 
 function elv_report_usage(): void
@@ -126,6 +127,25 @@ function elv_report_st_label(string $status): string
 function elv_report_td_class(string $status): string
 {
     return elv_report_status_meta()[$status]['class'] ?? 'skip';
+}
+
+/**
+ * Подпись статуса ручного пункта: `manual` — «вручную», остальные — общая
+ * карта статусов отчёта (`not_checked` → «не проверялось», `warning` →
+ * «внимание» и т. д.).
+ */
+function elv_report_manual_status_label(string $status): string
+{
+    return $status === 'manual' ? 'вручную' : elv_report_st_label($status);
+}
+
+/**
+ * CSS-класс статуса ручного пункта: `manual` — нейтральный `skip`, остальные
+ * — общая карта классов отчёта.
+ */
+function elv_report_manual_status_class(string $status): string
+{
+    return $status === 'manual' ? 'skip' : elv_report_td_class($status);
 }
 
 /** Бейдж статуса/критичности с иконкой. */
@@ -579,13 +599,15 @@ function elv_report_manual_layers(): array
  * `why` объясняет, почему пункт не автоматизирован, `expect` — что считается
  * нормой. Отметку о выполнении ставит человек, отчёт её не выдумывает.
  *
+ * @param array<string,mixed>|null $server валидные факты data/server.json
+ * @param array<string,mixed>|null $runtime факты снимка для оценки MySQL
  * @return array<int,array{id:string,layer:string,item:string,where:string,expect:string,status:string,why:string}>
  */
-function elv_report_manual_checklist(): array
+function elv_report_manual_checklist(?array $server = null, ?array $runtime = null): array
 {
     $manual = 'результат виден только при ручной проверке: в файлах снимка его нет';
-    $server = 'нужен доступ к серверу: снимок читает только файлы сайта и схему БД';
-    return [
+    $serverWhy = 'нужен доступ к серверу: снимок читает только файлы сайта и схему БД';
+    $items = [
         // Инфраструктура и сервер.
         [
             'id' => 'ssh',
@@ -594,7 +616,7 @@ function elv_report_manual_checklist(): array
             'where' => 'сервер: /etc/ssh/sshd_config, /var/log/auth.log, список ключей',
             'expect' => 'вход по ключам, PasswordAuthentication и PermitRootLogin выключены',
             'status' => 'not_checked',
-            'why' => $server,
+            'why' => $serverWhy,
         ],
         [
             'id' => 'php-fpm',
@@ -753,6 +775,28 @@ function elv_report_manual_checklist(): array
             'why' => 'юридическая часть вне автоматики: нужен человек и документы',
         ],
     ];
+    $serverUpdates = is_array($server)
+        ? elv_server_manual_updates($server, $runtime)
+        : [];
+    if ($serverUpdates !== []) {
+        foreach ($items as &$item) {
+            $id = (string)($item['id'] ?? '');
+            if (!isset($serverUpdates[$id]) || !is_array($serverUpdates[$id])) {
+                continue;
+            }
+            $status = trim((string)($serverUpdates[$id]['status'] ?? ''));
+            $why = trim((string)($serverUpdates[$id]['why'] ?? ''));
+            if ($status !== '') {
+                $item['status'] = $status;
+            }
+            if ($why !== '') {
+                $item['why'] = $why;
+            }
+        }
+        unset($item);
+    }
+
+    return $items;
 }
 
 /**
@@ -843,7 +887,7 @@ function elv_report_registry_rows(array $report, array $statuses = []): array
             'effort' => '',
             'recheck' => '',
             'status' => $status,
-            'status_label' => $status === 'not_checked' ? 'не проверялось' : 'вручную',
+            'status_label' => elv_report_manual_status_label($status),
         ];
     }
 
@@ -854,16 +898,26 @@ function elv_report_registry_rows(array $report, array $statuses = []): array
  * Счётчики реестра: сколько находок открыто, исправлено, принято.
  *
  * @param array<int,array<string,string|int>> $rows
- * @return array{auto:int,manual:int,open:int,fixed:int,accepted:int,manual_items:int,not_checked:int}
+ * @return array{auto:int,manual:int,open:int,fixed:int,accepted:int,manual_items:int,not_checked:int,pass:int,warning:int,critical:int,info:int,no_data:int,not_applicable:int}
  */
 function elv_report_registry_summary(array $rows): array
 {
-    $sum = ['auto' => 0, 'manual' => 0, 'open' => 0, 'fixed' => 0, 'accepted' => 0, 'manual_items' => 0, 'not_checked' => 0];
+    $sum = [
+        'auto' => 0, 'manual' => 0, 'open' => 0, 'fixed' => 0, 'accepted' => 0,
+        'manual_items' => 0, 'not_checked' => 0,
+        'pass' => 0, 'warning' => 0, 'critical' => 0, 'info' => 0,
+        'no_data' => 0, 'not_applicable' => 0,
+    ];
     foreach ($rows as $row) {
         if (($row['section'] ?? '') === 'manual') {
             $sum['manual']++;
-            if (($row['status'] ?? '') === 'not_checked') {
+            $status = (string)($row['status'] ?? 'manual');
+            if ($status === 'not_checked') {
                 $sum['not_checked']++;
+            } elseif ($status === 'manual' || $status === '') {
+                $sum['manual_items']++;
+            } elseif (isset($sum[$status])) {
+                $sum[$status]++;
             } else {
                 $sum['manual_items']++;
             }
@@ -1030,6 +1084,24 @@ function elv_report_csv_package(array $report): array
     ] as $key) {
         $summaryRows[] = ['snapshot_' . $key, (string)($snap[$key] ?? '')];
     }
+    $manualCounts = [
+        'manual' => 0, 'not_checked' => 0, 'pass' => 0, 'warning' => 0,
+        'critical' => 0, 'info' => 0, 'not_applicable' => 0, 'no_data' => 0,
+    ];
+    $manualItems = is_array($report['manual']['items'] ?? null) ? $report['manual']['items'] : [];
+    foreach ($manualItems as $manualItem) {
+        if (!is_array($manualItem)) {
+            continue;
+        }
+        $manualStatus = (string)($manualItem['status'] ?? '');
+        if (isset($manualCounts[$manualStatus])) {
+            $manualCounts[$manualStatus]++;
+        }
+    }
+    $summaryRows[] = ['manual_total', (string)count($manualItems)];
+    foreach ($manualCounts as $manualStatus => $manualCount) {
+        $summaryRows[] = ['manual_' . $manualStatus, (string)$manualCount];
+    }
 
     $findingsRows = [];
     foreach (($report['findings'] ?? []) as $finding) {
@@ -1184,8 +1256,24 @@ function elv_report_registry_md(array $rows, array $report): string
     $out[] = '';
     $out[] = 'Находок автоматических проверок: ' . $sum['auto']
         . ' — открыто ' . $sum['open'] . ', исправлено ' . $sum['fixed'] . ', принято ' . $sum['accepted'] . '.';
+    $manualSummaryParts = [
+        'вручную ' . $sum['manual_items'],
+        'нужен доступ к серверу ' . $sum['not_checked'],
+    ];
+    foreach ([
+        'pass' => 'в норме',
+        'warning' => 'внимание',
+        'critical' => 'критично',
+        'info' => 'к сведению',
+        'not_applicable' => 'не применимо',
+        'no_data' => 'нет данных',
+    ] as $manualStatusKey => $manualStatusLabel) {
+        if ((int)($sum[$manualStatusKey] ?? 0) > 0) {
+            $manualSummaryParts[] = $manualStatusLabel . ' ' . (int)$sum[$manualStatusKey];
+        }
+    }
     $out[] = 'Ручных пунктов: ' . $sum['manual']
-        . ' — вручную ' . $sum['manual_items'] . ', нужен доступ к серверу ' . $sum['not_checked'] . '.';
+        . ' — ' . implode(', ', $manualSummaryParts) . '.';
     $out[] = '';
     $out[] = 'Статус ставит исполнитель после работы: «исправлен» — проверка пройдена повторно,'
         . ' «принят» — решено не исправлять (риск осознан). Отчёт статусы не выдумывает.'
@@ -1725,6 +1813,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     $counts = is_array($manifest['counts'] ?? null) ? $manifest['counts'] : [];
     $runtimeCounts = is_array($runtime['security']['counts'] ?? null) ? $runtime['security']['counts'] : [];
     $lighthouse = elv_report_lighthouse_load($dir);
+    $serverState = elv_report_server_load($dir);
 
     // Контекст провайдеров проверок: факты снимка, без сборщика и без записи.
     $ctx = [
@@ -1736,6 +1825,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         'counts' => $counts,
         'runtime_counts' => $runtimeCounts,
         'lighthouse' => $lighthouse,
+        'server_state' => $serverState,
     ];
 
     // 1. Безопасность: галки панели — report/checks-security.php.
@@ -1802,10 +1892,13 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     // 15. Внешний контур: проверки домена — в report/checks-external.php.
     elv_report_apply_checks($b, elv_report_provider_checks('external', $ctx));
 
-    // 16. Ручные направления — report/checks-manual.php.
+    // 16. Серверные факты (opt-in data/server.json) — report/checks-server.php.
+    elv_report_apply_checks($b, elv_report_provider_checks('server', $ctx));
+
+    // 17. Ручные направления — report/checks-manual.php.
     elv_report_apply_checks($b, elv_report_provider_checks('manual', $ctx));
 
-    // 17. Скорость (лабораторный Lighthouse) — report/checks-lighthouse.php.
+    // 18. Скорость (лабораторный Lighthouse) — report/checks-lighthouse.php.
     // Проверок и находок не добавляет: только отдельный блок отчёта.
     elv_report_apply_checks($b, elv_report_provider_checks('lighthouse', $ctx));
 
@@ -1962,7 +2055,12 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
         'findings' => $b->findings,
         'manual' => [
             'layers' => elv_report_manual_layers(),
-            'items' => elv_report_manual_checklist(),
+            'items' => elv_report_manual_checklist(
+                !empty($serverState['valid']) && is_array($serverState['data'] ?? null)
+                    ? $serverState['data']
+                    : null,
+                $runtime
+            ),
         ],
         'dependencies' => $dependencies,
         'notes' => [
@@ -2486,18 +2584,27 @@ CSS;
     foreach ($manualItems as $item) {
         $manualByLayer[(string)$item['layer']][] = $item;
     }
-    $manualManual = 0;
-    $manualServer = 0;
+    $manualStatusCounts = [
+        'manual' => 0, 'not_checked' => 0, 'pass' => 0, 'warning' => 0,
+        'critical' => 0, 'info' => 0, 'no_data' => 0, 'not_applicable' => 0,
+    ];
     foreach ($manualItems as $item) {
-        if (($item['status'] ?? '') === 'manual') {
-            $manualManual++;
-        } elseif (($item['status'] ?? '') === 'not_checked') {
-            $manualServer++;
+        $manualStatus = (string)($item['status'] ?? '');
+        if (isset($manualStatusCounts[$manualStatus])) {
+            $manualStatusCounts[$manualStatus]++;
+        }
+    }
+    $manualSummary = 'вручную — ' . $manualStatusCounts['manual']
+        . ', нужен доступ к серверу — ' . $manualStatusCounts['not_checked'];
+    foreach (['pass', 'warning', 'critical', 'info', 'no_data', 'not_applicable'] as $manualStatusKey) {
+        if ($manualStatusCounts[$manualStatusKey] > 0) {
+            $manualSummary .= ', ' . elv_report_st_label($manualStatusKey) . ' — '
+                . $manualStatusCounts[$manualStatusKey];
         }
     }
     $out[] = '<section id="manual"><h2>Ручной чек-лист</h2>';
-    $out[] = '<p class="formula">Пунктов: ' . count($manualItems) . ' (вручную — ' . $manualManual
-        . ', нужен доступ к серверу — ' . $manualServer . '). ' . $h($report['notes'][5]) . '</p>';
+    $out[] = '<p class="formula">Пунктов: ' . count($manualItems) . ' (' . $manualSummary
+        . '). ' . $h($report['notes'][5]) . '</p>';
     foreach (($manual['layers'] ?? []) as $layerKey => $layerLabel) {
         $items = $manualByLayer[$layerKey] ?? [];
         if ($items === []) {
@@ -2507,12 +2614,13 @@ CSS;
         $out[] = '<table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>';
         foreach ($items as $item) {
             $status = (string)($item['status'] ?? '');
-            $statusText = $status === 'not_checked' ? 'не проверялось' : 'вручную';
+            $statusText = elv_report_manual_status_label($status);
+            $statusClass = elv_report_manual_status_class($status);
             $out[] = '<tr><td>' . $h($item['item'] ?? '')
                 . '<div class="reason">' . $h($item['why'] ?? '') . '</div></td>'
                 . '<td>' . $h($item['where'] ?? '') . '</td>'
                 . '<td>' . $h($item['expect'] ?? '') . '</td>'
-                . '<td class="st skip">' . $h($statusText) . '</td>'
+                . '<td class="st ' . $h($statusClass) . '">' . $h($statusText) . '</td>'
                 . '<td class="mark">☐</td></tr>';
         }
         $out[] = '</tbody></table>';

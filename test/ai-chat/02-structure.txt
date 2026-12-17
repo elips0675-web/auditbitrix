@@ -1,8 +1,8 @@
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 17.12.2026. Коммит: `5f5e835`.
+Срез: 17.12.2026. Коммит: `cc1c9c4`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1981.
+Отслеживаемые файлы (`git ls-files`), всего 1992.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -121,7 +121,7 @@
 - `snapshot-p0/myisam` — 143 файл(ов)
 - `snapshot-p0/myisam.tar.gz` — 1 файл(ов)
 - `snapshot-p0/new-report` — 7 файл(ов)
-- `snapshot-p0/new-report-source` — 138 файл(ов)
+- `snapshot-p0/new-report-source` — 146 файл(ов)
 - `snapshot-p0/robots` — 143 файл(ов)
 - `snapshot-p0/robots.tar.gz` — 1 файл(ов)
 - `snapshot-p0/robots62` — 143 файл(ов)

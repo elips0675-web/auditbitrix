@@ -1,6 +1,6 @@
 {
     "format": "elv-bitrix-findings/1",
-    "generated_at": "2026-12-17T12:09:17+00:00",
+    "generated_at": "2026-12-17T13:03:14+00:00",
     "snapshot": {
         "format": "elv-bitrix-snapshot/1",
         "collected_at": "2026-12-17T12:08:30+00:00",
@@ -15,23 +15,23 @@
         "active_template": "nlb_bootstrap"
     },
     "summary": {
-        "score": 21,
-        "penalty": 79,
+        "score": 6,
+        "penalty": 94,
         "critical": 0,
-        "warning": 14,
+        "warning": 17,
         "info": 9,
-        "checks": 88,
-        "checks_ok": 55,
+        "checks": 97,
+        "checks_ok": 59,
         "coverage": {
-            "checked": 80,
-            "total": 88,
+            "checked": 90,
+            "total": 97,
             "critical": 0,
-            "warning": 14,
+            "warning": 20,
             "info": 11,
-            "pass": 55,
-            "no_data": 0,
-            "not_checked": 5,
-            "not_applicable": 3
+            "pass": 59,
+            "no_data": 1,
+            "not_checked": 2,
+            "not_applicable": 4
         }
     },
     "domains": [
@@ -206,16 +206,16 @@
         {
             "domain": "infrastructure",
             "label": "Инфраструктура",
-            "checks": 7,
-            "checked": 7,
-            "pass": 7,
-            "no_data": 0,
+            "checks": 16,
+            "checked": 14,
+            "pass": 11,
+            "no_data": 1,
             "not_checked": 0,
-            "not_applicable": 0,
+            "not_applicable": 1,
             "critical": 0,
-            "warning": 0,
+            "warning": 3,
             "info": 0,
-            "score": 100
+            "score": 85
         },
         {
             "domain": "external",
@@ -235,15 +235,15 @@
             "domain": "manual",
             "label": "Ручная проверка",
             "checks": 5,
-            "checked": 0,
+            "checked": 3,
             "pass": 0,
             "no_data": 0,
-            "not_checked": 5,
+            "not_checked": 2,
             "not_applicable": 0,
             "critical": 0,
             "warning": 0,
             "info": 0,
-            "score": null
+            "score": 100
         }
     ],
     "checks": [
@@ -1161,37 +1161,136 @@
             "reason": ""
         },
         {
+            "id": "server.file",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Факты сервера получены",
+            "value": "server.json: elv-bitrix-server/1, собрано 17.12.2026 13:02 UTC, PHP apache2handler",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
+        },
+        {
+            "id": "server.php_limits",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Лимиты PHP веб-процесса в норме",
+            "value": "apache2handler: memory_limit=512M, max_execution_time=600, upload_max_filesize=128M, post_max_size=128M, max_input_vars=10000",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
+        },
+        {
+            "id": "server.mysql_status",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "MySQL: SHOW GLOBAL STATUS снят",
+            "value": "uptime 0.1 дн., connections 1193, slow_queries 0, threads_running 2, aborted_connects 0",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
+        },
+        {
+            "id": "server.mysql_replica",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Репликация MySQL без отставания",
+            "value": "нет данных: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation"
+        },
+        {
+            "id": "server.files_ownership",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Права на файлах и umask в норме",
+            "value": "world-writable: 7, umask 0022",
+            "ok": false,
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
+        },
+        {
+            "id": "server.cron_schedule",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Расписание cron получено",
+            "value": "задач: 1, файлы /etc/cron.d: bitrix",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
+        },
+        {
+            "id": "server.cron_log",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Журнал cron обновляется",
+            "value": "журнал не найден (проверены: db/logs/cron.log, /var/log/cron.log, /var/log/cron)",
+            "ok": false,
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
+        },
+        {
+            "id": "server.ssh",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "SSH настроен безопасно",
+            "value": "не применимо: sshd_config не найден или недоступен",
+            "ok": false,
+            "status": "not_applicable",
+            "severity": "info",
+            "reason": ""
+        },
+        {
+            "id": "server.backups",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Свежие резервные копии есть",
+            "value": "свежих копий нет, порог 7 дн.",
+            "ok": false,
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
+        },
+        {
             "id": "not_checked.server",
             "domain": "manual",
             "group": "Не проверялось",
             "label": "Сервер и ОС",
-            "value": "SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере",
+            "value": "SSH: sshd_config не найден: SSH-доступ на сервере не настроен; PHP-FPM: PHP apache2handler: OPcache включён, display_errors выключен, apache2handler: memory_limit=512M, max_execution_time=600, upload_max_filesize=128M, post_max_size=128M, max_input_vars=10000; Права: world-writable: . (0777), bitrix (0777), upload (0777), local (0777), local/php_interface (0777) и ещё 2; Cron: задачи cron есть (1), но журнал выполнения не найден: db/logs/cron.log, /var/log/cron.log, /var/log/cron",
             "ok": false,
-            "status": "not_checked",
+            "status": "warning",
             "severity": "info",
-            "reason": "SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере"
+            "reason": ""
         },
         {
             "id": "not_checked.db",
             "domain": "manual",
             "group": "Не проверялось",
             "label": "База данных",
-            "value": "тюнинг MySQL, медленные запросы, репликация",
+            "value": "SHOW GLOBAL STATUS снят; slow_query_log выключен (см. db.slow_log); SHOW REPLICA STATUS недоступен: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation",
             "ok": false,
-            "status": "not_checked",
+            "status": "warning",
             "severity": "info",
-            "reason": "тюнинг MySQL, медленные запросы, репликация"
+            "reason": ""
         },
         {
             "id": "not_checked.backup",
             "domain": "manual",
             "group": "Не проверялось",
             "label": "Резервные копии",
-            "value": "наличие копий и проверка восстановления",
+            "value": "свежих копий нет, порог 7 дн.",
             "ok": false,
-            "status": "not_checked",
+            "status": "warning",
             "severity": "info",
-            "reason": "наличие копий и проверка восстановления"
+            "reason": ""
         },
         {
             "id": "not_checked.integrations",
@@ -1515,6 +1614,45 @@
             "effect": "Снаружи сайт отдаёт лишнее или отвечает медленно: это видно любому посетителю и сканеру.",
             "effort": "≈0,5–1 ч DevOps",
             "recheck": "curl -o /dev/null -s -w \"%{time_starttransfer}\\n\" http://127.0.0.1/"
+        },
+        {
+            "id": "server.files_ownership",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "severity": "warning",
+            "title": "Слишком открытые права или umask на файлах сайта",
+            "object": "DOCUMENT_ROOT, umask",
+            "evidence": "world-writable: . (0777), bitrix (0777), upload (0777), local (0777), local/php_interface (0777) и ещё 2",
+            "recommendation": "Убрать world-writable (chmod o-w) с каталогов и файлов сайта, владельца выставить по пользователю PHP, umask 0022 (или строже) в php-fpm/systemd/cron.",
+            "effect": "Среда отличается от требований платформы: возможны несовместимости и уязвимости.",
+            "effort": "≈1 ч DevOps",
+            "recheck": "find . -perm -o+w; stat -c \"%U:%G %a %n\" по каталогам; umask"
+        },
+        {
+            "id": "server.cron_log",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "severity": "warning",
+            "title": "Журнал выполнения cron не найден",
+            "object": "db/logs/cron.log, /var/log/cron.log, /var/log/cron",
+            "evidence": "ни один из кандидатов журнала cron не существует: db/logs/cron.log, /var/log/cron.log, /var/log/cron",
+            "recommendation": "Убедиться, что cron-задача пишет вывод в журнал (например db/logs/cron.log), и проверить, что задачи действительно выполняются.",
+            "effect": "Среда отличается от требований платформы: возможны несовместимости и уязвимости.",
+            "effort": "≈1 ч DevOps",
+            "recheck": "check-server.php --out=… ; ls -la по журналу cron"
+        },
+        {
+            "id": "server.backups",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "severity": "warning",
+            "title": "Свежих резервных копий не найдено",
+            "object": "/var/backups",
+            "evidence": "свежих резервных копий нет (порог 7 дн.; проверено: /var/backups)",
+            "recommendation": "Настроить регулярное резервное копирование сайта и БД, хранить копии вне сервера и проверять восстановление на отдельной копии.",
+            "effect": "Среда отличается от требований платформы: возможны несовместимости и уязвимости.",
+            "effort": "≈1 ч DevOps",
+            "recheck": "check-server.php --backup-path=… --out=… ; проверить дату последней копии"
         }
     ],
     "manual": {
@@ -1531,8 +1669,8 @@
                 "item": "Вход по SSH: ключи, запрет пароля и root",
                 "where": "сервер: /etc/ssh/sshd_config, /var/log/auth.log, список ключей",
                 "expect": "вход по ключам, PasswordAuthentication и PermitRootLogin выключены",
-                "status": "not_checked",
-                "why": "нужен доступ к серверу: снимок читает только файлы сайта и схему БД"
+                "status": "not_applicable",
+                "why": "sshd_config не найден: SSH-доступ на сервере не настроен"
             },
             {
                 "id": "php-fpm",
@@ -1540,8 +1678,8 @@
                 "item": "PHP-FPM: пул, OPcache, лимиты памяти и времени",
                 "where": "сервер: php-fpm.d/*.conf, phpinfo() на сайте, панель хостинга",
                 "expect": "OPcache включён, memory_limit не ниже 256 МБ, display_errors выключен",
-                "status": "not_checked",
-                "why": "снимок видит версию процесса сбора, но не настройки пула PHP-FPM, OPcache и лимиты веб-процесса"
+                "status": "pass",
+                "why": "PHP apache2handler: OPcache включён, display_errors выключен, apache2handler: memory_limit=512M, max_execution_time=600, upload_max_filesize=128M, post_max_size=128M, max_input_vars=10000"
             },
             {
                 "id": "mysql",
@@ -1549,8 +1687,8 @@
                 "item": "Тюнинг MySQL: буферы, медленные запросы, репликация",
                 "where": "MySQL: SHOW VARIABLES, SHOW GLOBAL STATUS, slow_query_log",
                 "expect": "innodb_buffer_pool_size под размер базы, медленные запросы разобраны, репликация без отставания",
-                "status": "not_checked",
-                "why": "снимок видит размеры таблиц из information_schema, но не значения и статистику сервера"
+                "status": "warning",
+                "why": "SHOW GLOBAL STATUS снят; slow_query_log выключен (см. db.slow_log); SHOW REPLICA STATUS недоступен: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation"
             },
             {
                 "id": "backup",
@@ -1558,8 +1696,8 @@
                 "item": "Резервные копии и проверка восстановления",
                 "where": "панель хостинга и бэкапов: последняя копия, тестовое восстановление",
                 "expect": "копия свежая, восстановление проверено на отдельной копии сайта",
-                "status": "not_checked",
-                "why": "наличие копии и её пригодность не видны по файлам и схеме"
+                "status": "warning",
+                "why": "свежих резервных копий нет (порог 7 дн.; проверено: /var/backups)"
             },
             {
                 "id": "perms",
@@ -1567,8 +1705,8 @@
                 "item": "Права на файлах: 777, владелец, umask",
                 "where": "SSH: find . -perm -o+w, ls -la по upload/ и bitrix/",
                 "expect": "нет 777 на файлах и каталогах, владелец совпадает с пользователем PHP",
-                "status": "not_checked",
-                "why": "в снимке нет прав и владельцев файлов ОС"
+                "status": "warning",
+                "why": "world-writable: . (0777), bitrix (0777), upload (0777), local (0777), local/php_interface (0777) и ещё 2"
             },
             {
                 "id": "cron",
@@ -1576,8 +1714,8 @@
                 "item": "Cron и системные задачи",
                 "where": "SSH: crontab -l, /etc/cron.d, журнал выполнения",
                 "expect": "агенты идут по cron без дублей с хит-режимом, задачи не падают",
-                "status": "not_checked",
-                "why": "режим cron виден по опции, а расписание и журнал запусков — нет"
+                "status": "warning",
+                "why": "задачи cron есть (1), но журнал выполнения не найден: db/logs/cron.log, /var/log/cron.log, /var/log/cron"
             },
             {
                 "id": "update",
@@ -2051,5 +2189,5 @@
         "Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.",
         "Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту."
     ],
-    "ai_summary": "Сайт на 1С-Битрикс 26.1200.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 136, таблиц БД 457. Оценка 21/100: критично 0, внимание 14, к сведению 9. Покрытие: проверено 80 из 88 проверок, нет данных 0, не проверялось 5.\n\nГлавные находки (5 из 14): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
+    "ai_summary": "Сайт на 1С-Битрикс 26.1200.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 136, таблиц БД 457. Оценка 6/100: критично 0, внимание 17, к сведению 9. Покрытие: проверено 90 из 97 проверок, нет данных 1, не проверялось 2.\n\nГлавные находки (5 из 17): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
 }

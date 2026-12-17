@@ -5,6 +5,107 @@
 
 ---
 
+## 17.12.2026 — закрыт P1 «Инфраструктура и сервер»: opt-in `check-server.php` и реальные статусы в отчёте
+
+**Было:** открыто 3 пункта (P0-1, P1-2 и P1 «Инфраструктура и сервер»).
+Слой «Инфраструктура и сервер» (SSH, PHP-FPM, MySQL, права, cron, бэкапы) и
+блок «Не проверялось» (`server`, `db`, `backup`) были `not_checked`: снимок
+видит только `DOCUMENT_ROOT` и схему БД.
+
+**Сделано:**
+
+- **P1 «Инфраструктура и сервер».** Написан `tools/bitrix/check-server.php` —
+  библиотека и CLI формата `elv-bitrix-server/1` для запуска
+  владельцем/администратором сервера (opt-in, только чтение, без записи в
+  сайт/БД, без изменения настроек, без секретов и приватных ключей). Флаги:
+  обязательные `--docroot=`/`--out=` (`--out` внутри `DOCUMENT_ROOT` — код 3),
+  `--web-php=` (лимиты PHP веб-процесса), `--db-*`/`ELV_SERVER_DB_*`/
+  `--db-settings=` (по умолчанию `bitrix/.settings.php`), `--backup-path=`
+  (повторяемый), `--backup-max-age=7`, `--restore-verified[=DATE]`. Собирает:
+  лимиты PHP CLI/веб (`memory_limit`, `max_execution_time`,
+  `upload_max_filesize`, `post_max_size`, `max_input_vars`, OPcache,
+  `display_errors`); `SHOW GLOBAL STATUS` и `SHOW REPLICA STATUS` MySQL
+  (только чтение; сообщение `(using password: YES|NO)` не считается секретом);
+  владельцев/группы/права/`world_writable` штатных путей и `umask`;
+  `crontab -l` и `/etc/cron.d` с вычисткой секретов из строк и проверкой
+  свежести журнала cron по mtime; флаги `PasswordAuthentication`/
+  `PermitRootLogin` и наличие ключей без чтения тел; свежесть бэкапов по mtime
+  (без чтения содержимого) и отметку восстановления. Коды выхода: 0 — файл
+  записан, 1 — ошибка выполнения, 2 — аргументы, 3 — запись в docroot; прямой
+  веб-вызов — 404. Исправлена совместимость `mysqli_report()`: прежний режим
+  восстанавливается только если он int (в PHP 8.3 возвращается bool).
+- **Провайдер `report/checks-server.php`.** `elv_report_server_load()` читает
+  `<snapshot>/data/server.json`: отсутствие файла оставляет эталонный отчёт без
+  изменений; битый JSON, неизвестный формат, неполная структура и секретные
+  данные/приватные ключи отклоняются одной проверкой `server.file` = `no_data`
+  с безопасной причиной (без падения и без вывода значения). Скан ключей
+  запрещает сегменты `password/passwd/pwd/pass/secret/token/apikey/privatekey/
+  login/user/crypto/username`, кроме разрешённых флагов SSH
+  `password_authentication` и `permit_root_login`. Валидный файл добавляет 9
+  проверок группы «Инфраструктура»: `server.file`, `server.php_limits`,
+  `server.mysql_status`, `server.mysql_replica`, `server.files_ownership`,
+  `server.cron_schedule`, `server.cron_log`, `server.ssh`, `server.backups`.
+  Провайдер `server` зарегистрирован в `providers.php`, белый список статусов
+  дополнен `warning`/`critical`.
+- **Ручной чек-лист и «Не проверялось».** `checks-manual.php` и
+  `make-report.php` при валидном `server.json` заменяют
+  `not_checked.server/db/backup` и пункты `ssh`, `php-fpm`, `mysql`, `backup`,
+  `perms`, `cron` реальными статусами (`pass`/`warning`/`info`/
+  `not_applicable`); `integrations` и `load` остаются `not_checked`. Свежий
+  бэкап без подтверждения восстановления — `warning`/`manual`/`info`, но не
+  `pass`. Подписи/классы ручных статусов в таблице, реестре и CSV используют
+  общий маппинг (`manual` → «вручную», остальные — `elv_report_st_label`/
+  `elv_report_td_class`). `export-runtime.php` добавляет `limits` в
+  `elv_runtime_php_process()` для `--web-php`.
+- **Стенд 8081.** На контейнере `bitrix-new-web` (`/var/www/html`) из CLI вне
+  `DOCUMENT_ROOT` собран `data/server.json`: PHP `apache2handler` 8.3.36 через
+  `--web-php`, лимиты `memory_limit=512M`, `max_execution_time=600`,
+  upload/post 128M, `max_input_vars=10000`; `SHOW GLOBAL STATUS` — ok; реплика
+  — нет прав (`no_data`); 7 world-writable путей; 1 задача cron, журнал
+  `db/logs/cron.log` отсутствует; `/var/backups` пуст; `/etc/ssh/sshd_config`
+  нет (`not_applicable`). Файл скопирован в
+  `snapshot-p0\new-report-source\data\server.json` (проверено: нет
+  `bitrix_pass`, `"password"`, `PRIVATE KEY`). `snapshot-p0\new-report`
+  пересобран: **97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`)**,
+  покрытие 90/97, `pass` 59, `no_data` 1 (`server.mysql_replica`),
+  `not_checked` 2 (`integrations`, `load`), `not_applicable` 4; ручной
+  чек-лист — 12 «вручную», 4 `warning`, 1 `pass`, 1 `not_applicable`,
+  0 `not_checked`. Пересобраны `findings.json`, `report.html`, `report.doc`,
+  `report-editor.html`, `registry.csv/md`, `report.pdf` (1 021,4 КБ);
+  `snapshot-p0\README.md` обновлён. Эталон `snapshot-2026-12-15\` не тронут:
+  без `server.json` по-прежнему 87 проверок, 48/100, 15 доменов, 18 ручных
+  пунктов.
+- **Тесты и поставка.** `tests/smoke.php`: раздел 11 (валидный/битый/неполный/
+  секретный/отсутствующий `server.json`, CLI-коды и запись вне docroot,
+  `--web-php`, `.settings.php` без вывода пароля, скан секретов, cron-скраб,
+  статусы `server.*`, ручной чек-лист, HTML/CSV/реестр), guard-список дополнен
+  `check-server.php` («во всех восьми»); **259 → 294 проверок**, exit 0.
+  `scripts/pack-web.php` включает `check-server.php`; `elv-audit.php` проверяет
+  его в полноте набора (шесть инструментов); `scripts/gate.php` требует файл.
+  Документация (`tools/bitrix/README.md`, `AGENTS.md`, `README.md`,
+  `project-context.md`, `ЧИТАЙ.md`, `docs/Тест-план.md`,
+  `templates/verify-checklist.md`), `CHANGELOG.md` (0.8.5), бэклог (2 пункта:
+  P0-1, P1-2), снимки `test/ai-chat` и зеркало обновлены.
+
+**Проверено:** `php -l` изменённых PHP-файлов — 0 ошибок; smoke — 294/294,
+exit 0; `check-server.php` на стенде 8081 — валидный `server.json` без
+секретов; `make-report.php` по `new-report-source` — 97 проверок, 6/100,
+26 находок, `server.file/php_limits/mysql_status/cron_schedule` = `pass`,
+`files_ownership/cron_log/backups` = `warning`, `ssh` = `not_applicable`,
+`mysql_replica` = `no_data`; эталон без `server.json` — 87 проверок, 48/100;
+`php scripts\mirror.php` — 32 файла; `scripts\gate.bat` — exit 0.
+
+**Не проверено:** восстановление бэкапа вживую (на стенде `/var/backups` пуст,
+`--restore-verified` не выставлялся; `server.backups` = `warning`, ручная
+проверка — за владельцем); `SHOW REPLICA STATUS` с правами `REPLICATION
+CLIENT`/`SUPER` (у стенда прав нет, `no_data`, ветка `configured/lag` —
+фикстуры smoke); SSH-конфиг с флагами (на стенде `sshd_config` нет,
+`not_applicable`, ветки — фикстуры smoke); негативные сценарии Linux-ветки
+`proc_open` (P0-1) и стенд с `sale`/`catalog` (P1-2) остаются открытыми.
+Изменения закоммичены и отправлены в `main` после проверки гейтом.
+
+---
+
 ## 17.12.2026 — закрыты P1-3, P1-4 и P2-5: `new-report` без `no_data`, внешний контур в веб-режиме
 
 **Было:** открыто 5 пунктов. В `snapshot-p0\new-report` 22 `no_data`:

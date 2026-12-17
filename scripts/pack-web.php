@@ -36,6 +36,7 @@ foreach ([
     'make-snapshot.php',
     'make-report.php',
     'check-external.php',
+    'check-server.php',
     'export-meta.php',
     'export-runtime.php',
 ] as $name) {

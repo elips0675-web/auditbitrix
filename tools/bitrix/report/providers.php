@@ -105,6 +105,11 @@ function elv_report_providers(): array
             'function' => 'elv_report_checks_external',
             'title' => 'Внешний контур',
         ],
+        'server' => [
+            'file' => __DIR__ . '/checks-server.php',
+            'function' => 'elv_report_checks_server',
+            'title' => 'Сервер (opt-in сбор)',
+        ],
         'manual' => [
             'file' => __DIR__ . '/checks-manual.php',
             'function' => 'elv_report_checks_manual',
@@ -166,7 +171,7 @@ function elv_report_provider_checks(string $id, array $ctx): array
         }
         $status = (string)($check['status'] ?? '');
         if ($status !== ''
-            && !in_array($status, ['pass', 'fail', 'warn', 'info', 'not_applicable', 'no_data', 'not_checked'], true)) {
+            && !in_array($status, ['pass', 'fail', 'warn', 'warning', 'critical', 'info', 'not_applicable', 'no_data', 'not_checked'], true)) {
             throw new RuntimeException('Провайдер ' . $id . ': у проверки ' . $checkId . ' неизвестный status');
         }
         if (isset($check['finding']) && !is_array($check['finding'])) {

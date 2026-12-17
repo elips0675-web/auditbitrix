@@ -1,6 +1,6 @@
 # Дымовой тест, гейт, зеркало и CI
 
-Срез: 17.12.2026. Коммит: `5f5e835`.
+Срез: 17.12.2026. Коммит: `cc1c9c4`.
 
 Состав (5):
 - `tools/bitrix/tests/smoke.php`
@@ -27,6 +27,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../export-meta.php';
 require_once __DIR__ . '/../export-runtime.php';
 require_once __DIR__ . '/../check-external.php';
+require_once __DIR__ . '/../check-server.php';
 require_once __DIR__ . '/../make-snapshot.php';
 require_once __DIR__ . '/../make-report.php';
 require_once __DIR__ . '/../compare-reports.php';
@@ -925,7 +926,7 @@ $providerIds = array_keys($providers);
 $expectedProviders = [
     'security', 'indexing', 'files', 'code', 'settings_php', 'agents', 'events',
     'cache', 'template', 'db', 'shop', 'security_extra', 'snapshot',
-    'infrastructure', 'external', 'manual', 'lighthouse',
+    'infrastructure', 'external', 'server', 'manual', 'lighthouse',
 ];
 $providersOk = $providerIds === $expectedProviders;
 foreach ($providers as $provider) {
@@ -2070,7 +2071,7 @@ $guardMissing = [];
 foreach ([
     'export-meta.php', 'export-runtime.php', 'make-snapshot.php',
     'make-report.php', 'check-external.php', 'compare-reports.php',
-    'check-lighthouse.php',
+    'check-lighthouse.php', 'check-server.php',
 ] as $toolFile) {
     $toolSource = (string)file_get_contents(__DIR__ . '/../' . $toolFile);
     if (!str_contains($toolSource, "PHP_SAPI !== 'cli'")
@@ -2080,7 +2081,7 @@ foreach ([
     }
 }
 smoke_check(
-    'инструменты: HTTP-запуск закрыт 404 во всех семи',
+    'инструменты: HTTP-запуск закрыт 404 во всех восьми',
     $guardMissing === [],
     implode(', ', $guardMissing)
 );
@@ -3544,6 +3545,841 @@ smoke_check(
     json_encode($lhDiff['delta'] ?? null, JSON_UNESCAPED_UNICODE)
 );
 
+// 11. P1-3: серверный opt-in сбор (check-server.php) и данные в отчёте.
+$srvSource = (string)file_get_contents(__DIR__ . '/../check-server.php');
+smoke_check(
+    'сервер: check-server.php — CLI-guard 404, формат /1 и только read-only сбор',
+    str_contains($srvSource, "PHP_SAPI !== 'cli'")
+        && str_contains($srvSource, 'http_response_code(404)')
+        && str_contains($srvSource, "ELV_SERVER_FORMAT = 'elv-bitrix-server/1'")
+        && str_contains($srvSource, 'SHOW GLOBAL STATUS')
+        && str_contains($srvSource, 'SHOW REPLICA STATUS')
+        && str_contains($srvSource, 'crontab')
+        && str_contains($srvSource, 'sshd_config')
+        && str_contains($srvSource, 'DOCUMENT_ROOT')
+);
+
+$srvSite = $root . '/server-site';
+@mkdir($srvSite . '/bitrix/php_interface', 0777, true);
+@mkdir($srvSite . '/upload', 0777, true);
+file_put_contents($srvSite . '/index.php', "<?php\n");
+$srvBackups = $root . '/server-backups';
+@mkdir($srvBackups, 0777, true);
+file_put_contents($srvBackups . '/site-db.sql.gz', 'not-a-real-backup');
+$srvWebFile = $root . '/server-web-php.json';
+$srvGoodLimits = [
+    'memory_limit' => '512M',
+    'max_execution_time' => '30',
+    'upload_max_filesize' => '128M',
+    'post_max_size' => '128M',
+    'max_input_vars' => '10000',
+];
+file_put_contents($srvWebFile, json_encode([
+    'sapi' => 'apache2handler',
+    'version' => '8.3.36',
+    'is_web' => true,
+    'opcache' => ['available' => true, 'enabled' => true],
+    'display_errors' => '',
+    'limits' => $srvGoodLimits,
+], JSON_UNESCAPED_UNICODE));
+$srvSettingsDir = $root . '/server-settings';
+@mkdir($srvSettingsDir, 0777, true);
+$srvSettingsFile = $srvSettingsDir . '/.settings.php';
+file_put_contents(
+    $srvSettingsFile,
+    "<?php\necho 'LEAKED-SETTINGS';\nreturn ['connections' => ['value' => ['default' => ["
+        . "'host' => '127.0.0.1', 'port' => 1, 'database' => 'bitrix_test', "
+        . "'login' => 'fakeuser', 'password' => 'fake-secret-pass'"
+        . "]]]];\n"
+);
+
+$srvMissingArgs = elv_server_main(['check-server.php']);
+$srvUnknownArg = elv_server_main(['check-server.php', '--bogus=1']);
+$srvInside = elv_server_main([
+    'check-server.php',
+    '--docroot=' . $srvSite,
+    '--out=' . $srvSite . '/server.json',
+]);
+smoke_check(
+    'сервер: CLI-коды 2 (аргументы) и 3 (--out внутри DOCUMENT_ROOT)',
+    $srvMissingArgs === 2 && $srvUnknownArg === 2 && $srvInside === 3
+        && !is_file($srvSite . '/server.json'),
+    $srvMissingArgs . '/' . $srvUnknownArg . '/' . $srvInside
+);
+$srvBadAge = elv_server_main([
+    'check-server.php', '--docroot=' . $srvSite,
+    '--out=' . $root . '/server-out/bad-age.json', '--backup-max-age=0',
+]);
+$srvBadPort = elv_server_main([
+    'check-server.php', '--docroot=' . $srvSite,
+    '--out=' . $root . '/server-out/bad-port.json', '--db-port=abc',
+]);
+$srvBadRestore = elv_server_main([
+    'check-server.php', '--docroot=' . $srvSite,
+    '--out=' . $root . '/server-out/bad-restore.json', '--restore-verified=not-a-date',
+]);
+smoke_check(
+    'сервер: неверные --backup-max-age, --db-port и --restore-verified — код 2',
+    $srvBadAge === 2 && $srvBadPort === 2 && $srvBadRestore === 2
+        && !is_file($root . '/server-out/bad-age.json')
+        && !is_file($root . '/server-out/bad-port.json')
+        && !is_file($root . '/server-out/bad-restore.json'),
+    $srvBadAge . '/' . $srvBadPort . '/' . $srvBadRestore
+);
+
+$srvOut = $root . '/server-out/server.json';
+$srvCollect = elv_server_main([
+    'check-server.php',
+    '--docroot=' . $srvSite,
+    '--out=' . $srvOut,
+    '--web-php=' . $srvWebFile,
+    '--db-settings=' . $srvSettingsFile,
+    '--backup-path=' . $srvBackups,
+    '--backup-max-age=7',
+]);
+$srvRaw = is_file($srvOut) ? (string)file_get_contents($srvOut) : '';
+$srvData = json_decode($srvRaw, true);
+smoke_check(
+    'сервер: сборщик пишет валидный server.json вне сайта и без секретов',
+    $srvCollect === 0
+        && is_array($srvData)
+        && ($srvData['format'] ?? '') === 'elv-bitrix-server/1'
+        && ($srvData['php']['web']['sapi'] ?? '') === 'apache2handler'
+        && ($srvData['php']['web']['limits']['memory_limit'] ?? '') === '512M'
+        && ($srvData['mysql']['status']['ok'] ?? true) === false
+        && ($srvData['backups']['fresh'] ?? false) === true
+        && ($srvData['backups']['restore_verified'] ?? true) === false
+        && elv_report_server_valid_schema($srvData)
+        && !elv_report_server_has_secret($srvData)
+        && !str_contains($srvRaw, 'fake-secret-pass')
+        && !str_contains($srvRaw, 'fakeuser')
+        && !str_contains($srvRaw, 'LEAKED-SETTINGS')
+        && !str_contains($srvRaw, '"password"')
+        && !str_contains($srvRaw, 'PRIVATE KEY'),
+    'код ' . $srvCollect . ', размер ' . strlen($srvRaw)
+);
+
+$srvOutVerified = $root . '/server-out/verified.json';
+$srvCollectVerified = elv_server_main([
+    'check-server.php',
+    '--docroot=' . $srvSite,
+    '--out=' . $srvOutVerified,
+    '--backup-path=' . $srvBackups,
+    '--restore-verified=2026-12-17',
+]);
+$srvVerified = json_decode((string)@file_get_contents($srvOutVerified), true);
+smoke_check(
+    'сервер: --restore-verified пишет дату, свежий бэкап отмечен',
+    $srvCollectVerified === 0
+        && ($srvVerified['backups']['restore_verified'] ?? false) === true
+        && ($srvVerified['backups']['restore_verified_at'] ?? '') === '2026-12-17'
+        && ($srvVerified['backups']['fresh'] ?? false) === true,
+    'код ' . $srvCollectVerified . ', restore=' . var_export($srvVerified['backups']['restore_verified'] ?? null, true)
+);
+
+$srvScrubbed = elv_server_scrub_line(
+    'php backup.php --password=TopSecret1 token=abc123 mysql://user:pa55@db.local/app'
+);
+smoke_check(
+    'сервер: cron-строки чистятся от паролей и токенов',
+    !str_contains($srvScrubbed, 'TopSecret1')
+        && !str_contains($srvScrubbed, 'abc123')
+        && !str_contains($srvScrubbed, 'pa55')
+        && str_contains($srvScrubbed, 'password=***'),
+    $srvScrubbed
+);
+
+$srvCliOnlyFile = $root . '/server-web-cli.json';
+file_put_contents($srvCliOnlyFile, json_encode(['sapi' => 'cli', 'is_web' => false]));
+$srvBadWebFile = $root . '/server-web-bad.json';
+file_put_contents($srvBadWebFile, '{"sapi":');
+$srvWrappedWebFile = $root . '/server-web-wrapped.json';
+file_put_contents($srvWrappedWebFile, json_encode([
+    'php' => [
+        'sapi' => 'fpm-fcgi',
+        'is_web' => true,
+        'limits' => ['memory_limit' => '256M'],
+    ],
+]));
+$srvWebGood = elv_server_php_web($srvWebFile);
+$srvWebCli = elv_server_php_web($srvCliOnlyFile);
+$srvWebBad = elv_server_php_web($srvBadWebFile);
+$srvWebWrapped = elv_server_php_web($srvWrappedWebFile);
+smoke_check(
+    'сервер: --web-php берёт только веб-процесс и белые поля',
+    $srvWebGood['ok'] && ($srvWebGood['data']['limits']['memory_limit'] ?? '') === '512M'
+        && !$srvWebCli['ok'] && !$srvWebBad['ok']
+        && $srvWebWrapped['ok'] && ($srvWebWrapped['data']['sapi'] ?? '') === 'fpm-fcgi'
+        && ($srvWebWrapped['data']['limits']['memory_limit'] ?? '') === '256M',
+    'good=' . var_export($srvWebGood['ok'], true) . ', cli=' . var_export($srvWebCli['ok'], true)
+        . ', bad=' . var_export($srvWebBad['ok'], true)
+);
+
+ob_start();
+$srvCreds = elv_server_settings_connection($srvSettingsFile);
+$srvSettingsLeak = (string)ob_get_clean();
+smoke_check(
+    'сервер: .settings.php читается в память без вывода и секретов',
+    is_array($srvCreds)
+        && ($srvCreds['host'] ?? '') === '127.0.0.1'
+        && ($srvCreds['port'] ?? 0) === 1
+        && ($srvCreds['name'] ?? '') === 'bitrix_test'
+        && ($srvCreds['user'] ?? '') === 'fakeuser'
+        && ($srvCreds['password'] ?? '') === 'fake-secret-pass'
+        && $srvSettingsLeak === '',
+    'leak=' . $srvSettingsLeak
+);
+
+smoke_check(
+    'сервер: скан секретов — ключи/DSN/приватный ключ отклоняются, SSH-флаги и MySQL-текст разрешены',
+    !elv_report_server_has_secret(['ssh' => ['password_authentication' => 'no', 'permit_root_login' => 'no']])
+        && !elv_report_server_has_secret(['error' => 'Access denied (using password: YES)'])
+        && elv_report_server_has_secret(['db_password' => 'x'])
+        && elv_report_server_has_secret(['nested' => ['login' => 'user']])
+        && elv_report_server_has_secret(['error' => 'password=topsecret'])
+        && elv_report_server_has_secret(['dsn' => 'mysql://u:p@host/db'])
+        && elv_report_server_has_secret(['key' => "-----BEGIN OPENSSH PRIVATE KEY-----\nabc"])
+);
+
+$srvGoodWeb = [
+    'sapi' => 'apache2handler',
+    'version' => '8.3.36',
+    'is_web' => true,
+    'opcache' => ['available' => true, 'enabled' => true],
+    'display_errors' => '',
+    'limits' => $srvGoodLimits,
+];
+$srvFacts = [
+    'format' => 'elv-bitrix-server/1',
+    'collected_at' => '2026-12-17T12:00:00+00:00',
+    'docroot' => '/var/www/html',
+    'php' => [
+        'cli' => [
+            'sapi' => 'cli', 'version' => '8.3.36', 'limits' => $srvGoodLimits,
+            'opcache' => false, 'display_errors' => '1',
+        ],
+        'web' => $srvGoodWeb,
+        'web_error' => '',
+    ],
+    'mysql' => [
+        'status' => [
+            'ok' => true, 'error' => '', 'uptime_seconds' => 864000, 'questions' => 1000,
+            'slow_queries' => 0, 'threads_connected' => 1, 'threads_running' => 1,
+            'connections' => 500, 'aborted_connects' => 0,
+        ],
+        'replica' => [
+            'ok' => true, 'error' => '', 'configured' => false, 'rows' => 0,
+            'lag_seconds' => null, 'io_running' => null, 'sql_running' => null,
+        ],
+    ],
+    'files' => [
+        'umask' => '0022',
+        'paths' => [
+            ['path' => '.', 'exists' => true, 'owner' => 'www-data', 'group' => 'www-data', 'mode' => '0755', 'world_writable' => false],
+            ['path' => 'upload', 'exists' => true, 'owner' => 'www-data', 'group' => 'www-data', 'mode' => '0755', 'world_writable' => false],
+        ],
+    ],
+    'cron' => [
+        'crontab' => ['available' => true, 'entries' => ['* * * * * php cron_events.php >> db/logs/cron.log']],
+        'periodic' => ['available' => true, 'path' => '/etc/cron.d', 'files' => ['bitrix'], 'entries' => []],
+        'logs' => [
+            ['path' => 'db/logs/cron.log', 'exists' => true, 'size_bytes' => 120, 'age_minutes' => 5, 'age_days' => 0.003],
+        ],
+    ],
+    'ssh' => [
+        'config' => false, 'password_authentication' => null, 'permit_root_login' => null,
+        'pub_keys' => 0, 'authorized_keys_present' => false, 'host_keys' => 0,
+    ],
+    'backups' => [
+        'max_age_days' => 7,
+        'checked_paths' => ['/var/backups'],
+        'items' => [
+            ['path' => '/var/backups', 'exists' => true, 'type' => 'dir', 'files' => 0, 'latest_age_days' => null, 'fresh' => false],
+        ],
+        'latest_age_days' => null,
+        'fresh' => false,
+        'restore_verified' => false,
+        'restore_verified_at' => null,
+    ],
+];
+
+$serverSnap = $root . '/server-snapshot';
+smoke_copy_tree($checksSnap, $serverSnap);
+$srvAbsentState = elv_report_server_load($serverSnap);
+smoke_check(
+    'сервер: без server.json — файла нет, loader возвращает present=false',
+    $srvAbsentState === ['present' => false, 'valid' => false, 'data' => null, 'error' => ''],
+    json_encode($srvAbsentState, JSON_UNESCAPED_UNICODE)
+);
+$srvBaseline = elv_report_generate($serverSnap, null, ['no_html' => true]);
+$srvBaselineById = [];
+foreach ($srvBaseline['checks'] as $check) {
+    $srvBaselineById[(string)$check['id']] = $check;
+}
+$srvBaselineChecks = (int)($srvBaseline['summary']['checks'] ?? 0);
+$srvBaselineFindings = count((array)($srvBaseline['findings'] ?? []));
+$srvBaselineScore = (int)($srvBaseline['summary']['score'] ?? -1);
+$srvBaselineServer = array_values(array_filter(
+    array_keys($srvBaselineById),
+    static fn (string $id): bool => str_starts_with($id, 'server.')
+));
+$srvBaselineNotChecked = [];
+foreach (['server', 'db', 'backup', 'integrations', 'load'] as $skipId) {
+    $srvBaselineNotChecked['not_checked.' . $skipId] = (string)($srvBaselineById['not_checked.' . $skipId]['status'] ?? '');
+}
+$srvBaselineManualOk = true;
+foreach ((array)($srvBaseline['manual']['items'] ?? []) as $mi) {
+    if (!in_array($mi['status'] ?? '', ['manual', 'not_checked'], true)) {
+        $srvBaselineManualOk = false;
+    }
+}
+smoke_check(
+    'сервер: без server.json — нет server.*, «Не проверялось» честно not_checked',
+    $srvBaselineServer === []
+        && $srvBaselineNotChecked === [
+            'not_checked.server' => 'not_checked',
+            'not_checked.db' => 'not_checked',
+            'not_checked.backup' => 'not_checked',
+            'not_checked.integrations' => 'not_checked',
+            'not_checked.load' => 'not_checked',
+        ]
+        && $srvBaselineManualOk
+        && count((array)($srvBaseline['manual']['items'] ?? [])) === 18,
+    'checks=' . $srvBaselineChecks . ', not_checked=' . json_encode($srvBaselineNotChecked, JSON_UNESCAPED_UNICODE)
+);
+
+$srvById = static function (array $report): array {
+    $map = [];
+    foreach ((array)($report['checks'] ?? []) as $check) {
+        $map[(string)$check['id']] = $check;
+    }
+    return $map;
+};
+$srvReportFor = static function (array $facts, array $options = []) use ($serverSnap): array {
+    file_put_contents(
+        $serverSnap . '/data/server.json',
+        json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+    );
+    return elv_report_generate($serverSnap, null, $options);
+};
+
+// Невалидные server.json не валят отчёт и не меняют оценку.
+$srvInvalidCases = [
+    'битый JSON' => '{"format":',
+    'чужой формат' => json_encode(['format' => 'elv-bitrix-server/9']),
+    'неполная структура' => json_encode([
+        'format' => 'elv-bitrix-server/1',
+        'collected_at' => '2026-12-17T12:00:00+00:00',
+        'docroot' => '/var/www/html',
+    ]),
+];
+$srvInvalidOk = true;
+$srvInvalidDetail = [];
+foreach ($srvInvalidCases as $caseLabel => $caseRaw) {
+    file_put_contents($serverSnap . '/data/server.json', $caseRaw);
+    $state = elv_report_server_load($serverSnap);
+    $rep = elv_report_generate($serverSnap, null, ['no_html' => true]);
+    $map = $srvById($rep);
+    $serverIds = array_values(array_filter(
+        array_keys($map),
+        static fn (string $id): bool => str_starts_with($id, 'server.')
+    ));
+    if (!($state['present'] === true && $state['valid'] === false && trim((string)$state['error']) !== '')
+        || $serverIds !== ['server.file']
+        || ($map['server.file']['status'] ?? '') !== 'no_data'
+        || (int)($rep['summary']['score'] ?? -1) !== $srvBaselineScore
+        || count((array)($rep['findings'] ?? [])) !== $srvBaselineFindings
+    ) {
+        $srvInvalidOk = false;
+        $srvInvalidDetail[] = $caseLabel . ': valid=' . var_export($state['valid'], true)
+            . ', server=' . implode(',', $serverIds) . ', error=' . (string)$state['error'];
+    }
+}
+smoke_check(
+    'сервер: битый/чужой/неполный server.json — одна no_data, оценка та же',
+    $srvInvalidOk,
+    implode('; ', $srvInvalidDetail)
+);
+
+$srvLeakFacts = $srvFacts;
+$srvLeakFacts['db_password'] = 'super-secret-pass-12345';
+file_put_contents(
+    $serverSnap . '/data/server.json',
+    json_encode($srvLeakFacts, JSON_UNESCAPED_UNICODE)
+);
+$srvLeakState = elv_report_server_load($serverSnap);
+$srvLeakDir = $root . '/server-leak-out';
+$srvLeakReport = elv_report_generate($serverSnap, null, [
+    'html' => $srvLeakDir . '/report.html',
+    'json' => $srvLeakDir . '/findings.json',
+]);
+$srvLeakHtml = (string)@file_get_contents($srvLeakDir . '/report.html');
+$srvLeakJson = (string)@file_get_contents($srvLeakDir . '/findings.json');
+$srvLeakMap = $srvById($srvLeakReport);
+$srvLeakManualOk = true;
+foreach ((array)($srvLeakReport['manual']['items'] ?? []) as $mi) {
+    if (!in_array($mi['status'] ?? '', ['manual', 'not_checked'], true)) {
+        $srvLeakManualOk = false;
+    }
+}
+smoke_check(
+    'сервер: server.json с секретом отклонён — отчёт не падает, значение не утекает',
+    $srvLeakState['present'] === true
+        && $srvLeakState['valid'] === false
+        && str_contains((string)$srvLeakState['error'], 'секрет')
+        && ($srvLeakMap['server.file']['status'] ?? '') === 'no_data'
+        && count(array_filter(
+            array_keys($srvLeakMap),
+            static fn (string $id): bool => str_starts_with($id, 'server.')
+        )) === 1
+        && (int)($srvLeakReport['summary']['score'] ?? -1) === $srvBaselineScore
+        && count((array)($srvLeakReport['findings'] ?? [])) === $srvBaselineFindings
+        && $srvLeakManualOk
+        && !str_contains($srvLeakHtml, 'super-secret-pass-12345')
+        && !str_contains($srvLeakJson, 'super-secret-pass-12345')
+        && !str_contains((string)$srvLeakState['error'], 'super-secret-pass-12345'),
+    'error=' . (string)$srvLeakState['error']
+);
+
+// Валидный server.json: 9 проверок, ручной чек-лист и «Не проверялось».
+$srvValidDir = $root . '/server-valid-out';
+$srvValid = $srvReportFor($srvFacts, [
+    'html' => $srvValidDir . '/report.html',
+    'json' => $srvValidDir . '/findings.json',
+    'csv_dir' => $srvValidDir . '/tasks',
+    'registry_csv' => $srvValidDir . '/registry.csv',
+    'registry_md' => $srvValidDir . '/registry.md',
+]);
+$srvValidState = elv_report_server_load($serverSnap);
+$srvValidById = $srvById($srvValid);
+$srvServerIds = array_values(array_filter(
+    array_keys($srvValidById),
+    static fn (string $id): bool => str_starts_with($id, 'server.')
+));
+smoke_check(
+    'сервер: валидный server.json — 9 проверок «Инфраструктура» с реальными статусами',
+    $srvValidState['valid'] === true
+        && $srvServerIds === [
+            'server.file', 'server.php_limits', 'server.mysql_status', 'server.mysql_replica',
+            'server.files_ownership', 'server.cron_schedule', 'server.cron_log', 'server.ssh', 'server.backups',
+        ]
+        && (int)($srvValid['summary']['checks'] ?? 0) === $srvBaselineChecks + 9
+        && ($srvValidById['server.file']['status'] ?? '') === 'pass'
+        && ($srvValidById['server.php_limits']['status'] ?? '') === 'pass'
+        && ($srvValidById['server.mysql_status']['status'] ?? '') === 'pass'
+        && ($srvValidById['server.mysql_replica']['status'] ?? '') === 'not_applicable'
+        && ($srvValidById['server.files_ownership']['status'] ?? '') === 'pass'
+        && ($srvValidById['server.cron_schedule']['status'] ?? '') === 'pass'
+        && ($srvValidById['server.cron_log']['status'] ?? '') === 'pass'
+        && ($srvValidById['server.ssh']['status'] ?? '') === 'not_applicable'
+        && ($srvValidById['server.backups']['status'] ?? '') === 'warning'
+        && ($srvValidById['server.file']['group'] ?? '') === 'Инфраструктура',
+    implode(', ', array_map(
+        static fn (string $id): string => $id . '=' . ($srvValidById[$id]['status'] ?? '?'),
+        $srvServerIds
+    ))
+);
+$srvValidManual = [];
+foreach ((array)($srvValid['manual']['items'] ?? []) as $mi) {
+    $srvValidManual[(string)$mi['id']] = $mi;
+}
+$srvValidNotChecked = [];
+foreach ((array)($srvValid['checks'] ?? []) as $check) {
+    if (str_starts_with((string)$check['id'], 'not_checked.')) {
+        $srvValidNotChecked[(string)$check['id']] = (string)$check['status'];
+    }
+}
+smoke_check(
+    'сервер: «Не проверялось» — server/db/backup по фактам, integrations/load остаются not_checked',
+    $srvValidNotChecked === [
+        'not_checked.server' => 'pass',
+        'not_checked.db' => 'pass',
+        'not_checked.backup' => 'warning',
+        'not_checked.integrations' => 'not_checked',
+        'not_checked.load' => 'not_checked',
+    ],
+    json_encode($srvValidNotChecked, JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'сервер: ручной чек-лист обновлён по фактам, остальные пункты не тронуты',
+    count((array)($srvValid['manual']['items'] ?? [])) === 18
+        && ($srvValidManual['ssh']['status'] ?? '') === 'not_applicable'
+        && ($srvValidManual['php-fpm']['status'] ?? '') === 'pass'
+        && ($srvValidManual['mysql']['status'] ?? '') === 'pass'
+        && ($srvValidManual['backup']['status'] ?? '') === 'warning'
+        && ($srvValidManual['perms']['status'] ?? '') === 'pass'
+        && ($srvValidManual['cron']['status'] ?? '') === 'pass'
+        && ($srvValidManual['update']['status'] ?? '') === 'manual'
+        && ($srvValidManual['pdn']['status'] ?? '') === 'manual',
+    json_encode(array_map(
+        static fn (array $mi): string => $mi['id'] . '=' . $mi['status'],
+        (array)($srvValid['manual']['items'] ?? [])
+    ), JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'сервер: находка по бэкапам добавляется, оценка снижается на 5',
+    count((array)($srvValid['findings'] ?? [])) === $srvBaselineFindings + 1
+        && (int)($srvValid['summary']['score'] ?? 0) === $srvBaselineScore - 5,
+    'findings ' . count((array)($srvValid['findings'] ?? [])) . ' vs ' . $srvBaselineFindings
+        . ', score ' . (int)($srvValid['summary']['score'] ?? 0) . ' vs ' . $srvBaselineScore
+);
+
+$srvValidHtml = (string)@file_get_contents($srvValidDir . '/report.html');
+$srvManualSection = preg_match('/<section id="manual">.*?<\/section>/s', $srvValidHtml, $srvManualM)
+    ? $srvManualM[0]
+    : '';
+smoke_check(
+    'сервер: HTML — статусы ручного чек-листа и сводка с реальными статусами',
+    $srvManualSection !== ''
+        && str_contains($srvManualSection, '<td class="st na">не применимо</td>')
+        && str_contains($srvManualSection, '<td class="st fail">внимание</td>')
+        && str_contains($srvManualSection, '<td class="st ok">норма</td>')
+        && !str_contains($srvManualSection, 'st notchk')
+        && str_contains($srvManualSection, 'вручную — 12')
+        && str_contains($srvManualSection, 'не применимо — 1')
+        && str_contains($srvManualSection, 'внимание — 1'),
+    'длина секции ' . strlen($srvManualSection)
+);
+$srvSummaryCsv = (string)@file_get_contents($srvValidDir . '/tasks/summary.csv');
+$srvManualCsv = (string)@file_get_contents($srvValidDir . '/tasks/manual.csv');
+smoke_check(
+    'сервер: CSV — ручные статусы в manual.csv и счётчики в summary.csv',
+    str_contains($srvSummaryCsv, "\r\nmanual_total;18\r\n")
+        && str_contains($srvSummaryCsv, "\r\nmanual_manual;12\r\n")
+        && str_contains($srvSummaryCsv, "\r\nmanual_pass;4\r\n")
+        && str_contains($srvSummaryCsv, "\r\nmanual_warning;1\r\n")
+        && str_contains($srvSummaryCsv, "\r\nmanual_not_applicable;1\r\n")
+        && str_contains($srvSummaryCsv, "\r\nmanual_not_checked;0\r\n")
+        && str_contains($srvManualCsv, 'not_applicable')
+        && str_contains($srvManualCsv, 'warning')
+        && !str_contains($srvManualCsv, ';not_checked;'),
+    'summary=' . strlen($srvSummaryCsv) . ', manual=' . strlen($srvManualCsv)
+);
+$srvRegRows = elv_report_registry_rows($srvValid);
+$srvRegSum = elv_report_registry_summary($srvRegRows);
+$srvRegManual = [];
+foreach ($srvRegRows as $row) {
+    if (($row['section'] ?? '') === 'manual') {
+        $srvRegManual[(string)$row['id']] = $row;
+    }
+}
+$srvRegCsv = (string)@file_get_contents($srvValidDir . '/registry.csv');
+$srvRegMd = (string)@file_get_contents($srvValidDir . '/registry.md');
+smoke_check(
+    'сервер: реестр — подписи статусов, счётчики и summary в Markdown',
+    ($srvRegManual['ssh']['status_label'] ?? '') === 'не применимо'
+        && ($srvRegManual['backup']['status_label'] ?? '') === 'внимание'
+        && ($srvRegManual['update']['status_label'] ?? '') === 'вручную'
+        && $srvRegSum['manual'] === 18
+        && $srvRegSum['manual_items'] === 12
+        && $srvRegSum['not_checked'] === 0
+        && $srvRegSum['pass'] === 4
+        && $srvRegSum['warning'] === 1
+        && $srvRegSum['not_applicable'] === 1
+        && str_contains($srvRegMd, 'Ручных пунктов: 18 — вручную 12, нужен доступ к серверу 0, в норме 4, внимание 1, не применимо 1.')
+        && str_contains($srvRegCsv, 'не применимо')
+        && str_contains($srvRegCsv, 'внимание'),
+    json_encode([
+        'manual' => $srvRegSum['manual'], 'manual_items' => $srvRegSum['manual_items'],
+        'not_checked' => $srvRegSum['not_checked'], 'pass' => $srvRegSum['pass'],
+        'warning' => $srvRegSum['warning'], 'not_applicable' => $srvRegSum['not_applicable'],
+    ], JSON_UNESCAPED_UNICODE)
+);
+
+// Бэкапы: свежий без подтверждения восстановления — info/manual, не pass.
+$srvFresh = $srvFacts;
+$srvFresh['backups']['fresh'] = true;
+$srvFresh['backups']['latest_age_days'] = 1.5;
+$srvFresh['backups']['items'] = [[
+    'path' => '/var/backups', 'exists' => true, 'type' => 'dir', 'files' => 3,
+    'latest_age_days' => 1.5, 'fresh' => true,
+]];
+$srvFreshReport = $srvReportFor($srvFresh, ['no_html' => true]);
+$srvFreshById = $srvById($srvFreshReport);
+$srvFreshManual = [];
+foreach ((array)($srvFreshReport['manual']['items'] ?? []) as $mi) {
+    $srvFreshManual[(string)$mi['id']] = $mi;
+}
+$srvFreshFinding = false;
+foreach ((array)($srvFreshReport['findings'] ?? []) as $finding) {
+    if (($finding['title'] ?? '') === 'Свежих резервных копий не найдено') {
+        $srvFreshFinding = true;
+    }
+}
+smoke_check(
+    'сервер: свежий бэкап без проверки восстановления — info/manual, не pass и без находки',
+    ($srvFreshById['server.backups']['status'] ?? '') === 'info'
+        && ($srvFreshById['server.backups']['ok'] ?? true) === false
+        && str_contains((string)($srvFreshById['server.backups']['value'] ?? ''), 'восстановление не подтверждено')
+        && ($srvFreshManual['backup']['status'] ?? '') === 'manual'
+        && !$srvFreshFinding,
+    'server=' . (string)($srvFreshById['server.backups']['status'] ?? '')
+        . ', manual=' . (string)($srvFreshManual['backup']['status'] ?? '')
+);
+$srvVerifiedFacts = $srvFresh;
+$srvVerifiedFacts['backups']['restore_verified'] = true;
+$srvVerifiedFacts['backups']['restore_verified_at'] = '2026-12-17';
+$srvVerifiedReport = $srvReportFor($srvVerifiedFacts, ['no_html' => true]);
+$srvVerifiedById = $srvById($srvVerifiedReport);
+$srvVerifiedManual = [];
+foreach ((array)($srvVerifiedReport['manual']['items'] ?? []) as $mi) {
+    $srvVerifiedManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: свежий бэкап + подтверждённое восстановление — pass',
+    ($srvVerifiedById['server.backups']['status'] ?? '') === 'pass'
+        && ($srvVerifiedManual['backup']['status'] ?? '') === 'pass',
+    'server=' . (string)($srvVerifiedById['server.backups']['status'] ?? '')
+        . ', manual=' . (string)($srvVerifiedManual['backup']['status'] ?? '')
+);
+$srvNoBackupPaths = $srvFacts;
+$srvNoBackupPaths['backups']['checked_paths'] = [];
+$srvNoBackupPaths['backups']['items'] = [];
+$srvNoBackupReport = $srvReportFor($srvNoBackupPaths, ['no_html' => true]);
+$srvNoBackupById = $srvById($srvNoBackupReport);
+smoke_check(
+    'сервер: без --backup-path — no_data, а не pass',
+    ($srvNoBackupById['server.backups']['status'] ?? '') === 'no_data'
+        && str_contains((string)($srvNoBackupById['server.backups']['value'] ?? ''), 'пути бэкапов не переданы'),
+    (string)($srvNoBackupById['server.backups']['status'] ?? '')
+);
+
+// PHP: плохие лимиты, только CLI, веб без лимитов.
+$srvBadPhp = $srvFacts;
+$srvBadPhp['php']['web']['limits']['memory_limit'] = '128M';
+$srvBadPhp['php']['web']['limits']['max_execution_time'] = '0';
+$srvBadPhp['php']['web']['limits']['post_max_size'] = '16M';
+$srvBadPhpReport = $srvReportFor($srvBadPhp, ['no_html' => true]);
+$srvBadPhpById = $srvById($srvBadPhpReport);
+$srvBadPhpManual = [];
+foreach ((array)($srvBadPhpReport['manual']['items'] ?? []) as $mi) {
+    $srvBadPhpManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: плохие лимиты PHP — warning в проверке и ручном пункте',
+    ($srvBadPhpById['server.php_limits']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvBadPhpById['server.php_limits']['value'] ?? ''), 'memory_limit=128M')
+        && ($srvBadPhpManual['php-fpm']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvBadPhpManual['php-fpm']['why'] ?? ''), 'memory_limit=128M'),
+    'server=' . (string)($srvBadPhpById['server.php_limits']['status'] ?? '')
+        . ', manual=' . (string)($srvBadPhpManual['php-fpm']['status'] ?? '')
+);
+$srvCliFacts = $srvFacts;
+$srvCliFacts['php']['web'] = null;
+$srvCliFacts['php']['web_error'] = '--web-php не передан';
+$srvCliReport = $srvReportFor($srvCliFacts, ['no_html' => true]);
+$srvCliById = $srvById($srvCliReport);
+$srvCliManual = [];
+foreach ((array)($srvCliReport['manual']['items'] ?? []) as $mi) {
+    $srvCliManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: без --web-php — лимиты CLI как info, ручной пункт просит --web-php',
+    ($srvCliById['server.php_limits']['status'] ?? '') === 'info'
+        && str_contains((string)($srvCliById['server.php_limits']['value'] ?? ''), 'веб-лимиты не переданы')
+        && ($srvCliManual['php-fpm']['status'] ?? '') === 'info'
+        && str_contains((string)($srvCliManual['php-fpm']['why'] ?? ''), '--web-php'),
+    'server=' . (string)($srvCliById['server.php_limits']['status'] ?? '')
+        . ', manual=' . (string)($srvCliManual['php-fpm']['status'] ?? '')
+);
+$srvNoLimitsFacts = $srvFacts;
+$srvNoLimitsFacts['php']['web']['limits'] = [];
+$srvNoLimitsReport = $srvReportFor($srvNoLimitsFacts, ['no_html' => true]);
+$srvNoLimitsById = $srvById($srvNoLimitsReport);
+$srvNoLimitsManual = [];
+foreach ((array)($srvNoLimitsReport['manual']['items'] ?? []) as $mi) {
+    $srvNoLimitsManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: веб-процесс без лимитов — no_data в проверке, warning в ручном пункте',
+    ($srvNoLimitsById['server.php_limits']['status'] ?? '') === 'no_data'
+        && str_contains((string)($srvNoLimitsById['server.php_limits']['value'] ?? ''), 'не содержит лимитов')
+        && ($srvNoLimitsManual['php-fpm']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvNoLimitsManual['php-fpm']['why'] ?? ''), 'лимиты PHP не переданы'),
+    'server=' . (string)($srvNoLimitsById['server.php_limits']['status'] ?? '')
+        . ', manual=' . (string)($srvNoLimitsManual['php-fpm']['status'] ?? '')
+);
+
+// MySQL: нет доступа, реплика остановлена; текст «using password: YES» не секрет.
+$srvDbDown = $srvFacts;
+$srvDbDown['mysql']['status']['ok'] = false;
+$srvDbDown['mysql']['status']['error'] = "Access denied for user '***'@'localhost' (using password: YES)";
+$srvDbDown['mysql']['replica']['ok'] = false;
+$srvDbDown['mysql']['replica']['error'] = 'Access denied (using password: YES)';
+$srvDbDownReport = $srvReportFor($srvDbDown, ['no_html' => true]);
+$srvDbDownState = elv_report_server_load($serverSnap);
+$srvDbDownById = $srvById($srvDbDownReport);
+$srvDbDownManual = [];
+foreach ((array)($srvDbDownReport['manual']['items'] ?? []) as $mi) {
+    $srvDbDownManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: MySQL недоступен — no_data с причиной, ручной пункт warning, секрета нет',
+    $srvDbDownState['valid'] === true
+        && ($srvDbDownById['server.mysql_status']['status'] ?? '') === 'no_data'
+        && str_contains((string)($srvDbDownById['server.mysql_status']['value'] ?? ''), 'using password: YES')
+        && ($srvDbDownById['server.mysql_replica']['status'] ?? '') === 'no_data'
+        && ($srvDbDownManual['mysql']['status'] ?? '') === 'warning',
+    'valid=' . var_export($srvDbDownState['valid'], true) . ', error=' . (string)$srvDbDownState['error']
+);
+$srvReplica = $srvFacts;
+$srvReplica['mysql']['replica'] = [
+    'ok' => true, 'error' => '', 'configured' => true, 'rows' => 1,
+    'lag_seconds' => 45, 'io_running' => 'yes', 'sql_running' => 'no',
+];
+$srvReplicaReport = $srvReportFor($srvReplica, ['no_html' => true]);
+$srvReplicaById = $srvById($srvReplicaReport);
+$srvReplicaManual = [];
+foreach ((array)($srvReplicaReport['manual']['items'] ?? []) as $mi) {
+    $srvReplicaManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: остановленная реплика MySQL — critical в проверке, warning в ручном пункте',
+    ($srvReplicaById['server.mysql_replica']['status'] ?? '') === 'critical'
+        && ($srvReplicaManual['mysql']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvReplicaManual['mysql']['why'] ?? ''), 'репликация остановлена'),
+    'server=' . (string)($srvReplicaById['server.mysql_replica']['status'] ?? '')
+        . ', manual=' . (string)($srvReplicaManual['mysql']['status'] ?? '')
+);
+
+// Права, cron, SSH.
+$srvPerms = $srvFacts;
+$srvPerms['files']['umask'] = '0002';
+$srvPerms['files']['paths'][0]['world_writable'] = true;
+$srvPerms['files']['paths'][0]['mode'] = '0777';
+$srvPermsReport = $srvReportFor($srvPerms, ['no_html' => true]);
+$srvPermsById = $srvById($srvPermsReport);
+$srvPermsManual = [];
+foreach ((array)($srvPermsReport['manual']['items'] ?? []) as $mi) {
+    $srvPermsManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: world-writable и umask 0002 — warning в проверке и ручном пункте',
+    ($srvPermsById['server.files_ownership']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvPermsById['server.files_ownership']['value'] ?? ''), 'world-writable: 1')
+        && ($srvPermsManual['perms']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvPermsManual['perms']['why'] ?? ''), 'world-writable'),
+    'server=' . (string)($srvPermsById['server.files_ownership']['status'] ?? '')
+        . ', manual=' . (string)($srvPermsManual['perms']['status'] ?? '')
+);
+$srvCronMissing = $srvFacts;
+$srvCronMissing['cron']['logs'] = [[
+    'path' => 'db/logs/cron.log', 'exists' => false, 'size_bytes' => null,
+    'age_minutes' => null, 'age_days' => null,
+]];
+$srvCronMissingReport = $srvReportFor($srvCronMissing, ['no_html' => true]);
+$srvCronMissingById = $srvById($srvCronMissingReport);
+$srvCronMissingManual = [];
+foreach ((array)($srvCronMissingReport['manual']['items'] ?? []) as $mi) {
+    $srvCronMissingManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: журнал cron не найден — warning в проверке и ручном пункте',
+    ($srvCronMissingById['server.cron_schedule']['status'] ?? '') === 'pass'
+        && ($srvCronMissingById['server.cron_log']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvCronMissingById['server.cron_log']['value'] ?? ''), 'журнал не найден')
+        && ($srvCronMissingManual['cron']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvCronMissingManual['cron']['why'] ?? ''), 'журнал выполнения не найден'),
+    'log=' . (string)($srvCronMissingById['server.cron_log']['status'] ?? '')
+        . ', manual=' . (string)($srvCronMissingManual['cron']['status'] ?? '')
+);
+$srvNoCron = $srvFacts;
+$srvNoCron['cron']['crontab'] = ['available' => true, 'entries' => []];
+$srvNoCron['cron']['periodic'] = ['available' => true, 'path' => '/etc/cron.d', 'files' => [], 'entries' => []];
+$srvNoCronReport = $srvReportFor($srvNoCron, ['no_html' => true]);
+$srvNoCronById = $srvById($srvNoCronReport);
+$srvNoCronManual = [];
+foreach ((array)($srvNoCronReport['manual']['items'] ?? []) as $mi) {
+    $srvNoCronManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: задач cron нет — warning в проверке и ручном пункте',
+    ($srvNoCronById['server.cron_schedule']['status'] ?? '') === 'warning'
+        && ($srvNoCronManual['cron']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvNoCronManual['cron']['why'] ?? ''), 'задачи cron не найдены'),
+    'schedule=' . (string)($srvNoCronById['server.cron_schedule']['status'] ?? '')
+        . ', manual=' . (string)($srvNoCronManual['cron']['status'] ?? '')
+);
+$srvCronUnavailable = $srvFacts;
+$srvCronUnavailable['cron']['crontab'] = ['available' => false, 'entries' => []];
+$srvCronUnavailable['cron']['periodic'] = ['available' => false, 'path' => '/etc/cron.d', 'files' => [], 'entries' => []];
+$srvCronUnavailableReport = $srvReportFor($srvCronUnavailable, ['no_html' => true]);
+$srvCronUnavailableById = $srvById($srvCronUnavailableReport);
+$srvCronUnavailableManual = [];
+foreach ((array)($srvCronUnavailableReport['manual']['items'] ?? []) as $mi) {
+    $srvCronUnavailableManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: cron недоступен — no_data в проверке, info в ручном пункте',
+    ($srvCronUnavailableById['server.cron_schedule']['status'] ?? '') === 'no_data'
+        && ($srvCronUnavailableManual['cron']['status'] ?? '') === 'info'
+        && str_contains((string)($srvCronUnavailableManual['cron']['why'] ?? ''), 'расписание cron недоступно'),
+    'schedule=' . (string)($srvCronUnavailableById['server.cron_schedule']['status'] ?? '')
+        . ', manual=' . (string)($srvCronUnavailableManual['cron']['status'] ?? '')
+);
+$srvSshWarn = $srvFacts;
+$srvSshWarn['ssh'] = [
+    'config' => true, 'password_authentication' => 'yes', 'permit_root_login' => 'yes',
+    'pub_keys' => 0, 'authorized_keys_present' => false, 'host_keys' => 2,
+];
+$srvSshWarnReport = $srvReportFor($srvSshWarn, ['no_html' => true]);
+$srvSshWarnById = $srvById($srvSshWarnReport);
+$srvSshWarnManual = [];
+foreach ((array)($srvSshWarnReport['manual']['items'] ?? []) as $mi) {
+    $srvSshWarnManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: SSH с паролем и root — warning в проверке и ручном пункте',
+    ($srvSshWarnById['server.ssh']['status'] ?? '') === 'warning'
+        && ($srvSshWarnManual['ssh']['status'] ?? '') === 'warning'
+        && str_contains((string)($srvSshWarnManual['ssh']['why'] ?? ''), 'PasswordAuthentication=yes'),
+    'server=' . (string)($srvSshWarnById['server.ssh']['status'] ?? '')
+        . ', manual=' . (string)($srvSshWarnManual['ssh']['status'] ?? '')
+);
+$srvSshGood = $srvFacts;
+$srvSshGood['ssh'] = [
+    'config' => true, 'password_authentication' => 'no', 'permit_root_login' => 'no',
+    'pub_keys' => 1, 'authorized_keys_present' => true, 'host_keys' => 2,
+];
+$srvSshGoodReport = $srvReportFor($srvSshGood, ['no_html' => true]);
+$srvSshGoodById = $srvById($srvSshGoodReport);
+$srvSshGoodManual = [];
+foreach ((array)($srvSshGoodReport['manual']['items'] ?? []) as $mi) {
+    $srvSshGoodManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: SSH только по ключам — pass в проверке и ручном пункте',
+    ($srvSshGoodById['server.ssh']['status'] ?? '') === 'pass'
+        && ($srvSshGoodManual['ssh']['status'] ?? '') === 'pass',
+    'server=' . (string)($srvSshGoodById['server.ssh']['status'] ?? '')
+        . ', manual=' . (string)($srvSshGoodManual['ssh']['status'] ?? '')
+);
+
+// Ручной чек-лист напрямую: статусы из фактов and подписи статусов.
+$srvDirectManual = [];
+foreach (elv_report_manual_checklist($srvFacts, $runtimeBase) as $mi) {
+    $srvDirectManual[(string)$mi['id']] = $mi;
+}
+smoke_check(
+    'сервер: elv_report_manual_checklist($server) обновляет инфраструктурные пункты',
+    ($srvDirectManual['ssh']['status'] ?? '') === 'not_applicable'
+        && ($srvDirectManual['php-fpm']['status'] ?? '') === 'pass'
+        && ($srvDirectManual['mysql']['status'] ?? '') === 'pass'
+        && ($srvDirectManual['backup']['status'] ?? '') === 'warning'
+        && ($srvDirectManual['perms']['status'] ?? '') === 'pass'
+        && ($srvDirectManual['cron']['status'] ?? '') === 'pass'
+        && elv_report_manual_status_label('manual') === 'вручную'
+        && elv_report_manual_status_label('warning') === 'внимание'
+        && elv_report_manual_status_label('not_checked') === 'не проверялось'
+        && elv_report_manual_status_class('manual') === 'skip'
+        && elv_report_manual_status_class('warning') === 'fail'
+        && elv_report_manual_status_class('not_applicable') === 'na',
+    json_encode(array_map(
+        static fn (array $mi): string => $mi['id'] . '=' . $mi['status'],
+        array_values($srvDirectManual)
+    ), JSON_UNESCAPED_UNICODE)
+);
+
 smoke_rm($root);
 
 echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;
@@ -4160,6 +4996,7 @@ $required = [
     'tools/bitrix/README.md',
     'tools/bitrix/check-external.php',
     'tools/bitrix/check-lighthouse.php',
+    'tools/bitrix/check-server.php',
     'tools/bitrix/make-pdf.php',
     'tools/bitrix/report/providers.php',
     'tools/bitrix/tests/smoke.php',

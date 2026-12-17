@@ -789,6 +789,13 @@ function elv_runtime_php_process(): array
     }
     $out['opcache'] = $opcache;
     $out['display_errors'] = (string)ini_get('display_errors');
+    $out['limits'] = [
+        'memory_limit' => (string)ini_get('memory_limit'),
+        'max_execution_time' => (string)ini_get('max_execution_time'),
+        'upload_max_filesize' => (string)ini_get('upload_max_filesize'),
+        'post_max_size' => (string)ini_get('post_max_size'),
+        'max_input_vars' => (string)ini_get('max_input_vars'),
+    ];
     $out['session'] = [
         'save_path' => (string)ini_get('session.save_path'),
         'cookie_httponly' => $toBool('session.cookie_httponly'),

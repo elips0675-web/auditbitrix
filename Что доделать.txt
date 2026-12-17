@@ -47,6 +47,12 @@ P1-3, P1-4 и P2-5: источник `snapshot-p0\new-report-source` перес�
 Итог: `snapshot-p0\new-report` — 88 проверок, 21/100, `no_data` 0; живой
 веб-прогон — `runner: spawn`, `no_data` 0 (`snapshot-full-2026-12-17\
 web-run-external\`). Подробности — в `Что сделано.txt`.
+17.12.2026 добавлен и закрыт пункт P1 — безопасный opt-in сбор
+инфраструктуры и сервера (`tools\bitrix\check-server.php` + провайдер
+`report\checks-server.php`): SSH, PHP-FPM, MySQL, права, cron, бэкапы
+получают реальные статусы из `data/server.json` без записи в сайт/БД, без
+изменения настроек и без секретов; без доступа к серверу честный
+`not_checked` остаётся. Подробности — в `Что сделано.txt`.
 Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0.
 Закрытое — в `Что сделано.txt`. Формат пункта — `docs\AGENTS-workflow.md` §2.
 

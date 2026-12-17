@@ -164,7 +164,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <header class="page-head">
 <p class="eyebrow">Снимок проекта · срез конфигурации и карта проекта</p>
 <h1>Срез конфигурации сайта на 1С-Битрикс</h1>
-<p class="lede">/var/www/html · сформировано 17.12.2026 12:09 UTC</p>
+<p class="lede">/var/www/html · сформировано 17.12.2026 13:03 UTC</p>
 <ul class="chips">
 <li>Ядро: 26.1200.0</li>
 <li>PHP: 8.3.36</li>
@@ -175,36 +175,41 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </ul></header>
 <nav class="toc"><a href="#summary">Сводка</a><a href="#positives">Что уже хорошо</a><a href="#action-plan">План работ</a><a href="#findings">Находки</a><a href="#manual">Ручной чек-лист</a><a href="#checks">Что проверялось</a><a href="#deps">Зависимости</a><a href="#passport">Паспорт снимка</a></nav>
 <section id="ai-summary"><h2>Кратко для ИИ</h2>
-<p class="formula">Сайт на 1С-Битрикс 26.1200.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 136, таблиц БД 457. Оценка 21/100: критично 0, внимание 14, к сведению 9. Покрытие: проверено 80 из 88 проверок, нет данных 0, не проверялось 5.</p>
-<p class="formula">Главные находки (5 из 14): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms).</p>
+<p class="formula">Сайт на 1С-Битрикс 26.1200.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 136, таблиц БД 457. Оценка 6/100: критично 0, внимание 17, к сведению 9. Покрытие: проверено 90 из 97 проверок, нет данных 1, не проверялось 2.</p>
+<p class="formula">Главные находки (5 из 17): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms).</p>
 </section>
 <section id="summary"><h2>Сводка</h2><div class="summary">
-<div class="score"><b>21</b><small>из 100</small></div>
-<div class="score-bar"><div class="bar"><span style="width:21%"></span></div>
-<p class="formula">Проверок: 88, в норме: 55. Штраф: 79.</p>
-<p class="formula score-formula">100 − 15×критично − 5×внимание − 1×к сведению = 21<br>max(0, 100 − 15×0 − 5×14 − 1×9) = max(0, 100 − 0 − 70 − 9) = 21</p></div></div>
+<div class="score"><b>6</b><small>из 100</small></div>
+<div class="score-bar"><div class="bar"><span style="width:6%"></span></div>
+<p class="formula">Проверок: 97, в норме: 59. Штраф: 94.</p>
+<p class="formula score-formula">100 − 15×критично − 5×внимание − 1×к сведению = 6<br>max(0, 100 − 15×0 − 5×17 − 1×9) = max(0, 100 − 0 − 85 − 9) = 6</p></div></div>
 <ul class="counts">
 <li class="c">критичных находок: <b>0</b></li>
-<li class="w">находок «внимание»: <b>14</b></li>
+<li class="w">находок «внимание»: <b>17</b></li>
 <li class="i">находок «к сведению»: <b>9</b></li>
-<li class="o">проверок в норме: <b>55</b> из 88</li>
+<li class="o">проверок в норме: <b>59</b> из 97</li>
 </ul>
-<div class="cov" id="coverage"><p class="cov-head"><strong>Покрытие: проверено 80 из 88 (91%)</strong> — доля проверок, которые реально выполнены. Остальные не считаются «нормой».</p>
-<div class="bar"><span style="width:91%"></span></div>
+<div class="cov" id="coverage"><p class="cov-head"><strong>Покрытие: проверено 90 из 97 (93%)</strong> — доля проверок, которые реально выполнены. Остальные не считаются «нормой».</p>
+<div class="bar"><span style="width:93%"></span></div>
 <div class="cov-detail">
 <span class="d-crit">✗ критично: <b>0</b> проверок</span>
-<span class="d-warn">⚠ внимание: <b>14</b> проверок</span>
+<span class="d-warn">⚠ внимание: <b>20</b> проверок</span>
 <span class="d-info">ℹ к сведению: <b>11</b> проверок</span>
-<span class="d-ok">✓ в норме: <b>55</b> проверок</span>
-<span class="d-nodata">? нет данных: <b>0</b> проверок</span>
-<span class="d-notchk">○ не проверялось: <b>5</b> проверок</span>
-<span class="d-na">— не применимо: <b>3</b> проверок</span>
+<span class="d-ok">✓ в норме: <b>59</b> проверок</span>
+<span class="d-nodata">? нет данных: <b>1</b> проверок</span>
+<span class="d-notchk">○ не проверялось: <b>2</b> проверок</span>
+<span class="d-na">— не применимо: <b>4</b> проверок</span>
 </div></div>
 <div class="top3"><h3>Что чинить первым</h3><ol>
 <li><span class="badge sev-warning">⚠ внимание</span> <b>Резервные коды 2FA запрещены</b><span class="effort quick">⚡ быстро</span></li>
 <li><span class="badge sev-warning">⚠ внимание</span> <b>Двухфакторная авторизация выключена</b><span class="effort quick">⚡ быстро</span></li>
 <li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при регистрации выключена</b><span class="effort quick">⚡ быстро</span></li>
 </ol></div>
+<div class="full-report" id="full-report"><h3>Как получить полный отчёт</h3>
+<p class="formula">Проверок «нет данных»: 1. Часть из них закрывают действия ниже:</p><ol>
+</ol>
+<p class="formula">Эти действия не закрывают текущие проверки «нет данных»: их причины видны в разделе «Что проверялось».</p>
+<p class="warn-note"><b>Важно:</b> статусы проверок не меняются, а после пересборки оценка может снизиться: сейчас <code>no_data</code> не штрафует, а новые находки — штрафуют.</p></div>
 <p class="formula">Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного. no_data и not_checked штраф не дают, поэтому оценку смотрите вместе с покрытием: сколько проверок реально выполнено.</p>
 <h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th><th>В норме</th><th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Покрытие</th><th>Балл</th></tr></thead><tbody>
 <tr><td><span class="dom-ico">🔐</span>Безопасность</td><td>26</td><td>26</td><td>12</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>26 из 26</td><td>56</td></tr>
@@ -219,9 +224,9 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <tr><td><span class="dom-ico">🗄️</span>База данных</td><td>7</td><td>7</td><td>6</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>7 из 7</td><td>95</td></tr>
 <tr><td><span class="dom-ico">🛒</span>Магазин</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td><div class="bar dom-bar"><span style="width:0%"></span></div>0 из 1</td><td>—</td></tr>
 <tr><td><span class="dom-ico">📸</span>Полнота снимка</td><td>2</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>2 из 2</td><td>100</td></tr>
-<tr><td><span class="dom-ico">🛠️</span>Инфраструктура</td><td>7</td><td>7</td><td>7</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>7 из 7</td><td>100</td></tr>
+<tr><td><span class="dom-ico">🛠️</span>Инфраструктура</td><td>16</td><td>14</td><td>11</td><td>1</td><td>0</td><td>1</td><td><div class="bar dom-bar"><span style="width:88%"></span></div>14 из 16</td><td>85</td></tr>
 <tr><td><span class="dom-ico">🌐</span>Внешний контур</td><td>8</td><td>6</td><td>5</td><td>0</td><td>0</td><td>2</td><td><div class="bar dom-bar"><span style="width:75%"></span></div>6 из 8</td><td>95</td></tr>
-<tr><td><span class="dom-ico">📋</span>Ручная проверка</td><td>5</td><td>0</td><td>0</td><td>0</td><td>5</td><td>0</td><td><div class="bar dom-bar"><span style="width:0%"></span></div>0 из 5</td><td>—</td></tr>
+<tr><td><span class="dom-ico">📋</span>Ручная проверка</td><td>5</td><td>3</td><td>0</td><td>0</td><td>2</td><td>0</td><td><div class="bar dom-bar"><span style="width:60%"></span></div>3 из 5</td><td>100</td></tr>
 </tbody></table>
 </section>
 <details class="legend" open><summary>Как читать статусы отчёта</summary><ul>
@@ -246,7 +251,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <section id="action-plan"><h2>План работ</h2>
 <p class="formula">Группировка по трудозатратам: начните с «Быстрых побед» — малый труд, заметный эффект. Часы ориентировочные, уточняйте под проект.</p>
 <div class="action-plan"><h3>⚡ Быстрые победы (до 30 минут)</h3><ul><li><span class="badge sev-warning">⚠ внимание</span> <b>Резервные коды 2FA запрещены</b> — Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Двухфакторная авторизация выключена</b> — Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при регистрации выключена</b> — Включить CAPTCHA при регистрации или защитить форму внешним сервисом.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при восстановлении пароля выключена</b> — Включить CAPTCHA при восстановлении пароля.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Формы входа не защищены (secure_auth_forms)</b> — Включить защиту форм входа (secure_auth_forms).</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Журнал входов выключен</b> — Включить журнал успешных и неуспешных входов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>robots.txt ссылается на карту, которой нет</b> — Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Есть файлы или каталоги с правом записи для всех</b> — Исправить права (chmod 755 для каталогов, 644 для файлов) и убрать запись для others: иначе любой процесс или пользователь может подменить файл сайта.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Cookie не помечены Secure при работе по HTTPS</b> — Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Администратор без входа</b> — Отключить или понизить права учётным записям администраторов, которыми не пользуются: это лишний вход в панель. Если аккаунт нужен — проверить, что у него включена 2FA.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Slow query log выключен</b> — Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Политика безопасности админов не задана</b> — Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Сервер отвечает медленно</b> — Проверить кеш, OPcache и тяжёлые компоненты: TTFB выше 800 мс виден посетителю и снижает позиции. Замер зависит от расстояния до точки проверки; время подключения смотрите отдельно.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>2FA не обязательна для администраторов</b> — Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Сессии не хранятся в БД</b> — Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Cookie паролей без Secure</b> — Включить Secure-cookie для паролей, если сайт работает по HTTPS.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>В .htaccess нет редиректа на HTTPS</b> — Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет LimitRequestBody</b> — Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет bitrix/.htaccess</b> — Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>База данных на отдельном сервере</b> — Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>«Проверка системы» не запускалась</b> — Запустить штатную проверку: она находит расхождения версий и прав.</li></ul></div>
-<div class="action-plan"><h3>⏳ Требует разработчика/DevOps</h3><ul><li><span class="badge sev-warning">⚠ внимание</span> <b>В local/ есть eval, base64_decode или gzinflate</b> — Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Агенты работают на хитах</b> — Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.</li></ul></div>
+<div class="action-plan"><h3>⏳ Требует разработчика/DevOps</h3><ul><li><span class="badge sev-warning">⚠ внимание</span> <b>В local/ есть eval, base64_decode или gzinflate</b> — Проверить каждый файл: в штатном коде эти вызовы редки. Если файл не знаком — сверить дату изменения с журналом доступа и запустить проверку целостности в панели «Безопасность».</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Слишком открытые права или umask на файлах сайта</b> — Убрать world-writable (chmod o-w) с каталогов и файлов сайта, владельца выставить по пользователю PHP, umask 0022 (или строже) в php-fpm/systemd/cron.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Журнал выполнения cron не найден</b> — Убедиться, что cron-задача пишет вывод в журнал (например db/logs/cron.log), и проверить, что задачи действительно выполняются.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Свежих резервных копий не найдено</b> — Настроить регулярное резервное копирование сайта и БД, хранить копии вне сервера и проверять восстановление на отдельной копии.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Агенты работают на хитах</b> — Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.</li></ul></div>
 </section>
 <section id="findings"><h2>Находки</h2>
 <p class="formula">Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.</p>
@@ -404,6 +409,39 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <dt>Трудозатраты</dt><dd>≈0,5–1 ч DevOps</dd>
 <dt>Как перепроверить</dt><dd>curl -o /dev/null -s -w &quot;%{time_starttransfer}\n&quot; http://127.0.0.1/</dd>
 </dl></article>
+<article class="finding sev-warning" id="finding-server.files_ownership">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort big">⏳ долго</span>Слишком открытые права или umask на файлах сайта <span class="finding-id">[server.files_ownership]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Инфраструктура</dd>
+<dt>Объект</dt><dd><code>DOCUMENT_ROOT, umask</code></dd>
+<dt>Доказательство</dt><dd>world-writable: . (0777), bitrix (0777), upload (0777), local (0777), local/php_interface (0777) и ещё 2</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Среда отличается от требований платформы: возможны несовместимости и уязвимости.</div></dd>
+<dt>Что сделать</dt><dd>Убрать world-writable (chmod o-w) с каталогов и файлов сайта, владельца выставить по пользователю PHP, umask 0022 (или строже) в php-fpm/systemd/cron.</dd>
+<dt>Трудозатраты</dt><dd>≈1 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>find . -perm -o+w; stat -c &quot;%U:%G %a %n&quot; по каталогам; umask</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-server.cron_log">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort big">⏳ долго</span>Журнал выполнения cron не найден <span class="finding-id">[server.cron_log]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Инфраструктура</dd>
+<dt>Объект</dt><dd><code>db/logs/cron.log, /var/log/cron.log, /var/log/cron</code></dd>
+<dt>Доказательство</dt><dd>ни один из кандидатов журнала cron не существует: db/logs/cron.log, /var/log/cron.log, /var/log/cron</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Среда отличается от требований платформы: возможны несовместимости и уязвимости.</div></dd>
+<dt>Что сделать</dt><dd>Убедиться, что cron-задача пишет вывод в журнал (например db/logs/cron.log), и проверить, что задачи действительно выполняются.</dd>
+<dt>Трудозатраты</dt><dd>≈1 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>check-server.php --out=… ; ls -la по журналу cron</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-server.backups">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort big">⏳ долго</span>Свежих резервных копий не найдено <span class="finding-id">[server.backups]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>Инфраструктура</dd>
+<dt>Объект</dt><dd><code>/var/backups</code></dd>
+<dt>Доказательство</dt><dd>свежих резервных копий нет (порог 7 дн.; проверено: /var/backups)</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Среда отличается от требований платформы: возможны несовместимости и уязвимости.</div></dd>
+<dt>Что сделать</dt><dd>Настроить регулярное резервное копирование сайта и БД, хранить копии вне сервера и проверять восстановление на отдельной копии.</dd>
+<dt>Трудозатраты</dt><dd>≈1 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>check-server.php --backup-path=… --out=… ; проверить дату последней копии</dd>
+</dl></article>
 <article class="finding sev-info" id="finding-security.otp_mandatory_using">
 <h3><span class="badge sev-info">ℹ к сведению</span><span class="effort quick">⚡ быстро</span>2FA не обязательна для администраторов <span class="finding-id">[security.otp_mandatory_using]</span></h3>
 <dl class="meta">
@@ -505,15 +543,15 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </dl></article>
 </section>
 <section id="manual"><h2>Ручной чек-лист</h2>
-<p class="formula">Пунктов: 18 (вручную — 12, нужен доступ к серверу — 6). Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.</p>
+<p class="formula">Пунктов: 18 (вручную — 12, нужен доступ к серверу — 0, норма — 1, внимание — 4, не применимо — 1). Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.</p>
 <h3 class="layer">Инфраструктура и сервер <span>6</span></h3>
 <table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
-<tr><td>Вход по SSH: ключи, запрет пароля и root<div class="reason">нужен доступ к серверу: снимок читает только файлы сайта и схему БД</div></td><td>сервер: /etc/ssh/sshd_config, /var/log/auth.log, список ключей</td><td>вход по ключам, PasswordAuthentication и PermitRootLogin выключены</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
-<tr><td>PHP-FPM: пул, OPcache, лимиты памяти и времени<div class="reason">снимок видит версию процесса сбора, но не настройки пула PHP-FPM, OPcache и лимиты веб-процесса</div></td><td>сервер: php-fpm.d/*.conf, phpinfo() на сайте, панель хостинга</td><td>OPcache включён, memory_limit не ниже 256 МБ, display_errors выключен</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
-<tr><td>Тюнинг MySQL: буферы, медленные запросы, репликация<div class="reason">снимок видит размеры таблиц из information_schema, но не значения и статистику сервера</div></td><td>MySQL: SHOW VARIABLES, SHOW GLOBAL STATUS, slow_query_log</td><td>innodb_buffer_pool_size под размер базы, медленные запросы разобраны, репликация без отставания</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
-<tr><td>Резервные копии и проверка восстановления<div class="reason">наличие копии и её пригодность не видны по файлам и схеме</div></td><td>панель хостинга и бэкапов: последняя копия, тестовое восстановление</td><td>копия свежая, восстановление проверено на отдельной копии сайта</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
-<tr><td>Права на файлах: 777, владелец, umask<div class="reason">в снимке нет прав и владельцев файлов ОС</div></td><td>SSH: find . -perm -o+w, ls -la по upload/ и bitrix/</td><td>нет 777 на файлах и каталогах, владелец совпадает с пользователем PHP</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
-<tr><td>Cron и системные задачи<div class="reason">режим cron виден по опции, а расписание и журнал запусков — нет</div></td><td>SSH: crontab -l, /etc/cron.d, журнал выполнения</td><td>агенты идут по cron без дублей с хит-режимом, задачи не падают</td><td class="st skip">не проверялось</td><td class="mark">☐</td></tr>
+<tr><td>Вход по SSH: ключи, запрет пароля и root<div class="reason">sshd_config не найден: SSH-доступ на сервере не настроен</div></td><td>сервер: /etc/ssh/sshd_config, /var/log/auth.log, список ключей</td><td>вход по ключам, PasswordAuthentication и PermitRootLogin выключены</td><td class="st na">не применимо</td><td class="mark">☐</td></tr>
+<tr><td>PHP-FPM: пул, OPcache, лимиты памяти и времени<div class="reason">PHP apache2handler: OPcache включён, display_errors выключен, apache2handler: memory_limit=512M, max_execution_time=600, upload_max_filesize=128M, post_max_size=128M, max_input_vars=10000</div></td><td>сервер: php-fpm.d/*.conf, phpinfo() на сайте, панель хостинга</td><td>OPcache включён, memory_limit не ниже 256 МБ, display_errors выключен</td><td class="st ok">норма</td><td class="mark">☐</td></tr>
+<tr><td>Тюнинг MySQL: буферы, медленные запросы, репликация<div class="reason">SHOW GLOBAL STATUS снят; slow_query_log выключен (см. db.slow_log); SHOW REPLICA STATUS недоступен: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation</div></td><td>MySQL: SHOW VARIABLES, SHOW GLOBAL STATUS, slow_query_log</td><td>innodb_buffer_pool_size под размер базы, медленные запросы разобраны, репликация без отставания</td><td class="st fail">внимание</td><td class="mark">☐</td></tr>
+<tr><td>Резервные копии и проверка восстановления<div class="reason">свежих резервных копий нет (порог 7 дн.; проверено: /var/backups)</div></td><td>панель хостинга и бэкапов: последняя копия, тестовое восстановление</td><td>копия свежая, восстановление проверено на отдельной копии сайта</td><td class="st fail">внимание</td><td class="mark">☐</td></tr>
+<tr><td>Права на файлах: 777, владелец, umask<div class="reason">world-writable: . (0777), bitrix (0777), upload (0777), local (0777), local/php_interface (0777) и ещё 2</div></td><td>SSH: find . -perm -o+w, ls -la по upload/ и bitrix/</td><td>нет 777 на файлах и каталогах, владелец совпадает с пользователем PHP</td><td class="st fail">внимание</td><td class="mark">☐</td></tr>
+<tr><td>Cron и системные задачи<div class="reason">задачи cron есть (1), но журнал выполнения не найден: db/logs/cron.log, /var/log/cron.log, /var/log/cron</div></td><td>SSH: crontab -l, /etc/cron.d, журнал выполнения</td><td>агенты идут по cron без дублей с хит-режимом, задачи не падают</td><td class="st fail">внимание</td><td class="mark">☐</td></tr>
 </tbody></table>
 <h3 class="layer">Ядро и код <span>5</span></h3>
 <table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
@@ -643,7 +681,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <tr><td>Код проекта собран</td><td><code>136 файлов</code></td><td class="st ok">норма</td></tr>
 <tr><td>Настроечный слой собран</td><td><code>да</code></td><td class="st ok">норма</td></tr>
 </tbody></table></details>
-<details class="group" open><summary><span class="dom-ico">🛠️</span>Инфраструктура <span>7 из 7</span></summary>
+<details class="group" open><summary><span class="dom-ico">🛠️</span>Инфраструктура <span>11 из 16</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
 <tr><td>Версия PHP процесса сборки поддерживается</td><td><code>8.3.36 (процесс сборки)</code></td><td class="st ok">норма</td></tr>
 <tr><td>Версия PHP веб-процесса поддерживается</td><td><code>8.3.36 (apache2handler)</code></td><td class="st ok">норма</td></tr>
@@ -652,6 +690,15 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <tr><td>OPcache включён в веб-процессе</td><td><code>включён, память 9.83 МБ (246.2 МБ свободно)</code></td><td class="st ok">норма</td></tr>
 <tr><td>Cookie сессии защищены</td><td><code>httponly=да, use_only_cookies=да, strict_mode=да, secure=нет</code></td><td class="st ok">норма</td></tr>
 <tr><td>Хеши ключевых файлов ядра сняты</td><td><code>файлов с хешем: 6</code></td><td class="st ok">норма</td></tr>
+<tr><td>Факты сервера получены</td><td><code>server.json: elv-bitrix-server/1, собрано 17.12.2026 13:02 UTC, PHP apache2handler</code></td><td class="st ok">норма</td></tr>
+<tr><td>Лимиты PHP веб-процесса в норме</td><td><code>apache2handler: memory_limit=512M, max_execution_time=600, upload_max_filesize=128M, post_max_size=128M, max_input_vars=10000</code></td><td class="st ok">норма</td></tr>
+<tr><td>MySQL: SHOW GLOBAL STATUS снят</td><td><code>uptime 0.1 дн., connections 1193, slow_queries 0, threads_running 2, aborted_connects 0</code></td><td class="st ok">норма</td></tr>
+<tr><td>Репликация MySQL без отставания</td><td><code>нет данных: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation</code><div class="reason">причина: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation</div></td><td class="st nodata">нет данных</td></tr>
+<tr><td>Права на файлах и umask в норме</td><td><code>world-writable: 7, umask 0022</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Расписание cron получено</td><td><code>задач: 1, файлы /etc/cron.d: bitrix</code></td><td class="st ok">норма</td></tr>
+<tr><td>Журнал cron обновляется</td><td><code>журнал не найден (проверены: db/logs/cron.log, /var/log/cron.log, /var/log/cron)</code></td><td class="st fail">внимание</td></tr>
+<tr><td>SSH настроен безопасно</td><td><code>не применимо: sshd_config не найден или недоступен</code></td><td class="st na">не применимо</td></tr>
+<tr><td>Свежие резервные копии есть</td><td><code>свежих копий нет, порог 7 дн.</code></td><td class="st fail">внимание</td></tr>
 </tbody></table></details>
 <details class="group" open><summary><span class="dom-ico">🌐</span>Внешний контур <span>5 из 8</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
@@ -666,9 +713,9 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </tbody></table></details>
 <details class="group" open><summary><span class="dom-ico">📋</span>Не проверялось <span>0 из 5</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
-<tr><td>Сервер и ОС</td><td><code>SSH, PHP-FPM pool, OPcache, fail2ban, AIDE/SELinux, права на сервере</code></td><td class="st notchk">не проверялось</td></tr>
-<tr><td>База данных</td><td><code>тюнинг MySQL, медленные запросы, репликация</code></td><td class="st notchk">не проверялось</td></tr>
-<tr><td>Резервные копии</td><td><code>наличие копий и проверка восстановления</code></td><td class="st notchk">не проверялось</td></tr>
+<tr><td>Сервер и ОС</td><td><code>SSH: sshd_config не найден: SSH-доступ на сервере не настроен; PHP-FPM: PHP apache2handler: OPcache включён, display_errors выключен, apache2handler: memory_limit=512M, max_execution_time=600, upload_max_filesize=128M, post_max_size=128M, max_input_vars=10000; Права: world-writable: . (0777), bitrix (0777), upload (0777), local (0777), local/php_interface (0777) и ещё 2; Cron: задачи cron есть (1), но журнал выполнения не найден: db/logs/cron.log, /var/log/cron.log, /var/log/cron</code></td><td class="st fail">внимание</td></tr>
+<tr><td>База данных</td><td><code>SHOW GLOBAL STATUS снят; slow_query_log выключен (см. db.slow_log); SHOW REPLICA STATUS недоступен: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation</code></td><td class="st fail">внимание</td></tr>
+<tr><td>Резервные копии</td><td><code>свежих копий нет, порог 7 дн.</code></td><td class="st fail">внимание</td></tr>
 <tr><td>Интеграции</td><td><code>обмен с 1С, платёжные шлюзы, доставки, Битрикс24</code></td><td class="st notchk">не проверялось</td></tr>
 <tr><td>Нагрузка</td><td><code>поведение под RPS, Core Web Vitals</code></td><td class="st notchk">не проверялось</td></tr>
 </tbody></table></details>

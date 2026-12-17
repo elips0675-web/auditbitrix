@@ -105,17 +105,19 @@ $groups = [
             'tools/bitrix/report/checks-snapshot.php',
             'tools/bitrix/report/checks-infrastructure.php',
             'tools/bitrix/report/checks-external.php',
+            'tools/bitrix/report/checks-server.php',
             'tools/bitrix/report/checks-manual.php',
             'tools/bitrix/report/checks-lighthouse.php',
         ],
     ],
     [
         'file' => '04-collect.txt',
-        'title' => 'Сбор снимка: оркестратор, метаданные и настройки',
+        'title' => 'Сбор снимка: оркестратор, метаданные, настройки и серверный сбор',
         'files' => [
             'tools/bitrix/make-snapshot.php',
             'tools/bitrix/export-meta.php',
             'tools/bitrix/export-runtime.php',
+            'tools/bitrix/check-server.php',
         ],
     ],
     [

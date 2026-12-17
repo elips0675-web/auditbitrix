@@ -27,7 +27,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен); `lighthouse` + Node.js 22+ + Chrome — необязательно, только для лабораторного замера скорости из CLI |
 | Пакетные менеджеры | нет: ни Composer, ни npm (для необязательного Lighthouse — `npm install -g lighthouse` вручную) |
-| Тесты | собственный дымовой тест на PHP, 259 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
+| Тесты | собственный дымовой тест на PHP, 294 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -43,10 +43,11 @@ HTML-отчёт с оценкой и находками.
 | `tools\bitrix\export-runtime.php` | настройки: опции, безопасность, robots, sitemap, `.htaccess`, `.settings.php`, агенты, события, магазин (заказы, оплата, доставка, каталог, обмен с 1С), `SHOW VARIABLES`, гигиена дерева, веб-настройки PHP, хеши ядра |
 | `tools\bitrix\make-report.php` | `report.html` и `data/findings.json`: сборка контекста, порядок доменов, сводка, покрытие, `ai_summary` и оценка; реестр работ в CSV/Markdown |
 | `tools\bitrix\report\providers.php` | реестр провайдеров проверок: загрузка, проверка формата, применение к сборщику |
-| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, ручные пункты, Lighthouse — провайдер без проверок, только отдельный блок отчёта); новый домен — новый файл |
+| `tools\bitrix\report\checks-*.php` | проверки всех доменов (безопасность, индексация, файлы, код, настройки PHP, агенты, события, кеш, шаблон, БД, магазин, снимок, инфраструктура, внешний контур, серверные факты `server.*`, ручные пункты, Lighthouse — провайдер без проверок, только отдельный блок отчёта); новый домен — новый файл |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов «до/после»: находки, оценка, проверки, домены |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json`; проверка готового `external.json` и белого списка URL (`elv_external_read_file()`, `elv_external_url_allowed()`) |
 | `tools\bitrix\check-lighthouse.php` | лабораторный замер скорости: 1–9 прогонов Lighthouse (по умолчанию 3), медиана по `performance`, таймаут и понятные ошибки, компактный JSON `data/lighthouse.json`; прямой веб-вызов — 404, в веб-набор не входит |
+| `tools\bitrix\check-server.php` | opt-in read-only сбор инфраструктуры и сервера из CLI владельца/администратора: лимиты PHP CLI и веб-процесса (`--web-php`), `SHOW GLOBAL STATUS`/`SHOW REPLICA STATUS`, владельцы/umask, cron, флаги SSH и наличие ключей, свежесть бэкапов и отметка восстановления → `data/server.json` вне `DOCUMENT_ROOT`, без секретов; прямой веб-вызов — 404 |
 | `tools\bitrix\make-pdf.php` | PDF из `report.html` печатью headless Chrome/Edge/Chromium |
 | `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` (`spawn`/`inline`) в `meta.json`; внешний контур — только готовый `external.json` или URL из `ELV_AUDIT_EXTERNAL_URLS` (SSRF-гард) |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows без терминала |
@@ -71,6 +72,7 @@ DOCUMENT_ROOT
    ├─ DDL (mysqldump / SHOW CREATE TABLE) ─► db_schema.sql (без INSERT)
    ├─ копия кастомного кода ─► code/ (без upload, медиа, .git, дампов)
    ├─ check-external.php ──► data/external.json (TLS, заголовки, TTFB, статика, SEO, sitemap)
+   ├─ check-server.php ────► data/server.json (PHP-лимиты, MySQL, права, cron, SSH, бэкапы; opt-in CLI)
    ├─ check-lighthouse.php (--lighthouse) ─► data/lighthouse.json (лабораторный замер, необязательно)
    └─ manifest.json + file_tree.txt
    │
@@ -96,6 +98,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | `db_schema.sql` | SQL | только DDL; `INSERT INTO` быть не должно |
 | `file_tree.txt` | текст | относительные пути скопированного кода |
 | `data/external.json` | JSON | `format: elv-bitrix-external/1`, `url`, `host`, `scheme`, `tls` (протокол, шифр, CN, издатель, даты, `days_left`, `verified`), `redirect`, `headers` (+`missing`), `paths` (items с вердиктами, `exposed`, `baseline`, `inconclusive`, `waf_suspected`), `ttfb` (`ttfb_ms`, `connect_ms`), `static`, `seo`, `sitemap`, `errors` |
+| `data/server.json` | JSON | `format: elv-bitrix-server/1`, `collected_at`, `docroot`, `php` (`cli`/`web` SAPI, версия, лимиты, OPcache, `display_errors`), `mysql` (`status`: uptime, threads, slow queries, connections; `replica`: configured, lag, io/sql running; ошибки без секретов), `files` (umask, владелец/группа/права/`world_writable` путей), `cron` (crontab, `/etc/cron.d`, журналы по mtime), `ssh` (флаги `PasswordAuthentication`/`PermitRootLogin`, наличие ключей без чтения), `backups` (пути, свежесть, `fresh`, `restore_verified`, `restore_verified_at`); без файла серверные проверки не добавляются, ручной чек-лист остаётся `not_checked`/`manual` |
 | `data/lighthouse.json` | JSON | `format: elv-bitrix-lighthouse/1`, `url`, `collected_at`, `device` (`mobile`/`desktop`), `runs_ok`, `runs_failed`, `errors`, `median` (`version`, `final_url`, `scores`, `metrics`: `fcp_ms`, `lcp_ms`, `tbt_ms`, `cls`, `speed_index_ms`); только при `--lighthouse --url=` |
 | `data/findings.json` | JSON | `format: elv-bitrix-findings/1`, `summary` (score, penalty, critical, warning, info, checks, checks_ok, `coverage`), `domains`, `ai_summary`, `checks[]` (id, domain, group, label, value, ok, status, severity, reason), `findings[]` (id, domain, group, severity, title, object, evidence, recommendation, effect, effort, recheck, `ai_summary`), `manual` (layers, items: id, layer, item, where, expect, status, why), `dependencies`, `notes`, `lighthouse` (только если есть `data/lighthouse.json`: нормализованные данные, `ok`/`error` или оценки/метрики/вердикты `verdicts`; в `summary` и `findings` не попадает) |
 | `report.html` | HTML | самодостаточный отчёт без внешних ресурсов; блок «Скорость (лабораторный замер)» появляется только при `data/lighthouse.json` |
@@ -117,6 +120,7 @@ bitrix-snapshot.tar.gz  ──►  make-report.php  ──►  report.html + dat
 | Сравнение | `php tools\bitrix\compare-reports.php --before=… --after=…` | `compare.html`, `data/comparison.json` рядом с отчётом «после» |
 | Реестр | `make-report.php --registry-csv=… --registry-md=…` | CSV для Excel и Markdown для акта |
 | Внешний контур | `php tools\bitrix\check-external.php --url=https://…` или `make-snapshot.php --external-file=…` | `data/external.json` в снимке или по `--out=` |
+| Сервер | `php tools\bitrix\check-server.php --docroot=… --out=…` (CLI владельца/администратора, `--web-php`, `--db-*`/`.settings.php`, `--backup-path=…`, `--restore-verified[=дата]`) | `data/server.json` в снимке (вне `DOCUMENT_ROOT`), 9 проверок `server.*` и статусы ручного чек-листа |
 | Lighthouse | `php tools\bitrix\check-lighthouse.php --url=… --out=… [--runs=3] [--desktop]` или `make-snapshot.php --url=… --lighthouse` | `data/lighthouse.json` → блок «Скорость (лабораторный замер)» в отчёте (баллы вне оценки) |
 | PDF | `php tools\bitrix\make-pdf.php --html=…\report.html` | `report.pdf` рядом с HTML |
 | Зеркало | `php scripts\mirror.php` (`--check` — без записи) | копия в `D:\info-main\00-Общее\tools\bitrix` |
@@ -140,7 +144,11 @@ CSRF, лимит попыток по IP, простой 2 ч, `run.lock` от п
 - Снимок — срез конфигурации, а не полный аудит: сервер и ОС, тюнинг БД,
   бэкапы, интеграции и нагрузка остаются ручными (внешний контур — TLS,
   заголовки, пути, TTFB, статика, SEO, sitemap — снимается отдельно с
-  `--url=`). Отчёт перечисляет ручное в блоке «Не проверялось».
+  `--url=`). Серверный opt-in сбор `check-server.php` (PHP-лимиты, MySQL
+  status, права, cron, SSH, свежесть бэкапов) даёт реальные статусы в отчёте,
+  но не заменяет тест восстановления бэкапа и доступ к серверу: без
+  `data/server.json` отчёт перечисляет ручное в блоке «Не проверялось» и
+  ручном чек-листе.
 - Ядро Битрикса грузится из `DOCUMENT_ROOT`; `bitrix/modules/main/include.php`
   использует короткий тег `<?`, поэтому CLI без `-d short_open_tag=1` даёт
   «CMain не определён».

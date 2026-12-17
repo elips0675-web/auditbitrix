@@ -121,6 +121,7 @@ $required = [
     'tools/bitrix/README.md',
     'tools/bitrix/check-external.php',
     'tools/bitrix/check-lighthouse.php',
+    'tools/bitrix/check-server.php',
     'tools/bitrix/make-pdf.php',
     'tools/bitrix/report/providers.php',
     'tools/bitrix/tests/smoke.php',

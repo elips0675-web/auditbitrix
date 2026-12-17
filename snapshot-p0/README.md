@@ -23,15 +23,30 @@
 `robots.txt` (`B4E8ED9C…69EAA5`) и `.settings.php` (`FF277CE4…7976EE`) сверены
 с бэкапом `D:\bitrix doker\backups\audit-p0-8081-2026-12-15\`.
 
-## new-report — отчёт по эталону стенда 04
+## new-report — отчёт по стенду 8081 с серверными фактами
 
-`new-report\` — отчёт по эталонному снимку стенда 04 (`bitrix-web`, 8080,
-`/var/www/html`, 436 таблиц), обновлённый после добавления Lighthouse.
-Источник — `new-report-source\`: копия `snapshot-2026-12-15\bitrix-snapshot`
-с разделом `db` в `data\runtime.json`, снятым с живого стенда 04 17.12.2026
-(read-only; сам эталон `snapshot-2026-12-15\` не менялся). Проверки `db.*`
-в отчёте — с данными: 87 проверок, 43/100, 17 находок (10 `warning`,
-7 `info`), `no_data` 22; `db.size` — `pass` (17.4 МБ, 436 таблиц),
+`new-report\` — отчёт по полному снимку стенда 8081 (`bitrix-new-web`,
+`/var/www/html`, 1С-Битрикс 26.1200.0, PHP 8.3.36, 457 таблиц), снятому
+17.12.2026. Источник — `new-report-source\`: распакованный полный снимок
+(метаданные, `db_schema.sql`, `code\`, `data\runtime.json`), в который
+добавлены `data\external.json` (внешний контур `http://127.0.0.1/`) и
+`data\server.json` — безопасный сбор `check-server.php` с того же стенда
+(PHP `apache2handler` 8.3.36 и его лимиты через `--web-php`, `SHOW GLOBAL
+STATUS`, `SHOW REPLICA STATUS` без прав, права каталогов, cron, бэкапы;
+секретов и паролей в файле нет). Эталон `snapshot-2026-12-15\` не менялся,
+отчёт по нему без `server.json` по-прежнему даёт 87 проверок и 48/100.
+
+Итог: 97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`); покрытие —
+проверено 90 из 97, `pass` 59, `no_data` 1 (`server.mysql_replica` — нет прав
+`REPLICATION CLIENT`), `not_checked` 2 (`not_checked.integrations`,
+`not_checked.load`), `not_applicable` 4. Серверные статусы: `server.file`,
+`server.php_limits`, `server.mysql_status`, `server.cron_schedule` — `pass`;
+`server.files_ownership`, `server.cron_log`, `server.backups` — `warning`;
+`server.ssh` — `not_applicable` (sshd_config нет); `server.mysql_replica` —
+`no_data`. Ручной чек-лист: 12 «вручную», 4 `warning`, 1 `pass`, 1
+`not_applicable`, 0 `not_checked`; `not_checked.server` перешёл из
+`not_checked` в `warning`, `not_checked.db` — в `warning`, `not_checked.backup`
+— в `warning`. Раздел `db`: `db.size` — `pass` (457 таблиц),
 `db.slow_log` — `warning` (`slow_query_log = OFF`).
 
 Пересобрать:

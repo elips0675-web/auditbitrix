@@ -6,8 +6,8 @@ declare(strict_types=1);
  * elv-audit.php — снимок и отчёт по сайту 1С-Битрикс «одной кнопкой» из браузера.
  *
  * Кладётся в корень сайта, рядом с index.php. Инструменты — в elv-audit/tools/
- * (make-snapshot.php, make-report.php, check-external.php, export-meta.php,
- * export-runtime.php и report/ с провайдерами проверок).
+ * (make-snapshot.php, make-report.php, check-external.php, check-server.php,
+ * export-meta.php, export-runtime.php и report/ с провайдерами проверок).
  *
  * Что делает страница:
  *   «Сделать снимок» — запускает make-snapshot.php, показывает журнал, кладёт
@@ -637,6 +637,7 @@ $requiredTools = [
     'make-snapshot.php',
     'make-report.php',
     'check-external.php',
+    'check-server.php',
     'export-meta.php',
     'export-runtime.php',
     'report/providers.php',

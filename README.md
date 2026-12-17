@@ -40,10 +40,11 @@ request на матрице PHP 8.0, 8.1, 8.3, 8.4; зеркало базы зн
 | `tools\bitrix\report\` | провайдеры проверок: реестр `providers.php` и `checks-*.php` по доменам |
 | `tools\bitrix\compare-reports.php` | сравнение двух отчётов: новые, закрытые и оставшиеся находки, оценка, проверки |
 | `tools\bitrix\check-external.php` | внешний контур по URL: TLS, редирект, заголовки, коды служебных путей (+ WAF/CDN), TTFB без подключения, статика, SEO, sitemap → `data/external.json` |
+| `tools\bitrix\check-server.php` | opt-in read-only сбор сервера из CLI владельца/администратора: лимиты PHP веб-процесса, `SHOW GLOBAL STATUS`/`SHOW REPLICA STATUS`, права/umask, cron, флаги SSH, свежесть бэкапов → `data/server.json` вне `DOCUMENT_ROOT`, без секретов |
 | `tools\bitrix\make-pdf.php` | PDF из готового `report.html` печатью headless Chrome/Edge |
 | `tools\bitrix\elv-audit.php` | веб-страница «одной кнопкой»: снимок и отчёт из браузера; проверяет полноту набора, пишет `runner` в `meta.json` |
 | `tools\bitrix\snapshot-report.bat` | то же на Windows-сервере без командной строки |
-| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, живое дерево, магазин, внешний контур, реестр, сравнение, guard'ы CLI |
+| `tools\bitrix\tests\smoke.php` | дымовой тест: robots, фильтры снимка, статусы отчёта, живое дерево, магазин, внешний контур, серверные факты, реестр, сравнение, guard'ы CLI |
 | `tools\bitrix\README.md` | полная документация: опции, состав архива, формат данных, проверки |
 | `scripts\gate.php`, `gate.bat` | гейт: состав, `php -l`, smoke, отчёт, сверка зеркала |
 | `scripts\mirror.php` | синхронизация зеркала `tools\bitrix` → база знаний: копия и SHA-256, `--check` без записи |
@@ -82,6 +83,20 @@ php tools\bitrix\check-external.php --url=https://site.example/ ^
 
 Снимок с внешним контуром: `make-snapshot.php --docroot=… --url=https://site.example/`
 кладёт `data/external.json` в архив, отчёт подхватывает его сам.
+
+Серверные факты (opt-in, только чтение, запуск владельцем/администратором из
+CLI на сервере; `--out` обязан быть вне `DOCUMENT_ROOT`; секреты не пишутся):
+
+```bat
+php tools\bitrix\check-server.php --docroot=/var/www/html --out=/tmp/server.json ^
+  --web-php=/tmp/web-php.json --backup-path=/var/backups --backup-max-age=7
+```
+
+Отметка о проверенном восстановлении бэкапа — `--restore-verified[=YYYY-MM-DD]`;
+без неё свежий бэкап остаётся `info`/`manual`, а не `pass`. `data/server.json`
+кладётся в снимок (`data/server.json`) и отчёт сам выставляет статусы
+`server.*` и обновляет инфраструктурные пункты ручного чек-листа; без файла
+отчёт не меняется.
 
 PDF из отчёта (нужен Chrome, Edge или Chromium):
 
@@ -137,6 +152,11 @@ scripts\gate.bat
   HTTP→HTTPS, защитные заголовки, коды 12 служебных путей (`.git`, `.env`,
   `init.php`, …) с пометкой возможной блокировки WAF/CDN, TTFB без времени
   подключения, сжатие/кеш статики, SEO-теги главной и доступность sitemap.
+- **Инфраструктура и сервер** — 9 проверок `server.*` по `data/server.json`:
+  файл и формат, лимиты PHP веб-процесса, `SHOW GLOBAL STATUS`, репликация,
+  права/umask, расписание и журнал cron, SSH, свежесть и подтверждение
+  восстановления бэкапов; без файла проверок нет, а ручной чек-лист и блок
+  «Не проверялось» честно остаются `not_checked`.
 - **Покрытие и выжимка** — рядом с оценкой видно, сколько проверок покрыто
   (`pass`/`warning`/`critical`), сколько `no_data`/`not_checked`/
   `not_applicable`, баллы и покрытие по доменам, а `ai_summary` даёт краткий
@@ -183,5 +203,7 @@ JSON, `SCRIPT_NAME` вместо `PHP_SELF`.
 (TLS, заголовки, служебные пути, TTFB, статика, SEO, sitemap) автоматизирован,
 но требует сборки с `--url=`, готового `external.json` (`--external-file=`) или
 URL из белого списка `ELV_AUDIT_EXTERNAL_URLS` в веб-режиме: без него восемь
-проверок `http.*` дают `no_data`.
+проверок `http.*` дают `no_data`. Серверные факты снимает opt-in
+`check-server.php` в `data/server.json`; без него `server.*` нет, а ручной
+чек-лист остаётся `not_checked`/`manual`, тест восстановления бэкапа — вручную.
 Подробнее — `tools\bitrix\README.md`, раздел «Ограничения».

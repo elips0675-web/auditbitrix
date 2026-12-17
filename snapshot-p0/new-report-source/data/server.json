@@ -1,0 +1,211 @@
+{
+    "format": "elv-bitrix-server/1",
+    "collected_at": "2026-12-17T13:02:50+00:00",
+    "docroot": "/var/www/html",
+    "php": {
+        "cli": {
+            "sapi": "cli",
+            "version": "8.3.36",
+            "limits": {
+                "memory_limit": "512M",
+                "max_execution_time": "0",
+                "upload_max_filesize": "128M",
+                "post_max_size": "128M",
+                "max_input_vars": "10000"
+            },
+            "opcache": true,
+            "display_errors": ""
+        },
+        "web": {
+            "sapi": "apache2handler",
+            "version": "8.3.36",
+            "limits": {
+                "memory_limit": "512M",
+                "max_execution_time": "600",
+                "upload_max_filesize": "128M",
+                "post_max_size": "128M",
+                "max_input_vars": "10000"
+            },
+            "opcache": true,
+            "display_errors": ""
+        },
+        "web_error": ""
+    },
+    "mysql": {
+        "status": {
+            "ok": true,
+            "error": "",
+            "uptime_seconds": 5649,
+            "questions": 22381,
+            "slow_queries": 0,
+            "threads_connected": 1,
+            "threads_running": 2,
+            "connections": 1193,
+            "aborted_connects": 0
+        },
+        "replica": {
+            "ok": false,
+            "error": "Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation",
+            "configured": false,
+            "rows": 0,
+            "lag_seconds": null,
+            "io_running": null,
+            "sql_running": null
+        }
+    },
+    "files": {
+        "umask": "0022",
+        "paths": [
+            {
+                "path": ".",
+                "exists": true,
+                "owner": "root",
+                "group": "root",
+                "mode": "0777",
+                "world_writable": true
+            },
+            {
+                "path": "bitrix",
+                "exists": true,
+                "owner": "root",
+                "group": "root",
+                "mode": "0777",
+                "world_writable": true
+            },
+            {
+                "path": "bitrix/.settings.php",
+                "exists": true,
+                "owner": "www-data",
+                "group": "www-data",
+                "mode": "0644",
+                "world_writable": false
+            },
+            {
+                "path": "bitrix/php_interface",
+                "exists": true,
+                "owner": "www-data",
+                "group": "www-data",
+                "mode": "0755",
+                "world_writable": false
+            },
+            {
+                "path": "bitrix/php_interface/dbconn.php",
+                "exists": true,
+                "owner": "www-data",
+                "group": "www-data",
+                "mode": "0644",
+                "world_writable": false
+            },
+            {
+                "path": "upload",
+                "exists": true,
+                "owner": "root",
+                "group": "root",
+                "mode": "0777",
+                "world_writable": true
+            },
+            {
+                "path": "local",
+                "exists": true,
+                "owner": "root",
+                "group": "root",
+                "mode": "0777",
+                "world_writable": true
+            },
+            {
+                "path": "local/php_interface",
+                "exists": true,
+                "owner": "root",
+                "group": "root",
+                "mode": "0777",
+                "world_writable": true
+            },
+            {
+                "path": ".htaccess",
+                "exists": true,
+                "owner": "root",
+                "group": "root",
+                "mode": "0777",
+                "world_writable": true
+            },
+            {
+                "path": "index.php",
+                "exists": true,
+                "owner": "root",
+                "group": "root",
+                "mode": "0777",
+                "world_writable": true
+            }
+        ]
+    },
+    "cron": {
+        "crontab": {
+            "available": true,
+            "entries": []
+        },
+        "periodic": {
+            "available": true,
+            "path": "/etc/cron.d",
+            "files": [
+                "bitrix"
+            ],
+            "entries": [
+                {
+                    "source": "cron.d/bitrix",
+                    "line": "* * * * * www-data cd /var/www/html && flock -n /tmp/bitrix-cron.lock /usr/local/bin/php -f bitrix/modules/main/tools/cron_events.php >> /var/www/html/db/logs/cron.log 2>&1"
+                }
+            ]
+        },
+        "logs": [
+            {
+                "path": "db/logs/cron.log",
+                "exists": false,
+                "size_bytes": null,
+                "age_minutes": null,
+                "age_days": null
+            },
+            {
+                "path": "/var/log/cron.log",
+                "exists": false,
+                "size_bytes": null,
+                "age_minutes": null,
+                "age_days": null
+            },
+            {
+                "path": "/var/log/cron",
+                "exists": false,
+                "size_bytes": null,
+                "age_minutes": null,
+                "age_days": null
+            }
+        ]
+    },
+    "ssh": {
+        "config": false,
+        "password_authentication": null,
+        "permit_root_login": null,
+        "pub_keys": 0,
+        "authorized_keys_present": false,
+        "host_keys": 0
+    },
+    "backups": {
+        "max_age_days": 7,
+        "checked_paths": [
+            "/var/backups"
+        ],
+        "items": [
+            {
+                "path": "/var/backups",
+                "exists": true,
+                "type": "dir",
+                "files": 0,
+                "latest_age_days": null,
+                "fresh": false
+            }
+        ],
+        "latest_age_days": null,
+        "fresh": false,
+        "restore_verified": false,
+        "restore_verified_at": null
+    }
+}

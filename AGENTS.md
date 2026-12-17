@@ -26,7 +26,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки; необязательный Lighthouse — только CLI (`npm install -g lighthouse`, Node.js 22+ и Chrome), в веб-набор не входит |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 259 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 294 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -39,7 +39,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (259 проверок, живой сайт не нужен)
+rem Только дымовой тест (294 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Живая проверка report-editor.html в Chrome/Edge по file:// (Node.js 22+, в gate не входит)
@@ -60,6 +60,10 @@ php tools\bitrix\make-snapshot.php --docroot="D:\bitrix doker\www" --out=%TEMP%\
 
 rem Лабораторный замер Lighthouse (необязательно; Node.js 22+, Chrome, lighthouse в PATH)
 php tools\bitrix\check-lighthouse.php --url=http://localhost:8081/ --out=%TEMP%\lighthouse.json
+
+rem Безопасный opt-in сбор сервера (CLI владельца/администратора; read-only, без секретов)
+php tools\bitrix\check-server.php --docroot=/var/www/html --out=/tmp/server.json ^
+  --web-php=/tmp/web-php.json --backup-path=/var/backups
 
 rem Синтаксис одного файла
 php -l tools\bitrix\make-report.php
@@ -97,7 +101,7 @@ D:\Аудит сайта bitrix\
   `UPDATE`, `DELETE` или запись в `DOCUMENT_ROOT` — дефект.
 - **Библиотечный режим.** `export-meta.php`, `export-runtime.php`,
   `make-snapshot.php`, `make-report.php`, `compare-reports.php`,
-  `check-external.php`, `check-lighthouse.php` подключаются и
+  `check-external.php`, `check-lighthouse.php`, `check-server.php` подключаются и
   не завершают процесс на `require`. Прямой вход — в конце файла под
   `realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)`;
   первая строка блока — `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`,

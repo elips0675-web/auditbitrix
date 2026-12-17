@@ -1,6 +1,6 @@
 # Эталонный снимок: манифест, находки и реестр работ
 
-Срез: 17.12.2026. Коммит: `5f5e835`.
+Срез: 17.12.2026. Коммит: `cc1c9c4`.
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/manifest.json =====
 
@@ -70,7 +70,7 @@
 
 {
     "format": "elv-bitrix-findings/1",
-    "generated_at": "2026-12-16T08:22:00+00:00",
+    "generated_at": "2026-12-17T12:58:02+00:00",
     "snapshot": {
         "format": "elv-bitrix-snapshot/1",
         "collected_at": "2026-12-15T07:48:11+00:00",
@@ -85,14 +85,237 @@
         "active_template": "nlb_bootstrap"
     },
     "summary": {
-        "score": 47,
-        "penalty": 53,
+        "score": 48,
+        "penalty": 52,
         "critical": 0,
         "warning": 9,
-        "info": 8,
-        "checks": 73,
-        "checks_ok": 36
+        "info": 7,
+        "checks": 87,
+        "checks_ok": 36,
+        "coverage": {
+            "checked": 54,
+            "total": 87,
+            "critical": 0,
+            "warning": 9,
+            "info": 9,
+            "pass": 36,
+            "no_data": 27,
+            "not_checked": 5,
+            "not_applicable": 1
+        }
     },
+    "domains": [
+        {
+            "domain": "security",
+            "label": "Безопасность",
+            "checks": 26,
+            "checked": 25,
+            "pass": 13,
+            "no_data": 1,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 7,
+            "info": 3,
+            "score": 62
+        },
+        {
+            "domain": "seo",
+            "label": "Индексация",
+            "checks": 4,
+            "checked": 4,
+            "pass": 3,
+            "no_data": 0,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 1,
+            "info": 0,
+            "score": 95
+        },
+        {
+            "domain": "files",
+            "label": "Файлы и веб-сервер",
+            "checks": 12,
+            "checked": 8,
+            "pass": 5,
+            "no_data": 4,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 3,
+            "score": 97
+        },
+        {
+            "domain": "code",
+            "label": "Код проекта",
+            "checks": 3,
+            "checked": 0,
+            "pass": 0,
+            "no_data": 3,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": null
+        },
+        {
+            "domain": "config",
+            "label": "Настройки PHP",
+            "checks": 4,
+            "checked": 4,
+            "pass": 2,
+            "no_data": 0,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 1,
+            "info": 1,
+            "score": 94
+        },
+        {
+            "domain": "agents",
+            "label": "Агенты и cron",
+            "checks": 3,
+            "checked": 2,
+            "pass": 2,
+            "no_data": 1,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": 100
+        },
+        {
+            "domain": "events",
+            "label": "События",
+            "checks": 2,
+            "checked": 2,
+            "pass": 2,
+            "no_data": 0,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": 100
+        },
+        {
+            "domain": "performance",
+            "label": "Кеш и производительность",
+            "checks": 2,
+            "checked": 2,
+            "pass": 2,
+            "no_data": 0,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": 100
+        },
+        {
+            "domain": "template",
+            "label": "Шаблон",
+            "checks": 1,
+            "checked": 1,
+            "pass": 1,
+            "no_data": 0,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": 100
+        },
+        {
+            "domain": "data",
+            "label": "База данных",
+            "checks": 7,
+            "checked": 3,
+            "pass": 3,
+            "no_data": 4,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": 100
+        },
+        {
+            "domain": "shop",
+            "label": "Магазин",
+            "checks": 1,
+            "checked": 0,
+            "pass": 0,
+            "no_data": 0,
+            "not_checked": 0,
+            "not_applicable": 1,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": null
+        },
+        {
+            "domain": "snapshot",
+            "label": "Полнота снимка",
+            "checks": 2,
+            "checked": 2,
+            "pass": 2,
+            "no_data": 0,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": 100
+        },
+        {
+            "domain": "infrastructure",
+            "label": "Инфраструктура",
+            "checks": 7,
+            "checked": 1,
+            "pass": 1,
+            "no_data": 6,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": 100
+        },
+        {
+            "domain": "external",
+            "label": "Внешний контур",
+            "checks": 8,
+            "checked": 0,
+            "pass": 0,
+            "no_data": 8,
+            "not_checked": 0,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": null
+        },
+        {
+            "domain": "manual",
+            "label": "Ручная проверка",
+            "checks": 5,
+            "checked": 0,
+            "pass": 0,
+            "no_data": 0,
+            "not_checked": 5,
+            "not_applicable": 0,
+            "critical": 0,
+            "warning": 0,
+            "info": 0,
+            "score": null
+        }
+    ],
     "checks": [
         {
             "id": "security.filter_action",
@@ -117,6 +340,17 @@
             "reason": ""
         },
         {
+            "id": "security.otp_allow_recovery_codes",
+            "domain": "security",
+            "group": "Безопасность",
+            "label": "Резервные коды 2FA разрешены",
+            "value": "N",
+            "ok": false,
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
+        },
+        {
             "id": "security.otp_enabled",
             "domain": "security",
             "group": "Безопасность",
@@ -132,17 +366,6 @@
             "domain": "security",
             "group": "Безопасность",
             "label": "2FA обязательна для админов",
-            "value": "N",
-            "ok": false,
-            "status": "warning",
-            "severity": "warning",
-            "reason": ""
-        },
-        {
-            "id": "security.otp_allow_recovery_codes",
-            "domain": "security",
-            "group": "Безопасность",
-            "label": "Резервные коды 2FA разрешены",
             "value": "N",
             "ok": false,
             "status": "info",
@@ -458,6 +681,50 @@
             "reason": ""
         },
         {
+            "id": "tree.world_writable",
+            "domain": "files",
+            "group": "Файлы и веб-сервер",
+            "label": "В корне и штатных каталогах нет прав 777",
+            "value": "нет данных: раздел tree.hygiene отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+        },
+        {
+            "id": "tree.dumps",
+            "domain": "files",
+            "group": "Файлы и веб-сервер",
+            "label": "В корне сайта нет дампов и архивов",
+            "value": "нет данных: раздел tree.hygiene отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+        },
+        {
+            "id": "tree.cache_size",
+            "domain": "files",
+            "group": "Файлы и веб-сервер",
+            "label": "Размеры каталогов кеша",
+            "value": "нет данных: раздел tree.hygiene отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+        },
+        {
+            "id": "tree.disk_free",
+            "domain": "files",
+            "group": "Файлы и веб-сервер",
+            "label": "На диске достаточно свободного места",
+            "value": "нет данных: раздел tree.hygiene отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран инструментами без раздела tree.hygiene (обновите export-runtime.php)"
+        },
+        {
             "id": "code.exposed",
             "domain": "code",
             "group": "Код проекта",
@@ -561,11 +828,11 @@
             "domain": "agents",
             "group": "Агенты",
             "label": "Агенты выполняются по cron",
-            "value": "не задано",
+            "value": "нет данных: agents_use_crontab не задано",
             "ok": false,
-            "status": "info",
+            "status": "no_data",
             "severity": "info",
-            "reason": ""
+            "reason": "в снимке нет опции agents_use_crontab (null): обновите export-runtime.php или соберите снимок заново"
         },
         {
             "id": "events.total",
@@ -689,6 +956,39 @@
             "reason": "снимок собран инструментами без раздела db"
         },
         {
+            "id": "db.innodb_buffer",
+            "domain": "data",
+            "group": "База данных",
+            "label": "Буфер InnoDB настроен",
+            "value": "нет данных: раздел db.variables отсутствует (обновите export-runtime.php)",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "раздел db.variables отсутствует (обновите export-runtime.php)"
+        },
+        {
+            "id": "db.slow_log",
+            "domain": "data",
+            "group": "База данных",
+            "label": "Медленные запросы логируются",
+            "value": "нет данных: раздел db.variables отсутствует (обновите export-runtime.php)",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "раздел db.variables отсутствует (обновите export-runtime.php)"
+        },
+        {
+            "id": "shop.modules",
+            "domain": "shop",
+            "group": "Магазин",
+            "label": "Модули магазина установлены",
+            "value": "sale и catalog не установлены",
+            "ok": false,
+            "status": "not_applicable",
+            "severity": "info",
+            "reason": ""
+        },
+        {
             "id": "security.antivirus",
             "domain": "security",
             "group": "Безопасность",
@@ -788,6 +1088,50 @@
             "reason": "константа SM_VERSION_DATE не определена, а bitrix/modules/main/classes/general/version.php не прочитан"
         },
         {
+            "id": "php.display_errors",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "display_errors на сайте выключен",
+            "value": "нет данных: раздел php отсутствует в runtime.json",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "раздел php отсутствует в runtime.json"
+        },
+        {
+            "id": "php.opcache",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "OPcache включён в веб-процессе",
+            "value": "нет данных: раздел php отсутствует в runtime.json",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "раздел php отсутствует в runtime.json"
+        },
+        {
+            "id": "php.session",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Cookie сессии защищены",
+            "value": "нет данных: раздел php отсутствует в runtime.json",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "раздел php отсутствует в runtime.json"
+        },
+        {
+            "id": "core.hashes",
+            "domain": "infrastructure",
+            "group": "Инфраструктура",
+            "label": "Хеши ключевых файлов ядра сняты",
+            "value": "нет данных: раздел core.hashes отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран инструментами без раздела core.hashes"
+        },
+        {
             "id": "http.tls",
             "domain": "external",
             "group": "Внешний контур",
@@ -836,6 +1180,39 @@
             "domain": "external",
             "group": "Внешний контур",
             "label": "Сервер отвечает быстро",
+            "value": "нет данных: раздел external отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+        },
+        {
+            "id": "http.static",
+            "domain": "external",
+            "group": "Внешний контур",
+            "label": "Статика отдаётся сжатой и кешируемой",
+            "value": "нет данных: раздел external отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+        },
+        {
+            "id": "http.seo",
+            "domain": "external",
+            "group": "Внешний контур",
+            "label": "SEO-теги и разметка главной в порядке",
+            "value": "нет данных: раздел external отсутствует",
+            "ok": false,
+            "status": "no_data",
+            "severity": "info",
+            "reason": "снимок собран без внешней проверки: запустите check-external.php --url=…"
+        },
+        {
+            "id": "http.sitemap",
+            "domain": "external",
+            "group": "Внешний контур",
+            "label": "Sitemap доступен по HTTP",
             "value": "нет данных: раздел external отсутствует",
             "ok": false,
             "status": "no_data",
@@ -900,6 +1277,19 @@
     ],
     "findings": [
         {
+            "id": "security.otp_allow_recovery_codes",
+            "domain": "security",
+            "group": "Безопасность",
+            "severity": "warning",
+            "title": "Резервные коды 2FA запрещены",
+            "object": "Опция otp_allow_recovery_codes модуля security/main",
+            "evidence": "security.checks[\"otp_allow_recovery_codes\"] = N",
+            "recommendation": "Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе.",
+            "effect": "Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
+            "effort": "≈0,5 ч администратора",
+            "recheck": "Настройки → Безопасность → Двухфакторная авторизация"
+        },
+        {
             "id": "security.otp_enabled",
             "domain": "security",
             "group": "Безопасность",
@@ -907,7 +1297,7 @@
             "title": "Двухфакторная авторизация выключена",
             "object": "Опция otp_enabled модуля security/main",
             "evidence": "security.checks[\"otp_enabled\"] = N",
-            "recommendation": "Включить двухфакторную авторизацию и проверить вход на одном администраторе.",
+            "recommendation": "Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов.",
             "effect": "Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
             "effort": "≈0,5 ч администратора",
             "recheck": "Настройки → Безопасность → Двухфакторная авторизация"
@@ -916,24 +1306,11 @@
             "id": "security.otp_mandatory_using",
             "domain": "security",
             "group": "Безопасность",
-            "severity": "warning",
+            "severity": "info",
             "title": "2FA не обязательна для администраторов",
             "object": "Опция otp_mandatory_using модуля security/main",
             "evidence": "security.checks[\"otp_mandatory_using\"] = N",
-            "recommendation": "Сделать 2FA обязательной для групп администраторов.",
-            "effect": "Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
-            "effort": "≈0,5 ч администратора",
-            "recheck": "Настройки → Безопасность → Двухфакторная авторизация"
-        },
-        {
-            "id": "security.otp_allow_recovery_codes",
-            "domain": "security",
-            "group": "Безопасность",
-            "severity": "info",
-            "title": "Резервные коды 2FA запрещены",
-            "object": "Опция otp_allow_recovery_codes модуля security/main",
-            "evidence": "security.checks[\"otp_allow_recovery_codes\"] = N",
-            "recommendation": "Разрешить резервные коды: иначе потеря телефона блокирует вход администратора.",
+            "recommendation": "Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами.",
             "effect": "К сведению. Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
             "effort": "≈0,5 ч администратора",
             "recheck": "Настройки → Безопасность → Двухфакторная авторизация"
@@ -947,7 +1324,7 @@
             "object": "Опция session_db модуля security/main",
             "evidence": "security.checks[\"session_db\"] = N",
             "recommendation": "Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.",
-            "effect": "К сведению. Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
+            "effect": "Без хранения сессий в БД при нескольких серверах пользователь «теряет» вход между ними, а принудительно разлогинить администратора со всех устройств не получится.",
             "effort": "≈0,5 ч администратора",
             "recheck": "Настройки → Безопасность → Сессии"
         },
@@ -999,7 +1376,7 @@
             "object": "Опция use_secure_password_cookies модуля security/main",
             "evidence": "security.checks[\"use_secure_password_cookies\"] = N",
             "recommendation": "Включить Secure-cookie для паролей, если сайт работает по HTTPS.",
-            "effect": "К сведению. Настройка входит в базовую защиту сайта: при инциденте она первой окажется слабым звеном.",
+            "effect": "Cookie с данными авторизации могут передаться по открытому HTTP и быть перехвачены: чужой человек получит доступ к аккаунту.",
             "effort": "≈0,5 ч администратора",
             "recheck": "Настройки → Безопасность → Авторизация"
         },
@@ -1063,10 +1440,10 @@
             "title": "Нет bitrix/.htaccess",
             "object": "/bitrix/.htaccess",
             "evidence": "htaccess.bitrix.present = false",
-            "recommendation": "Закрыть прямой доступ к служебным скриптам (deny from all), если веб-сервер это позволяет.",
+            "recommendation": "Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы.",
             "effect": "К сведению. Конфигурация веб-сервера отличается от штатной: лишний доступ к файлам или неверные ЧПУ.",
             "effort": "≈0,5 ч DevOps",
-            "recheck": "Открыть /bitrix/"
+            "recheck": "Проверить на тестовом стенде: сайт, админка и публичные формы работают; закрытые служебные подкаталоги отдают 403."
         },
         {
             "id": "settings_php.cookies_secure",
@@ -1077,7 +1454,7 @@
             "object": "bitrix/.settings.php → cookies",
             "evidence": "cookies.secure = false, update_use_https = Y",
             "recommendation": "Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.",
-            "effect": "Режим PHP нештатный: возможна утечка путей и ошибок, сложнее диагностика.",
+            "effect": "Cookie сессии могут уйти по незащищённому HTTP и быть перехвачены: сессия администратора или пользователя окажется под угрозой.",
             "effort": "≈0,5 ч DevOps",
             "recheck": "Ответ сервера: Set-Cookie с Secure"
         },
@@ -1090,22 +1467,9 @@
             "object": "bitrix/.settings.php → connections",
             "evidence": "host = remote",
             "recommendation": "Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.",
-            "effect": "К сведению. Режим PHP нештатный: возможна утечка путей и ошибок, сложнее диагностика.",
+            "effect": "Каждый запрос к базе идёт по сети: страницы отвечают медленнее, а обрыв канала между серверами делает сайт недоступным.",
             "effort": "≈0,5 ч DevOps",
             "recheck": "Замер TTFB и время запросов"
-        },
-        {
-            "id": "agents.crontab",
-            "domain": "agents",
-            "group": "Агенты",
-            "severity": "info",
-            "title": "Агенты работают на хитах",
-            "object": "Настройки → Агенты → «Выполнять по cron»",
-            "evidence": "agents_use_crontab = null",
-            "recommendation": "Перевести агентов на cron: иначе часть работы выполняется посетителями и время ответа зависит от зашедшего.",
-            "effect": "К сведению. Фоновые задачи идут на хитах или падают: рассылки, очистка и обмен нестабильны, ответ зависит от посетителя.",
-            "effort": "≈1 ч разработчика",
-            "recheck": "Настройки → Агенты"
         },
         {
             "id": "security.admin_policy",
@@ -1648,13 +2012,14 @@
         }
     ],
     "notes": [
-        "Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного.",
+        "Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного. no_data и not_checked штраф не дают, поэтому оценку смотрите вместе с покрытием: сколько проверок реально выполнено.",
         "Индекс зависимостей: число связей модуля в снимке — агенты + события (входящие и исходящие) + опции. Чем больше, тем дороже ошибка в модуле.",
         "Время NEXT_EXEC агентов хранится в часовом поясе сервера, поэтому просрочка по нему не считается: проверяются только RETRY_COUNT и режим cron.",
         "Отчёт ничего не исправляет и не пишет в БД: автофикс не входит в снимок.",
         "Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.",
         "Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту."
-    ]
+    ],
+    "ai_summary": "Сайт на 1С-Битрикс 26.150.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 133, таблиц БД 436. Оценка 48/100: критично 0, внимание 9, к сведению 7. Покрытие: проверено 54 из 87 проверок, нет данных 27, не проверялось 5.\n\nГлавные находки (5 из 9): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
 }
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/registry.md =====
