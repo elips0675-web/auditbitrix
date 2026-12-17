@@ -43,10 +43,16 @@ STATUS`, `SHOW REPLICA STATUS` без прав, права каталогов, c
 `server.php_limits`, `server.mysql_status`, `server.cron_schedule` — `pass`;
 `server.files_ownership`, `server.cron_log`, `server.backups` — `warning`;
 `server.ssh` — `not_applicable` (sshd_config нет); `server.mysql_replica` —
-`no_data`. Ручной чек-лист: 9 «вручную», 5 `warning`, 2 `pass`, 2
-`not_applicable`, 0 `not_checked`; слой «Безопасность и данные» — `admins`
-`warning` (2FA/политика/входы), `tls` `not_applicable` (сайт по HTTP), `surface`
-`pass` (служебные пути закрыты), `pdn` `manual` (юридические документы);
+`no_data`. Ручной чек-лист: 4 «вручную» (`scenarios`, `links`, `services`,
+`pdn`), 6 `warning` (`mysql`, `backup`, `perms`, `cron`, `load`, `admins`),
+2 `pass` (`php-fpm`, `surface`), 2 `info` (`update`, `mail`), 4
+`not_applicable` (`ssh`, `tls`, `1c`, `payments`), 0 `not_checked`; слой
+«Безопасность и данные» — `admins` `warning` (2FA/политика/входы), `tls`
+`not_applicable` (сайт по HTTP), `surface` `pass` (служебные пути закрыты),
+`pdn` `manual` (юридические документы); «Ядро и код»/«Интеграции» —
+`update`/`mail` — `info` (ядро свежее, очередь событий пуста; лицензия,
+реальные письма и т. п. вручную), `load` `warning` (TTFB), `1c`/`payments`
+`not_applicable` (магазина нет);
 `not_checked.server` перешёл из `not_checked` в `warning`, `not_checked.db` — в
 `warning`, `not_checked.backup` — в `warning`. Раздел `db`: `db.size` — `pass` (457 таблиц),
 `db.slow_log` — `warning` (`slow_query_log = OFF`).

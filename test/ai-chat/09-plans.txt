@@ -1,6 +1,6 @@
 # История и планы: журнал, бэклог, changelog
 
-Срез: 17.12.2026. Коммит: `31f2740`.
+Срез: 17.12.2026. Коммит: `8fd135f`.
 
 ===== FILE: CHANGELOG.md =====
 
@@ -9,6 +9,92 @@
 История изменений комплекта. Формат — Keep a Changelog; версия комплекта, а не
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
+
+## [0.8.7] — 2026-12-17
+
+Ручной чек-лист «Ядро и код»/«Интеграции» частично обновляется по проверкам
+отчёта: `update` (`core.age`), `mail` (`db.event_queue`), `load` (`http.ttfb`),
+`1c` (`shop.exchange_1c`/`shop.modules`) и `payments`
+(`shop.pay_systems`/`shop.delivery`) получают статус вместо постоянного
+`manual`. Проблемы дают `warning`/`critical`, чистые частичные факты — `info`
+с перечнем ручного остатка (никогда не `pass`), без нужных данных — `manual`,
+без магазина `1c`/`payments` — `not_applicable`. `scenarios`, `links`,
+`services` и `pdn` не трогаются. В `snapshot-p0\new-report` ручной чек-лист —
+4 «вручную», 6 `warning`, 2 `pass`, 2 `info`, 4 `not_applicable`; проверки,
+оценка и находки не изменились (97, 6/100, 26). Эталон без данных — по-прежнему
+87 проверок, 48/100 и 18 ручных пунктов. Дымовой тест — 308 проверок.
+
+### Добавлено
+
+- `tools/bitrix/make-report.php` — `elv_report_manual_core_updates(?array $checks)`:
+  - `update`: `core.age` `warning`/`critical` → тот же статус, `pass` → `info`
+    с пометкой о ручной проверке лицензии, модулей и отложенных обновлений;
+    нет проверки/`no_data` → `manual`;
+  - `mail`: `db.event_queue` `warning`/`critical` → тот же статус, `pass` →
+    `info` с пометкой о реальном письме, SMTP и журнале; нет данных — `manual`;
+  - `load`: `http.ttfb` `warning`/`critical` → тот же статус, `pass` → `info`
+    с пометкой о целевом RPS и Core Web Vitals (LCP/CLS); нет данных — `manual`;
+  - `1c`: `shop.modules` = `not_applicable` → `not_applicable`; с магазином
+    `shop.exchange_1c` `warning`/`critical` → тот же статус, `pass` → `info`
+    с пометкой о полноте каталога/заказов/статусов; `not_applicable` →
+    `not_applicable`; нет проверки — `manual`;
+  - `payments`: без магазина → `not_applicable`; проблемы в
+    `shop.pay_systems`/`shop.delivery` → `warning`/`critical` с перечнем
+    недостающих данных; `info` только когда обе проверки есть и без проблем
+    (тестовая оплата, ключи и чеки остаются ручными); неполный чистый набор —
+    `manual`;
+  - `scenarios`, `links`, `services`, `pdn` не меняются.
+- `tools/bitrix/tests/smoke.php` — 7 проверок: без данных все `manual`;
+  проблемы в фактах → `warning` без выдуманного `pass`; чистые частичные
+  факты → `info` с ручным остатком; `no_data` остаётся `manual`, без магазина
+  `1c`/`payments` — `not_applicable`; частичные данные магазина (проблема
+  видна, неполный чистый набор `manual`); отчёт с чистыми фактами —
+  `update`/`mail`/`load` = `info`, `1c`/`payments` = `not_applicable`; отчёт с
+  проблемами — `update`/`mail`/`load` = `warning`; обновлены прежние ожидания
+  `вручную 10` и `not_applicable 3` для отчёта с серверными фактами. Итого
+  301 → 308 проверок.
+
+### Изменено
+
+- `elv_report_manual_checklist()` применяет обновления ядра/интеграций после
+  обновлений безопасности; пояснение в отчёте уточняет, что ручной чек-лист
+  частично обновляется автоматикой, а окончательное подтверждение — за
+  человеком. Новых находок нет: находки, оценка и счётчики прежние.
+- `snapshot-p0\new-report\` пересобран: 97 проверок, 6/100, 26 находок
+  (17 `warning`, 9 `info`), ручной чек-лист — 4 «вручную» (`scenarios`,
+  `links`, `services`, `pdn`), 6 `warning` (`mysql`, `backup`, `perms`, `cron`,
+  `load`, `admins`), 2 `pass` (`php-fpm`, `surface`), 2 `info` (`update`,
+  `mail`), 4 `not_applicable` (`ssh`, `tls`, `1c`, `payments`), 0 `not_checked`;
+  обновлены `findings.json`, `report.html`, `report.doc`, `registry.*`,
+  `report.pdf` (`report-editor.html` не менялся).
+- Документация и состояние: `Что доделать.txt`, `Что сделано.txt`,
+  `snapshot-p0\README.md`, `tools/bitrix/README.md`, `README.md`, `ЧИТАЙ.md`,
+  `AGENTS.md`, `project-context.md`, `docs/Тест-план.md`,
+  `templates/verify-checklist.md`, `test/ai-chat/compact/01-context.txt`;
+  снимки `test/ai-chat` и зеркало обновлены. В бэклоге остались только
+  заблокированные P0-1 и P1-2.
+
+### Проверено
+
+- `php -l tools/bitrix/make-report.php tools/bitrix/tests/smoke.php` —
+  0 ошибок; smoke — 308/308, exit 0.
+- `snapshot-p0\new-report` пересобран: 97 проверок, 6/100, 26 находок,
+  покрытие 90/97, ручной чек-лист 4/6/2/2/4.
+- Эталон без данных не изменился: 87 проверок, 48/100, 15 доменов, 16 находок,
+  18 ручных пунктов, файлы эталона на диске не перезаписывались.
+- `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт по эталону,
+  счётчики, `pack-web`, зеркало).
+
+### Не проверено
+
+- Живой сайт с установленными `sale`/`catalog` для ветки `info` у `1c` и
+  `payments`: проверено фикстурами smoke; ветка `not_applicable` подтверждена
+  на `snapshot-p0\new-report`.
+- Реальное тестовое письмо/SMTP, лицензия и отложенные обновления, нагрузка
+  под RPS и Core Web Vitals, тестовая оплата и чеки — остаются ручными по
+  замыслу (статус `info`, не `pass`).
+- Негативные сценарии Linux-ветки `proc_open` (P0-1) и стенд с
+  `sale`/`catalog` (P1-2) — остаются открытыми.
 
 ## [0.8.6] — 2026-12-17
 
@@ -901,7 +987,8 @@ bitrix`): установка на сайт, веб-доступ, TLS в PHP 8, �
 # Что доделать — аудит сайтов на 1С-Битрикс
 
 Срез: 17.12.2026, после закрытия ручного чек-листа, автоматических статусов
-слоя «Безопасность и данные» (`admins`/`tls`/`surface`), негативных тестов
+слоя «Безопасность и данные» (`admins`/`tls`/`surface`) и пунктов «Ядро и
+код»/«Интеграции» (`update`/`mail`/`load`/`1c`/`payments`), негативных тестов
 P0-1, сравнения прогонов, реестра работ, констант `dbconn.php`, read-only SQL
 по базе, живого дерева вне снимка, версии PHP веб-процесса с возрастом ядра,
 внешнего контура, PDF отчёта, скрипта зеркала, переноса всех доменов проверок
@@ -960,6 +1047,15 @@ web-run-external\`). Подробности — в `Что сделано.txt`.
 HTTP-стенд даёт `admins=warning`/`tls=not_applicable`/`surface=pass`/`pdn=manual`,
 7 новых проверок smoke (301), эталон — 87 проверок, 48/100, 18 ручных пунктов.
 Подробности — в `Что сделано.txt`.
+17.12.2026 добавлен и закрыт пункт — частичная автоматика ручного чек-листа
+«Ядро и код»/«Интеграции» (`update`/`mail`/`load` по `core.age`/
+`db.event_queue`/`http.ttfb`, `1c`/`payments` по `shop.*`: проблемы —
+`warning`/`critical`, чистые частичные факты — `info` не `pass`, без данных —
+`manual`, без магазина `1c`/`payments` — `not_applicable`; `scenarios`,
+`links`, `services`, `pdn` остаются вручную): `snapshot-p0\new-report` — ручной
+чек-лист 4 «вручную», 6 `warning`, 2 `pass`, 2 `info`, 4 `not_applicable`,
+7 новых проверок smoke (301 → 308), эталон — 87 проверок, 48/100, 18 ручных
+пунктов. Подробности — в `Что сделано.txt`.
 Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0.
 Закрытое — в `Что сделано.txt`. Формат пункта — `docs\AGENTS-workflow.md` §2.
 
@@ -1087,6 +1183,86 @@ smoke-фикстуры, таймаут и фейковый `lighthouse` в PATH.
 
 Журнал, свежее сверху. Формат: дата, что было, что сделано, чем проверено,
 что **не** проверено.
+
+---
+
+## 17.12.2026 — частичная автоматика ручного чек-листа «Ядро и код»/«Интеграции»
+
+**Было:** после слоя «Безопасность и данные» ручной чек-лист из 18 пунктов
+держал 9 «вручную»: кроме `scenarios`, `links`, `services`, `pdn` в `manual`
+оставались `update`, `mail`, `load`, `1c`, `payments`, хотя часть фактов для
+них уже есть в проверках отчёта (`core.age`, `db.event_queue`, `http.ttfb`,
+`shop.modules`/`shop.exchange_1c`/`shop.pay_systems`/`shop.delivery`). Задача
+— безопасно автоматизировать то, что подтверждается фактами, не превращая
+частичные данные в `pass`.
+
+**Сделано:**
+
+- **`tools/bitrix/make-report.php`.** Добавлен
+  `elv_report_manual_core_updates(?array $checks)`; применяется в
+  `elv_report_manual_checklist()` после обновлений безопасности.
+  - `update`: `core.age` `warning`/`critical` → тот же статус; `pass` → `info`
+    с пометкой, что лицензия, установленные модули и отложенные обновления —
+    вручную; нет проверки/`no_data` → `manual`.
+  - `mail`: `db.event_queue` `warning`/`critical` → тот же статус; `pass` →
+    `info` с пометкой о реальном тестовом письме, SMTP и журнале; без данных —
+    `manual`.
+  - `load`: `http.ttfb` `warning`/`critical` → тот же статус; `pass` → `info`
+    с пометкой о нагрузке под целевым RPS и Core Web Vitals (LCP/CLS); без
+    данных — `manual`.
+  - `1c`: без магазина (`shop.modules` = `not_applicable`) → `not_applicable`;
+    с магазином `shop.exchange_1c` `warning`/`critical` → тот же статус,
+    `pass` → `info` с пометкой о полноте каталога/заказов/статусов,
+    `not_applicable` → `not_applicable`; нет проверки — `manual`.
+  - `payments`: без магазина → `not_applicable`; проблемы в
+    `shop.pay_systems`/`shop.delivery` → `warning`/`critical` с перечнем
+    недостающих данных; `info` только когда обе проверки есть и без проблем
+    (тестовая оплата, ключи и чеки — только вручную); неполный чистый набор —
+    `manual`.
+  - `scenarios`, `links`, `services`, `pdn` не меняются. Новых находок нет:
+    находки, оценка, проверки и счётчики прежние.
+  - В `notes[5]` отчёта уточнено: ручной чек-лист частично обновляется
+    автоматикой, окончательное подтверждение — за человеком.
+- **Тесты.** `tools/bitrix/tests/smoke.php` — 7 новых проверок (без данных все
+  `manual`; проблемы → `warning` без выдуманного `pass`; чистые частичные
+  факты → `info` с ручным остатком; `no_data` остаётся `manual`, без магазина
+  `1c`/`payments` — `not_applicable`; частичные данные магазина — проблема
+  видна, неполный чистый набор `manual`; отчёт с чистыми фактами —
+  `update`/`mail`/`load` = `info`, `1c`/`payments` = `not_applicable`; отчёт с
+  проблемами — `update`/`mail`/`load` = `warning`). Прежние ожидания
+  `вручную 12`/`not_applicable 1` обновлены на `вручную 10`/`not_applicable 3`.
+  **301 → 308 проверок**, exit 0.
+- **Отчёт `snapshot-p0\new-report\`.** Пересобран: 97 проверок, 6/100,
+  26 находок (17 `warning`, 9 `info`), покрытие 90/97; ручной чек-лист —
+  4 «вручную» (`scenarios`, `links`, `services`, `pdn`), 6 `warning`
+  (`mysql`, `backup`, `perms`, `cron`, `load`, `admins`), 2 `pass` (`php-fpm`,
+  `surface`), 2 `info` (`update`, `mail`), 4 `not_applicable` (`ssh`, `tls`,
+  `1c`, `payments`), 0 `not_checked`. Пересобраны `findings.json`,
+  `registry.csv/md`, `report.html`, `report.doc`, `report.pdf`;
+  `report-editor.html` не менялся.
+- **Документация.** `snapshot-p0\README.md`, `Что доделать.txt` (пункт закрыт
+  в том же заходе, осталось 2: P0-1, P1-2), `tools/bitrix/README.md`,
+  `README.md`, `ЧИТАЙ.md`, `AGENTS.md`, `project-context.md`,
+  `docs/Тест-план.md`, `templates/verify-checklist.md`, `CHANGELOG.md`
+  (0.8.7), `test/ai-chat/compact/01-context.txt`; снимки `test/ai-chat` и
+  зеркало обновлены.
+
+**Проверено:** `php -l tools/bitrix/make-report.php tools/bitrix/tests/smoke.php`
+— 0 ошибок; smoke — 308/308, exit 0; `make-report.php` по
+`snapshot-p0\new-report-source` — 97 проверок, 6/100, 26 находок, ручной
+чек-лист 4/6/2/2/4 (`update=info`, `mail=info`, `load=warning`,
+`1c=not_applicable`, `payments=not_applicable`); эталон без данных — 87
+проверок, 48/100, 15 доменов, 16 находок, 18 ручных пунктов, файлы эталона на
+диске не перезаписывались; `php scripts\mirror.php`; `scripts\gate.bat` —
+exit 0.
+
+**Не проверено:** стенд с модулями `sale`/`catalog` для ветки `info` у `1c` и
+`payments` (проверена фикстурами smoke; ветка `not_applicable` подтверждена на
+`snapshot-p0\new-report`); реальное письмо/SMTP, лицензия и обновления,
+нагрузка под RPS и Core Web Vitals, тестовая оплата и чеки остаются ручными
+(статус `info`, не `pass`); негативные сценарии Linux-ветки `proc_open`
+(P0-1) и стенд с `sale`/`catalog` (P1-2) остаются открытыми. Изменения
+закоммичены и отправлены в `main` после проверки гейтом.
 
 ---
 

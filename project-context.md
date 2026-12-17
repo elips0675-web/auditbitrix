@@ -27,7 +27,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен); `lighthouse` + Node.js 22+ + Chrome — необязательно, только для лабораторного замера скорости из CLI |
 | Пакетные менеджеры | нет: ни Composer, ни npm (для необязательного Lighthouse — `npm install -g lighthouse` вручную) |
-| Тесты | собственный дымовой тест на PHP, 301 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
+| Тесты | собственный дымовой тест на PHP, 308 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как

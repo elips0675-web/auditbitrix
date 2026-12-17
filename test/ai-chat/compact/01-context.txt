@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — компактный срез для AI-анализа
 
-Срез: 17.12.2026. Коммит: `31f2740`.
+Срез: 17.12.2026. Коммит: `8fd135f`.
 Репозиторий: https://github.com/elips0675-web/auditbitrix
 
 Это компактная версия снимка `test/ai-chat`: те же исходники в пяти файлах для
@@ -30,7 +30,12 @@
 «Ручной чек-лист» (18 пунктов) и блоке «Не проверялось», а не выдаёт за норму.
 Статусы слоя «Безопасность и данные» (`admins`/`tls`/`surface`) выводятся из
 проверок отчёта, если факты есть (без данных — `manual`); `pdn` остаётся
-ручным — юридические документы проверяет человек.
+ручным — юридические документы проверяет человек. Пункты «Ядро и код»/
+«Интеграции» `update`/`mail`/`load`/`1c`/`payments` тоже частично обновляются
+по фактам (`core.age`, `db.event_queue`, `http.ttfb`, `shop.*`): проблемы —
+`warning`/`critical`, чистые частичные факты — `info` с ручным остатком (не
+`pass`), без данных — `manual`, без магазина `1c`/`payments` —
+`not_applicable`; `scenarios`, `links`, `services`, `pdn` остаются ручными.
 Серверные факты (лимиты PHP веб-процесса, MySQL, права/umask, cron, SSH, свежесть
 бэкапов) снимает отдельный opt-in read-only `check-server.php` в `data/server.json`;
 без файла соответствующие пункты остаются `not_checked`/`manual`, а проверка
@@ -70,7 +75,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 | `01-context.txt` | этот обзор: факты, состояние, ограничения, вопросы |
 | `02-report.txt` | `make-report.php` (оркестратор отчёта), `report/providers.php` и все 17 файлов `checks-*.php` (домены проверок, серверные факты `server.*`, ручной чек-лист и провайдер блока Lighthouse без собственных проверок) |
 | `03-snapshot-external.txt` | `make-snapshot.php` (оркестратор снимка), `export-meta.php` (метаданные), `check-external.php` (TLS, редирект, заголовки, служебные пути, TTFB, статика, SEO, sitemap), `check-server.php` (opt-in read-only сбор сервера), `check-lighthouse.php` (лабораторный замер Lighthouse) |
-| `04-tests-gate.txt` | `tests/smoke.php` (301 проверок), `scripts/gate.php` (счётчики документов, `pack-web`, отчёт и его визуальный слой), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml`; живая проверка редактора `tests/editor-browser.mjs` (Chrome/Edge по `file://`, вне гейта) |
+| `04-tests-gate.txt` | `tests/smoke.php` (308 проверок), `scripts/gate.php` (счётчики документов, `pack-web`, отчёт и его визуальный слой), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml`; живая проверка редактора `tests/editor-browser.mjs` (Chrome/Edge по `file://`, вне гейта) |
 | `05-docs-plans.txt` | `tools/bitrix/README.md`, `docs/Тест-план.md`, `Что доделать.txt`, `CHANGELOG.md` |
 
 В компакт не входят (есть в полном снимке):
@@ -111,8 +116,10 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   (`integrations`, `load`), `not_applicable` 4; `server.file/php_limits/
   mysql_status/cron_schedule` = `pass`, `server.files_ownership/cron_log/
   backups` = `warning`, `server.ssh` = `not_applicable`; ручной чек-лист —
-  9 «вручную», 5 `warning`, 2 `pass`, 2 `not_applicable` (`admins=warning`,
-  `tls=not_applicable`, `surface=pass`, `pdn=manual`). Без `server.json`
+  4 «вручную» (`scenarios`, `links`, `services`, `pdn`), 6 `warning` (`mysql`,
+  `backup`, `perms`, `cron`, `load`, `admins`), 2 `pass` (`php-fpm`, `surface`),
+  2 `info` (`update`, `mail`), 4 `not_applicable` (`ssh`, `tls`, `1c`,
+  `payments`), 0 `not_checked`. Без `server.json`
   эталонный отчёт не меняется — 87 проверок, 48/100, 15 доменов, 18 ручных
   пунктов (`admins=warning`, `tls`/`surface`/`pdn` = `manual`). Веб-прогон `elv-audit.php` с внешним контуром
   (`snapshot-full-2026-12-17\web-run-external\`): 88 проверок, 21/100,
@@ -158,9 +165,17 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   `http.headers`; HTTPS в норме — `pass`, HTTP — `not_applicable`, мягкие
   заголовки — `info`), `surface` (по `http.paths`, `robots.closes_admin`,
   `.htaccess`/PHP в `upload/`; `pass` только при всех пяти `pass`); без нужных
-  проверок (`no_data`/отсутствуют) — `manual`; `pdn` всегда `manual`. На стенде
-  8081 — 9 «вручную», 5 `warning`, 2 `pass`, 2 `not_applicable`, 0 `not_checked`
-  (`admins=warning`, `tls=not_applicable`, `surface=pass`, `pdn=manual`).
+  проверок (`no_data`/отсутствуют) — `manual`; `pdn` всегда `manual`. Пункты
+  «Ядро и код»/«Интеграции»: `update` (`core.age`), `mail` (`db.event_queue`),
+  `load` (`http.ttfb`) — проблемы `warning`/`critical`, чистый факт — `info`
+  (лицензия/обновления, реальное письмо/SMTP, RPS и Core Web Vitals вручную);
+  `1c`/`payments` — без магазина `not_applicable`, с магазином проблемы
+  `warning`/`critical`, чистые `shop.exchange_1c` и обе `shop.pay_systems` +
+  `shop.delivery` — `info` (полнота обмена, тестовая оплата/ключи/чеки
+  вручную), неполный чистый набор — `manual`; `scenarios`/`links`/`services`
+  не трогаются. На стенде 8081 — 4 «вручную», 6 `warning`, 2 `pass`, 2 `info`,
+  4 `not_applicable`, 0 `not_checked` (`update`/`mail` = `info`, `load` =
+  `warning`, `1c`/`payments` = `not_applicable`).
   Печатается в отчёте и лежит в `findings.json` (`manual`).
 - Реестр работ эталона: 34 строки (16 находок + 18 ручных пунктов); на
   `snapshot-p0\new-report` — 44 строки (26 находок + 18 ручных пунктов),
@@ -213,7 +228,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 - Зеркало: `tools\bitrix` повторяется в `D:\info-main\00-Общее\tools\bitrix`,
   32 файла, гейт сверяет SHA-256; обратной синхронизации нет.
 - CI: `.github/workflows/gate.yml` — матрица PHP 8.0/8.1/8.3/8.4 (`php -l`,
-  smoke 301, гейт с `--no-mirror`: проверки зеркала пропускаются), задачи `tls-live`
+  smoke 308, гейт с `--no-mirror`: проверки зеркала пропускаются), задачи `tls-live`
   (живой TLS на `openssl s_server`, самоподписанный сертификат на 5 дней) и
   `web-linux` (Ubuntu, `pack-web.php`, `php -S`, 404 на прямой вызов
   инструментов, вход с CSRF, снимок с skip-флагами, `meta.state=done`,
@@ -277,7 +292,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   страницу об истёкшей пробной лицензии — живые прогоны идут на 8081 (P-16).
 - **Гейт.** После правки — `php -l`, копирование изменённых инструментов в
   зеркало `php scripts\mirror.php`, перед закрытием пункта — `scripts\gate.bat`
-  с кодом 0 (сверяет smoke 301, отчёт 87 проверок / 48/100, пункты бэклога,
+  с кодом 0 (сверяет smoke 308, отчёт 87 проверок / 48/100, пункты бэклога,
   счётчики документов, `pack-web`, `ai_summary`).
 
 ## Ограничения и чувствительные места

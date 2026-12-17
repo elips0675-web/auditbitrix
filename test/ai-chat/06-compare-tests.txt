@@ -1,6 +1,6 @@
 # Сравнение прогонов и дымовой тест
 
-Срез: 17.12.2026. Коммит: `31f2740`.
+Срез: 17.12.2026. Коммит: `8fd135f`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -4290,7 +4290,11 @@ foreach (['server', 'db', 'backup', 'integrations', 'load'] as $skipId) {
 }
 $srvBaselineManualOk = true;
 foreach ((array)($srvBaseline['manual']['items'] ?? []) as $mi) {
-    if (!in_array($mi['status'] ?? '', ['manual', 'not_checked'], true)) {
+    $miId = (string)($mi['id'] ?? '');
+    $miStatus = (string)($mi['status'] ?? '');
+    $miOk = in_array($miStatus, ['manual', 'not_checked'], true)
+        || (in_array($miId, ['1c', 'payments'], true) && $miStatus === 'not_applicable');
+    if (!$miOk) {
         $srvBaselineManualOk = false;
     }
 }
@@ -4379,7 +4383,11 @@ $srvLeakJson = (string)@file_get_contents($srvLeakDir . '/findings.json');
 $srvLeakMap = $srvById($srvLeakReport);
 $srvLeakManualOk = true;
 foreach ((array)($srvLeakReport['manual']['items'] ?? []) as $mi) {
-    if (!in_array($mi['status'] ?? '', ['manual', 'not_checked'], true)) {
+    $miId = (string)($mi['id'] ?? '');
+    $miStatus = (string)($mi['status'] ?? '');
+    $miOk = in_array($miStatus, ['manual', 'not_checked'], true)
+        || (in_array($miId, ['1c', 'payments'], true) && $miStatus === 'not_applicable');
+    if (!$miOk) {
         $srvLeakManualOk = false;
     }
 }
@@ -4496,8 +4504,8 @@ smoke_check(
         && str_contains($srvManualSection, '<td class="st fail">внимание</td>')
         && str_contains($srvManualSection, '<td class="st ok">норма</td>')
         && !str_contains($srvManualSection, 'st notchk')
-        && str_contains($srvManualSection, 'вручную — 12')
-        && str_contains($srvManualSection, 'не применимо — 1')
+        && str_contains($srvManualSection, 'вручную — 10')
+        && str_contains($srvManualSection, 'не применимо — 3')
         && str_contains($srvManualSection, 'внимание — 1'),
     'длина секции ' . strlen($srvManualSection)
 );
@@ -4506,10 +4514,10 @@ $srvManualCsv = (string)@file_get_contents($srvValidDir . '/tasks/manual.csv');
 smoke_check(
     'сервер: CSV — ручные статусы в manual.csv и счётчики в summary.csv',
     str_contains($srvSummaryCsv, "\r\nmanual_total;18\r\n")
-        && str_contains($srvSummaryCsv, "\r\nmanual_manual;12\r\n")
+        && str_contains($srvSummaryCsv, "\r\nmanual_manual;10\r\n")
         && str_contains($srvSummaryCsv, "\r\nmanual_pass;4\r\n")
         && str_contains($srvSummaryCsv, "\r\nmanual_warning;1\r\n")
-        && str_contains($srvSummaryCsv, "\r\nmanual_not_applicable;1\r\n")
+        && str_contains($srvSummaryCsv, "\r\nmanual_not_applicable;3\r\n")
         && str_contains($srvSummaryCsv, "\r\nmanual_not_checked;0\r\n")
         && str_contains($srvManualCsv, 'not_applicable')
         && str_contains($srvManualCsv, 'warning')
@@ -4532,12 +4540,12 @@ smoke_check(
         && ($srvRegManual['backup']['status_label'] ?? '') === 'внимание'
         && ($srvRegManual['update']['status_label'] ?? '') === 'вручную'
         && $srvRegSum['manual'] === 18
-        && $srvRegSum['manual_items'] === 12
+        && $srvRegSum['manual_items'] === 10
         && $srvRegSum['not_checked'] === 0
         && $srvRegSum['pass'] === 4
         && $srvRegSum['warning'] === 1
-        && $srvRegSum['not_applicable'] === 1
-        && str_contains($srvRegMd, 'Ручных пунктов: 18 — вручную 12, нужен доступ к серверу 0, в норме 4, внимание 1, не применимо 1.')
+        && $srvRegSum['not_applicable'] === 3
+        && str_contains($srvRegMd, 'Ручных пунктов: 18 — вручную 10, нужен доступ к серверу 0, в норме 4, внимание 1, не применимо 3.')
         && str_contains($srvRegCsv, 'не применимо')
         && str_contains($srvRegCsv, 'внимание'),
     json_encode([
@@ -5042,6 +5050,193 @@ smoke_check(
         'no_upload' => $secNoSurfaceManual['surface']['status'] ?? '',
         'soft_paths' => $secSoftPathsManual['surface']['status'] ?? '',
     ], JSON_UNESCAPED_UNICODE)
+);
+
+// 22. Ручной чек-лист «Ядро и код» / «Интеграции»: безопасная частичная автоматика.
+$coreIds = ['update', 'scenarios', 'mail', 'links', 'load', '1c', 'payments', 'services', 'pdn'];
+$coreManualNoFacts = $manualStatusesOf(
+    $manualMapOf(['manual' => ['items' => elv_report_manual_checklist()]]),
+    $coreIds
+);
+$coreNoFactsOk = true;
+foreach ($coreIds as $cid) {
+    if (($coreManualNoFacts[$cid] ?? '') !== 'manual') {
+        $coreNoFactsOk = false;
+    }
+}
+smoke_check(
+    'ядро/интеграции: без проверок пункты остаются manual',
+    $coreNoFactsOk
+        && elv_report_manual_core_updates(null) === []
+        && elv_report_manual_core_updates([]) === []
+        && elv_report_manual_core_updates([['foo' => 'bar']]) === [],
+    json_encode($coreManualNoFacts, JSON_UNESCAPED_UNICODE)
+);
+
+$coreEvidenceBad = [
+    ['id' => 'core.age', 'label' => 'Ядро обновлялось за последние полгода', 'value' => '26.100.0 от 2025-01-01: 400 дн.', 'status' => 'warning'],
+    ['id' => 'db.event_queue', 'label' => 'Очередь событий не зависла', 'value' => 'зависло 2 из 4, всего 12', 'status' => 'warning'],
+    ['id' => 'http.ttfb', 'label' => 'Сервер отвечает быстро', 'value' => 'медиана ожидания 900 мс из 3 запросов', 'status' => 'warning'],
+    ['id' => 'shop.modules', 'label' => 'Модули магазина установлены', 'value' => 'catalog 24.0.0, sale 24.0.0', 'status' => 'pass'],
+    ['id' => 'shop.exchange_1c', 'label' => 'Обмен с 1С работает', 'value' => 'записей 10, последний 01.12.2026 (16 дн. назад)', 'status' => 'warning'],
+    ['id' => 'shop.pay_systems', 'label' => 'Платёжные системы включены', 'value' => 'включено 0 из 3', 'status' => 'warning'],
+    ['id' => 'shop.delivery', 'label' => 'Доставка настроена', 'value' => 'включено 1 из 2 (b_sale_delivery)', 'status' => 'pass'],
+];
+$coreBadUpdates = elv_report_manual_core_updates($coreEvidenceBad);
+$coreBadUpdatesStatuses = array_map(static fn (array $u): string => $u['status'], $coreBadUpdates);
+smoke_check(
+    'ядро/интеграции: проблемы в проверках дают warning, pass не выдумывается',
+    ($coreBadUpdates['update']['status'] ?? '') === 'warning'
+        && ($coreBadUpdates['mail']['status'] ?? '') === 'warning'
+        && ($coreBadUpdates['load']['status'] ?? '') === 'warning'
+        && ($coreBadUpdates['1c']['status'] ?? '') === 'warning'
+        && ($coreBadUpdates['payments']['status'] ?? '') === 'warning'
+        && !in_array('pass', $coreBadUpdatesStatuses, true)
+        && !isset($coreBadUpdates['scenarios'], $coreBadUpdates['links'], $coreBadUpdates['services'], $coreBadUpdates['pdn'])
+        && str_contains((string)($coreBadUpdates['update']['why'] ?? ''), 'лицензия')
+        && str_contains((string)($coreBadUpdates['mail']['why'] ?? ''), 'письмо')
+        && str_contains((string)($coreBadUpdates['load']['why'] ?? ''), 'RPS')
+        && str_contains((string)($coreBadUpdates['1c']['why'] ?? ''), 'вручную')
+        && str_contains((string)($coreBadUpdates['payments']['why'] ?? ''), 'тестовая оплата'),
+    json_encode($coreBadUpdatesStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$coreEvidenceClean = [
+    ['id' => 'core.age', 'label' => 'Ядро обновлялось за последние полгода', 'value' => '26.1200.0 от 2026-10-28: 50 дн.', 'status' => 'pass'],
+    ['id' => 'db.event_queue', 'label' => 'Очередь событий не зависла', 'value' => 'в ожидании 0 из 0', 'status' => 'pass'],
+    ['id' => 'http.ttfb', 'label' => 'Сервер отвечает быстро', 'value' => 'медиана ожидания 200 мс из 3 запросов', 'status' => 'pass'],
+    ['id' => 'shop.modules', 'label' => 'Модули магазина установлены', 'value' => 'catalog 24.0.0, sale 24.0.0', 'status' => 'pass'],
+    ['id' => 'shop.exchange_1c', 'label' => 'Обмен с 1С работает', 'value' => 'записей 10, последний 16.12.2026 (1 дн. назад)', 'status' => 'pass'],
+    ['id' => 'shop.pay_systems', 'label' => 'Платёжные системы включены', 'value' => 'включено 2 из 2', 'status' => 'pass'],
+    ['id' => 'shop.delivery', 'label' => 'Доставка настроена', 'value' => 'включено 2 из 2 (b_sale_delivery)', 'status' => 'pass'],
+];
+$coreCleanUpdates = elv_report_manual_core_updates($coreEvidenceClean);
+$coreCleanUpdatesStatuses = array_map(static fn (array $u): string => $u['status'], $coreCleanUpdates);
+smoke_check(
+    'ядро/интеграции: чистые частичные факты — info, не pass, с ручным остатком',
+    array_keys($coreCleanUpdates) === ['update', 'mail', 'load', '1c', 'payments']
+        && $coreCleanUpdatesStatuses === [
+            'update' => 'info',
+            'mail' => 'info',
+            'load' => 'info',
+            '1c' => 'info',
+            'payments' => 'info',
+        ]
+        && !in_array('pass', $coreCleanUpdatesStatuses, true)
+        && str_contains((string)($coreCleanUpdates['update']['why'] ?? ''), 'лицензия')
+        && str_contains((string)($coreCleanUpdates['mail']['why'] ?? ''), 'только вручную')
+        && str_contains((string)($coreCleanUpdates['load']['why'] ?? ''), 'Core Web Vitals')
+        && str_contains((string)($coreCleanUpdates['1c']['why'] ?? ''), 'полноту')
+        && str_contains((string)($coreCleanUpdates['payments']['why'] ?? ''), 'тестовая оплата'),
+    json_encode($coreCleanUpdatesStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$coreEvidenceSoft = [
+    ['id' => 'core.age', 'status' => 'no_data', 'value' => 'нет данных: SM_VERSION_DATE не определён'],
+    ['id' => 'db.event_queue', 'status' => 'no_data', 'value' => 'нет данных: раздел db.event_queue отсутствует'],
+    ['id' => 'http.ttfb', 'status' => 'no_data', 'value' => 'нет данных: внешний контур не снят'],
+    ['id' => 'shop.modules', 'label' => 'Модули магазина установлены', 'value' => 'sale и catalog не установлены', 'status' => 'not_applicable', 'reason' => 'на сайте нет интернет-магазина'],
+];
+$coreSoftUpdates = elv_report_manual_core_updates($coreEvidenceSoft);
+smoke_check(
+    'ядро/интеграции: no_data остаётся manual, без магазина 1c/payments not_applicable',
+    array_keys($coreSoftUpdates) === ['1c', 'payments']
+        && ($coreSoftUpdates['1c']['status'] ?? '') === 'not_applicable'
+        && ($coreSoftUpdates['payments']['status'] ?? '') === 'not_applicable'
+        && str_contains((string)($coreSoftUpdates['1c']['why'] ?? ''), 'нет магазина')
+        && str_contains((string)($coreSoftUpdates['payments']['why'] ?? ''), 'нет магазина'),
+    json_encode($coreSoftUpdates, JSON_UNESCAPED_UNICODE)
+);
+
+$coreEvidencePartial = [
+    ['id' => 'shop.modules', 'label' => 'Модули магазина установлены', 'value' => 'sale 24.0.0', 'status' => 'pass'],
+    ['id' => 'shop.pay_systems', 'label' => 'Платёжные системы включены', 'value' => 'включено 0 из 2', 'status' => 'warning'],
+];
+$corePartialUpdates = elv_report_manual_core_updates($coreEvidencePartial);
+$corePartialClean = elv_report_manual_core_updates([
+    ['id' => 'shop.modules', 'label' => 'Модули магазина установлены', 'value' => 'sale 24.0.0', 'status' => 'pass'],
+    ['id' => 'shop.pay_systems', 'label' => 'Платёжные системы включены', 'value' => 'включено 2 из 2', 'status' => 'pass'],
+]);
+smoke_check(
+    'интеграции: частичные данные — проблема видна, неполный чистый набор остаётся manual',
+    ($corePartialUpdates['payments']['status'] ?? '') === 'warning'
+        && str_contains((string)($corePartialUpdates['payments']['why'] ?? ''), 'без данных: доставки')
+        && str_contains((string)($corePartialUpdates['payments']['why'] ?? ''), 'вручную')
+        && !isset($corePartialUpdates['1c'])
+        && $corePartialClean === [],
+    json_encode($corePartialUpdates, JSON_UNESCAPED_UNICODE)
+);
+
+$coreSnap = $root . '/core-snapshot';
+smoke_copy_tree($checksSnap, $coreSnap);
+$coreWrite = static function (array $runtime, array $external) use ($coreSnap): void {
+    file_put_contents(
+        $coreSnap . '/data/runtime.json',
+        json_encode($runtime, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+    );
+    file_put_contents(
+        $coreSnap . '/data/external.json',
+        json_encode($external, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+    );
+};
+$coreRuntimeClean = $runtimeBase + [
+    'core' => ['version' => '26.1200.0', 'date' => '2026-10-28', 'age_days' => 50, 'source' => 'SM_VERSION_DATE'],
+    'db' => [
+        'event_queue' => [
+            'present' => true, 'total' => 0, 'pending' => 0, 'stuck' => 0,
+            'older_than_hours' => 24, 'oldest_pending' => null,
+        ],
+    ],
+];
+$coreWrite($coreRuntimeClean, $goodFacts);
+$coreCleanReport = elv_report_generate($coreSnap, null, ['no_html' => true]);
+$coreCleanReportManual = $manualMapOf($coreCleanReport);
+$coreCleanReportStatuses = $manualStatusesOf($coreCleanReportManual, $coreIds);
+smoke_check(
+    'ядро/интеграции: отчёт с чистыми фактами — info/not_applicable, остальное manual',
+    $coreCleanReportStatuses === [
+        'update' => 'info',
+        'scenarios' => 'manual',
+        'mail' => 'info',
+        'links' => 'manual',
+        'load' => 'info',
+        '1c' => 'not_applicable',
+        'payments' => 'not_applicable',
+        'services' => 'manual',
+        'pdn' => 'manual',
+    ]
+        && !in_array('pass', $coreCleanReportStatuses, true)
+        && str_contains((string)($coreCleanReportManual['update']['why'] ?? ''), 'лицензия')
+        && str_contains((string)($coreCleanReportManual['load']['why'] ?? ''), 'RPS'),
+    json_encode($coreCleanReportStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$coreRuntimeBad = $runtimeBase + [
+    'core' => ['version' => '26.1.0', 'date' => '2025-01-01', 'age_days' => 400, 'source' => 'SM_VERSION_DATE'],
+    'db' => [
+        'event_queue' => [
+            'present' => true, 'total' => 12, 'pending' => 4, 'stuck' => 2,
+            'older_than_hours' => 24, 'oldest_pending' => '2026-12-10 03:00:00',
+        ],
+    ],
+];
+$coreWrite($coreRuntimeBad, $badFacts);
+$coreBadReport = elv_report_generate($coreSnap, null, ['no_html' => true]);
+$coreBadReportManual = $manualMapOf($coreBadReport);
+$coreBadReportStatuses = $manualStatusesOf($coreBadReportManual, ['update', 'mail', 'load', '1c', 'payments']);
+smoke_check(
+    'ядро/интеграции: отчёт с проблемами — update/mail/load warning, без магазина not_applicable',
+    $coreBadReportStatuses === [
+        'update' => 'warning',
+        'mail' => 'warning',
+        'load' => 'warning',
+        '1c' => 'not_applicable',
+        'payments' => 'not_applicable',
+    ]
+        && str_contains((string)($coreBadReportManual['update']['why'] ?? ''), '400 дн.')
+        && str_contains((string)($coreBadReportManual['mail']['why'] ?? ''), 'зависло 2')
+        && str_contains((string)($coreBadReportManual['load']['why'] ?? ''), 'TTFB'),
+    json_encode($coreBadReportStatuses, JSON_UNESCAPED_UNICODE)
 );
 
 smoke_rm($root);

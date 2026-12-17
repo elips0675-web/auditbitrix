@@ -213,5 +213,10 @@ URL из белого списка `ELV_AUDIT_EXTERNAL_URLS` в веб-режи�
 чек-лист остаётся `not_checked`/`manual`, тест восстановления бэкапа — вручную.
 Слой «Безопасность и данные» получает статусы `admins`/`tls`/`surface` из
 проверок отчёта, когда они есть (без данных — `manual`), `pdn` остаётся
-`manual`.
+`manual`. Пункты «Ядро и код» и «Интеграции» (`update`, `mail`, `load`, `1c`,
+`payments`) тоже частично обновляются по фактам (`core.age`, `db.event_queue`,
+`http.ttfb`, `shop.*`): проблемы дают `warning`/`critical`, чистые частичные
+факты — `info` (не `pass`, ручной остаток назван в причине), без магазина
+`1c`/`payments` — `not_applicable`, без нужных данных — `manual`;
+`scenarios`, `links`, `services` и `pdn` остаются ручными.
 Подробнее — `tools\bitrix\README.md`, раздел «Ограничения».

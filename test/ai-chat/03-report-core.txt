@@ -1,6 +1,6 @@
 # Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 17.12.2026. Коммит: `31f2740`.
+Срез: 17.12.2026. Коммит: `8fd135f`.
 
 ===== FILE: tools/bitrix/make-report.php =====
 
@@ -849,6 +849,229 @@ function elv_report_manual_security_updates(?array $checks): array
 }
 
 /**
+ * Обновления ручного чек-листа слоёв «Ядро и код» и «Интеграции» по фактам
+ * автоматических проверок отчёта.
+ *
+ * Автоматика не выставляет `pass` там, где снимок видит только часть картины:
+ * чистые факты дают `info` с перечнем того, что остаётся проверить вручную
+ * (лицензия и отложенные обновления, реальное письмо, RPS/Core Web Vitals,
+ * полнота обмена и тестовая оплата). Проблемы в проверенных фактах дают
+ * `warning`/`critical`. Без магазина (`shop.modules` = `not_applicable`)
+ * обмен с 1С и платёжные шлюзы — `not_applicable`. Нет нужной проверки или
+ * она `no_data` — пункт остаётся `manual`. `scenarios`, `links`, `services`
+ * и `pdn` автоматика не трогает.
+ *
+ * @param array<int,array<string,mixed>>|null $checks проверки отчёта
+ * @return array<string,array{status:string,why:string}>
+ */
+function elv_report_manual_core_updates(?array $checks): array
+{
+    if (!is_array($checks) || $checks === []) {
+        return [];
+    }
+    $map = [];
+    foreach ($checks as $check) {
+        if (is_array($check) && isset($check['id']) && is_string($check['id'])) {
+            $map[$check['id']] = $check;
+        }
+    }
+    if ($map === []) {
+        return [];
+    }
+    $has = static function (string $id) use ($map): bool {
+        return isset($map[$id]) && is_array($map[$id]);
+    };
+    $statusOf = static function (string $id) use ($map): string {
+        if (!isset($map[$id]) || !is_array($map[$id])) {
+            return '';
+        }
+        $status = trim((string)($map[$id]['status'] ?? ''));
+        if ($status !== '') {
+            return $status;
+        }
+        if (!empty($map[$id]['ok'])) {
+            return 'pass';
+        }
+        $severity = trim((string)($map[$id]['severity'] ?? ''));
+
+        return in_array($severity, ['critical', 'warning'], true) ? $severity : 'info';
+    };
+    $valueOf = static function (string $id) use ($map): string {
+        if (!isset($map[$id]) || !is_array($map[$id])) {
+            return '';
+        }
+        $value = trim((string)($map[$id]['value'] ?? ''));
+        if ($value === '') {
+            $value = trim((string)($map[$id]['reason'] ?? ''));
+        }
+
+        return $value;
+    };
+    $labelOf = static function (string $id) use ($map): string {
+        $label = isset($map[$id]) && is_array($map[$id])
+            ? trim((string)($map[$id]['label'] ?? ''))
+            : '';
+
+        return $label !== '' ? $label : $id;
+    };
+    $updates = [];
+
+    // Обновления ядра: возраст ядра — только часть пункта, не pass.
+    if ($has('core.age')) {
+        $st = $statusOf('core.age');
+        $value = $valueOf('core.age');
+        $part = $labelOf('core.age') . ($value !== '' ? ': ' . $value : '');
+        $tail = 'лицензия, установленные модули и отложенные обновления — только вручную';
+        if (in_array($st, ['warning', 'critical'], true)) {
+            $updates['update'] = [
+                'status' => $st,
+                'why' => 'автопроверка: ' . $part . '; ' . $tail,
+            ];
+        } elseif ($st === 'pass') {
+            $updates['update'] = [
+                'status' => 'info',
+                'why' => 'автопроверка: ' . $part . ' — ядро свежее; ' . $tail,
+            ];
+        }
+    }
+
+    // Почта: очередь событий в БД — косвенный факт, реальное письмо вручную.
+    if ($has('db.event_queue')) {
+        $st = $statusOf('db.event_queue');
+        $value = $valueOf('db.event_queue');
+        $part = $labelOf('db.event_queue') . ($value !== '' ? ': ' . $value : '');
+        $tail = 'реальное тестовое письмо, SMTP и журнал отправки — только вручную';
+        if (in_array($st, ['warning', 'critical'], true)) {
+            $updates['mail'] = [
+                'status' => $st,
+                'why' => 'автопроверка: ' . $part . '; ' . $tail,
+            ];
+        } elseif ($st === 'pass') {
+            $updates['mail'] = [
+                'status' => 'info',
+                'why' => 'автопроверка: ' . $part . '; ' . $tail,
+            ];
+        }
+    }
+
+    // Нагрузка: TTFB — только один замер, RPS и Core Web Vitals вручную.
+    if ($has('http.ttfb')) {
+        $st = $statusOf('http.ttfb');
+        $value = $valueOf('http.ttfb');
+        $part = $labelOf('http.ttfb') . ($value !== '' ? ': ' . $value : '');
+        $tail = 'нагрузка под целевым RPS и Core Web Vitals (LCP/CLS) — только вручную';
+        if (in_array($st, ['warning', 'critical'], true)) {
+            $updates['load'] = [
+                'status' => $st,
+                'why' => 'автопроверка TTFB: ' . $part . '; ' . $tail,
+            ];
+        } elseif ($st === 'pass') {
+            $updates['load'] = [
+                'status' => 'info',
+                'why' => 'автопроверка TTFB: ' . $part . '; ' . $tail,
+            ];
+        }
+    }
+
+    // Интеграции: без магазина 1С и платёжные шлюзы не применимы; с магазином
+    // чистые проверки дают info (полнота обмена и тестовая оплата вручную).
+    $shopStatus = $has('shop.modules') ? $statusOf('shop.modules') : '';
+    if ($shopStatus === 'not_applicable') {
+        $shopValue = $valueOf('shop.modules');
+        $shopWhy = 'автопроверка: на сайте нет магазина'
+            . ($shopValue !== '' ? ' (' . $shopValue . ')' : '')
+            . ' — обмен с 1С и платёжные шлюзы не применимы';
+        $updates['1c'] = [
+            'status' => 'not_applicable',
+            'why' => $shopWhy,
+        ];
+        $updates['payments'] = [
+            'status' => 'not_applicable',
+            'why' => $shopWhy . '; при запуске магазина установить sale/catalog и проверить вручную',
+        ];
+    } elseif ($shopStatus !== '') {
+        if ($has('shop.exchange_1c')) {
+            $st = $statusOf('shop.exchange_1c');
+            $value = $valueOf('shop.exchange_1c');
+            $part = $labelOf('shop.exchange_1c') . ($value !== '' ? ': ' . $value : '');
+            $tail = 'полноту каталога, заказов и статусов проверьте вручную';
+            if (in_array($st, ['warning', 'critical'], true)) {
+                $updates['1c'] = [
+                    'status' => $st,
+                    'why' => 'автопроверка: ' . $part . '; ' . $tail,
+                ];
+            } elseif ($st === 'pass') {
+                $updates['1c'] = [
+                    'status' => 'info',
+                    'why' => 'автопроверка: ' . $part . ' — журнал обмена свежий; ' . $tail,
+                ];
+            } elseif ($st === 'not_applicable') {
+                $reason = isset($map['shop.exchange_1c']['reason'])
+                    ? trim((string)$map['shop.exchange_1c']['reason'])
+                    : '';
+                $why = $reason !== '' ? $reason : $value;
+                if ($why !== '') {
+                    $updates['1c'] = [
+                        'status' => 'not_applicable',
+                        'why' => 'автопроверка: ' . $why,
+                    ];
+                }
+            }
+        }
+
+        $payPresent = $has('shop.pay_systems');
+        $deliveryPresent = $has('shop.delivery');
+        if ($payPresent || $deliveryPresent) {
+            $issues = [];
+            $notes = [];
+            $severity = '';
+            foreach (['shop.pay_systems', 'shop.delivery'] as $cid) {
+                if (!$has($cid)) {
+                    continue;
+                }
+                $st = $statusOf($cid);
+                $value = $valueOf($cid);
+                $part = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+                if (in_array($st, ['warning', 'critical'], true)) {
+                    if ($st === 'critical') {
+                        $severity = 'critical';
+                    } elseif ($severity === '') {
+                        $severity = 'warning';
+                    }
+                    $issues[] = $part;
+                } elseif ($st !== '' && !in_array($st, ['no_data', 'not_checked', 'manual'], true)) {
+                    $notes[] = $part;
+                }
+            }
+            $missing = [];
+            if (!$payPresent) {
+                $missing[] = 'платёжные системы';
+            }
+            if (!$deliveryPresent) {
+                $missing[] = 'доставки';
+            }
+            if ($issues !== []) {
+                $updates['payments'] = [
+                    'status' => $severity !== '' ? $severity : 'warning',
+                    'why' => 'автопроверка: ' . implode('; ', $issues)
+                        . ($missing !== [] ? '; без данных: ' . implode(', ', $missing) : '')
+                        . '; тестовая оплата, ключи и чеки — вручную',
+                ];
+            } elseif ($payPresent && $deliveryPresent) {
+                $updates['payments'] = [
+                    'status' => 'info',
+                    'why' => 'автопроверка: '
+                        . ($notes !== [] ? implode('; ', $notes) : 'проверки платёжных систем и доставки не выявили проблем')
+                        . '; тестовая оплата, ключи и чеки — только вручную',
+                ];
+            }
+        }
+    }
+
+    return $updates;
+}
+
+/**
  * Ручной чек-лист: то, что автоматика по снимку не проверяет.
  *
  * Статус `manual` — проверяется действием в админке или браузере;
@@ -858,7 +1081,7 @@ function elv_report_manual_security_updates(?array $checks): array
  *
  * @param array<string,mixed>|null $server валидные факты data/server.json
  * @param array<string,mixed>|null $runtime факты снимка для оценки MySQL
- * @param array<int,array<string,mixed>>|null $checks проверки отчёта для слоя безопасности
+ * @param array<int,array<string,mixed>>|null $checks проверки отчёта для слоёв безопасности, ядра и интеграций
  * @return array<int,array{id:string,layer:string,item:string,where:string,expect:string,status:string,why:string}>
  */
 function elv_report_manual_checklist(?array $server = null, ?array $runtime = null, ?array $checks = null): array
@@ -1062,6 +1285,24 @@ function elv_report_manual_checklist(?array $server = null, ?array $runtime = nu
             }
             $status = trim((string)($securityUpdates[$id]['status'] ?? ''));
             $why = trim((string)($securityUpdates[$id]['why'] ?? ''));
+            if ($status !== '') {
+                $item['status'] = $status;
+            }
+            if ($why !== '') {
+                $item['why'] = $why;
+            }
+        }
+        unset($item);
+    }
+    $coreUpdates = elv_report_manual_core_updates($checks);
+    if ($coreUpdates !== []) {
+        foreach ($items as &$item) {
+            $id = (string)($item['id'] ?? '');
+            if (!isset($coreUpdates[$id]) || !is_array($coreUpdates[$id])) {
+                continue;
+            }
+            $status = trim((string)($coreUpdates[$id]['status'] ?? ''));
+            $why = trim((string)($coreUpdates[$id]['why'] ?? ''));
             if ($status !== '') {
                 $item['status'] = $status;
             }
@@ -2346,7 +2587,7 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'Время NEXT_EXEC агентов хранится в часовом поясе сервера, поэтому просрочка по нему не считается: проверяются только RETRY_COUNT и режим cron.',
             'Отчёт ничего не исправляет и не пишет в БД: автофикс не входит в снимок.',
             'Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.',
-            'Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.',
+            'Ручной чек-лист — то, что снимок не проверяет полностью: сервер, обновления, сценарии, интеграции, права и ПДн. Часть пунктов получает статус по автоматическим проверкам, но окончательную картину (лицензию, реальное письмо, RPS, тестовую оплату, документы) подтверждает человек. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.',
         ],
     ];
     if ($lighthouse !== null) {
