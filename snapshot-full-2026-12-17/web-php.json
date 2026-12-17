@@ -1,0 +1,22 @@
+{
+    "sapi":  "apache2handler",
+    "version":  "8.3.36",
+    "version_id":  80336,
+    "is_web":  true,
+    "opcache":  {
+                    "available":  true,
+                    "enabled":  true,
+                    "memory_used_bytes":  10306320,
+                    "memory_free_bytes":  258129136,
+                    "wasted_percentage":  0,
+                    "hit_rate":  null
+                },
+    "display_errors":  "",
+    "session":  {
+                    "save_path":  "",
+                    "cookie_httponly":  true,
+                    "cookie_secure":  false,
+                    "use_only_cookies":  true,
+                    "use_strict_mode":  true
+                }
+}

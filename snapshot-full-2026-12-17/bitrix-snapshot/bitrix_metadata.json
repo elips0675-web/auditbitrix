@@ -1,0 +1,2044 @@
+{
+    "collected_at": "2026-12-17T11:33:07+00:00",
+    "docroot": "/var/www/html",
+    "bitrix_version": "26.1200.0",
+    "php_version": "8.3.36",
+    "modules": [
+        {
+            "ID": "b24connector",
+            "VERSION": "26.0.0"
+        },
+        {
+            "ID": "bitrix.sitecorporate",
+            "VERSION": "26.0.0"
+        },
+        {
+            "ID": "bitrixcloud",
+            "VERSION": "26.0.0"
+        },
+        {
+            "ID": "blog",
+            "VERSION": "26.700.0"
+        },
+        {
+            "ID": "clouds",
+            "VERSION": "26.200.0"
+        },
+        {
+            "ID": "fileman",
+            "VERSION": "26.100.0"
+        },
+        {
+            "ID": "form",
+            "VERSION": "26.0.0"
+        },
+        {
+            "ID": "forum",
+            "VERSION": "26.200.0"
+        },
+        {
+            "ID": "highloadblock",
+            "VERSION": "25.100.0"
+        },
+        {
+            "ID": "iblock",
+            "VERSION": "25.400.0"
+        },
+        {
+            "ID": "landing",
+            "VERSION": "26.500.0"
+        },
+        {
+            "ID": "location",
+            "VERSION": "26.700.0"
+        },
+        {
+            "ID": "main",
+            "VERSION": "26.1200.0"
+        },
+        {
+            "ID": "messageservice",
+            "VERSION": "26.200.0"
+        },
+        {
+            "ID": "mobileapp",
+            "VERSION": "25.100.0"
+        },
+        {
+            "ID": "perfmon",
+            "VERSION": "26.100.0"
+        },
+        {
+            "ID": "photogallery",
+            "VERSION": "25.100.0"
+        },
+        {
+            "ID": "rest",
+            "VERSION": "26.1500.0"
+        },
+        {
+            "ID": "search",
+            "VERSION": "26.100.0"
+        },
+        {
+            "ID": "security",
+            "VERSION": "26.300.0"
+        },
+        {
+            "ID": "seo",
+            "VERSION": "26.100.0"
+        },
+        {
+            "ID": "socialservices",
+            "VERSION": "26.400.0"
+        },
+        {
+            "ID": "subscribe",
+            "VERSION": "25.0.0"
+        },
+        {
+            "ID": "translate",
+            "VERSION": "26.100.100"
+        },
+        {
+            "ID": "ui",
+            "VERSION": "26.1000.0"
+        },
+        {
+            "ID": "vote",
+            "VERSION": "26.500.0"
+        }
+    ],
+    "iblock_types": [
+        {
+            "ID": "nlb_content",
+            "SECTIONS": "Y",
+            "IN_RSS": "N",
+            "SORT": "100"
+        },
+        {
+            "ID": "nlb_catalog",
+            "SECTIONS": "Y",
+            "IN_RSS": "N",
+            "SORT": "200"
+        },
+        {
+            "ID": "nlb_services",
+            "SECTIONS": "N",
+            "IN_RSS": "N",
+            "SORT": "300"
+        },
+        {
+            "ID": "rest_entity",
+            "SECTIONS": "Y",
+            "IN_RSS": "N",
+            "SORT": "1000"
+        }
+    ],
+    "iblocks": [
+        {
+            "ID": 1,
+            "IBLOCK_TYPE_ID": "nlb_content",
+            "CODE": "news",
+            "NAME": "Новости",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 100,
+            "LIST_PAGE_URL": "/news/",
+            "DETAIL_PAGE_URL": "/news/#ELEMENT_CODE#/",
+            "SECTION_PAGE_URL": "/news/?section=#SECTION_CODE#",
+            "INDEX_ELEMENT": "Y",
+            "INDEX_SECTION": "Y",
+            "PROPERTIES": [
+                {
+                    "ID": 1,
+                    "CODE": "AUTHOR",
+                    "NAME": "Автор",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "Y",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 2,
+                    "CODE": "TAGS",
+                    "NAME": "Теги",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "Y",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "C",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 3,
+                    "CODE": "READ_TIME",
+                    "NAME": "Время чтения",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 4,
+                    "CODE": "SOURCE_URL",
+                    "NAME": "Источник, ссылка",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 1,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 2,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 3,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 4,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 2,
+            "IBLOCK_TYPE_ID": "nlb_content",
+            "CODE": "events",
+            "NAME": "События",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 110,
+            "LIST_PAGE_URL": "/events/",
+            "DETAIL_PAGE_URL": "/events/#ELEMENT_CODE#/",
+            "SECTION_PAGE_URL": "/events/?section=#SECTION_CODE#",
+            "INDEX_ELEMENT": "Y",
+            "INDEX_SECTION": "Y",
+            "PROPERTIES": [
+                {
+                    "ID": 5,
+                    "CODE": "DATE",
+                    "NAME": "Дата и время",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": "DateTime",
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 6,
+                    "CODE": "PLACE",
+                    "NAME": "Место проведения",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "Y",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 7,
+                    "CODE": "CATEGORY",
+                    "NAME": "Категория",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 8,
+                    "CODE": "FORMAT",
+                    "NAME": "Формат",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 9,
+                    "CODE": "SEATS",
+                    "NAME": "Мест",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 140,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 10,
+                    "CODE": "PRICE",
+                    "NAME": "Стоимость",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 150,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 11,
+                    "CODE": "DURATION",
+                    "NAME": "Длительность",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 160,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 12,
+                    "CODE": "REGISTER_URL",
+                    "NAME": "Ссылка на регистрацию",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 170,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 5,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "U",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 6,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 7,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 8,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 9,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 10,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 11,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 12,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 3,
+            "IBLOCK_TYPE_ID": "nlb_content",
+            "CODE": "collections",
+            "NAME": "Подарочные наборы",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 120,
+            "LIST_PAGE_URL": "/collections/",
+            "DETAIL_PAGE_URL": "/collections/#ELEMENT_CODE#/",
+            "SECTION_PAGE_URL": "",
+            "INDEX_ELEMENT": "Y",
+            "INDEX_SECTION": "N",
+            "PROPERTIES": [
+                {
+                    "ID": 13,
+                    "CODE": "COUNT",
+                    "NAME": "Предметов в наборе",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 14,
+                    "CODE": "COLOR",
+                    "NAME": "Цвет карточки",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 15,
+                    "CODE": "ICON",
+                    "NAME": "Иконка (код символа)",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 13,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 14,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 15,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 4,
+            "IBLOCK_TYPE_ID": "nlb_catalog",
+            "CODE": "books",
+            "NAME": "Сувенирная продукция",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 200,
+            "LIST_PAGE_URL": "/books/",
+            "DETAIL_PAGE_URL": "/books/#ELEMENT_CODE#/",
+            "SECTION_PAGE_URL": "/books/?section=#SECTION_CODE#",
+            "INDEX_ELEMENT": "Y",
+            "INDEX_SECTION": "Y",
+            "PROPERTIES": [
+                {
+                    "ID": 16,
+                    "CODE": "AUTHOR",
+                    "NAME": "Материал",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "Y",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 17,
+                    "CODE": "YEAR",
+                    "NAME": "Размер",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 18,
+                    "CODE": "ISBN",
+                    "NAME": "Артикул",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 19,
+                    "CODE": "PUBLISHER",
+                    "NAME": "Упаковка",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 20,
+                    "CODE": "PAGES",
+                    "NAME": "Вес, г",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 140,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 21,
+                    "CODE": "AGE_LIMIT",
+                    "NAME": "Кому подойдёт",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 150,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 22,
+                    "CODE": "AVAILABLE",
+                    "NAME": "Наличие",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 160,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 23,
+                    "CODE": "SHELF",
+                    "NAME": "Состав",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 170,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 24,
+                    "CODE": "PRICE",
+                    "NAME": "Цена, ₽",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 180,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 16,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 17,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 18,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 19,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 20,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 21,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 22,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 23,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 24,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 5,
+            "IBLOCK_TYPE_ID": "nlb_services",
+            "CODE": "services",
+            "NAME": "Услуги",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 300,
+            "LIST_PAGE_URL": "/services/",
+            "DETAIL_PAGE_URL": "/services/#ELEMENT_CODE#/",
+            "SECTION_PAGE_URL": "",
+            "INDEX_ELEMENT": "Y",
+            "INDEX_SECTION": "N",
+            "PROPERTIES": [
+                {
+                    "ID": 25,
+                    "CODE": "ICON",
+                    "NAME": "Иконка (код символа)",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 26,
+                    "CODE": "COLOR",
+                    "NAME": "Цвет",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 27,
+                    "CODE": "SUBTITLE",
+                    "NAME": "Подзаголовок",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 115,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 28,
+                    "CODE": "PRICE_FROM",
+                    "NAME": "Цена от, ₽",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 29,
+                    "CODE": "PRICE_LABEL",
+                    "NAME": "Цена на карточке",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 125,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 30,
+                    "CODE": "DURATION",
+                    "NAME": "Режим / длительность",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 31,
+                    "CODE": "SCHEDULE",
+                    "NAME": "Режим работы (по строке на интервал)",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "Y",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "C",
+                    "SORT": 135,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 32,
+                    "CODE": "PHONE",
+                    "NAME": "Телефон",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 136,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 33,
+                    "CODE": "EMAIL",
+                    "NAME": "E-mail",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 137,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 34,
+                    "CODE": "FEATURES",
+                    "NAME": "Что входит: заголовок|описание",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "Y",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "C",
+                    "SORT": 140,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 35,
+                    "CODE": "TARIFFS",
+                    "NAME": "Тарифы: название|цена|примечание|что входит через ;|популярный",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "Y",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "C",
+                    "SORT": 150,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 25,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 26,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 27,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 28,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 29,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 30,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 31,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 32,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 33,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 34,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 35,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 6,
+            "IBLOCK_TYPE_ID": "nlb_services",
+            "CODE": "printing",
+            "NAME": "Печатные услуги",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 310,
+            "LIST_PAGE_URL": "/printing/",
+            "DETAIL_PAGE_URL": "/printing/#ELEMENT_CODE#/",
+            "SECTION_PAGE_URL": "",
+            "INDEX_ELEMENT": "Y",
+            "INDEX_SECTION": "N",
+            "PROPERTIES": [
+                {
+                    "ID": 36,
+                    "CODE": "ICON",
+                    "NAME": "Иконка (код символа)",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 37,
+                    "CODE": "COLOR",
+                    "NAME": "Цвет",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 38,
+                    "CODE": "PRICE_FROM",
+                    "NAME": "Цена от, ₽",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 39,
+                    "CODE": "UNIT",
+                    "NAME": "Единица измерения",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 36,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 37,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 38,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 39,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 7,
+            "IBLOCK_TYPE_ID": "nlb_content",
+            "CODE": "requests",
+            "NAME": "Обращения",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 400,
+            "LIST_PAGE_URL": "/feedback/",
+            "DETAIL_PAGE_URL": "/feedback/",
+            "SECTION_PAGE_URL": "",
+            "INDEX_ELEMENT": "N",
+            "INDEX_SECTION": "N",
+            "PROPERTIES": [
+                {
+                    "ID": 40,
+                    "CODE": "EMAIL",
+                    "NAME": "E-mail",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 41,
+                    "CODE": "PHONE",
+                    "NAME": "Телефон",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 42,
+                    "CODE": "SUBJECT",
+                    "NAME": "Тема",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 43,
+                    "CODE": "MESSAGE",
+                    "NAME": "Сообщение",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 44,
+                    "CODE": "PAGE",
+                    "NAME": "Страница-источник",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 140,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 45,
+                    "CODE": "STATUS",
+                    "NAME": "Статус",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 150,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 66,
+                    "CODE": "SOURCE",
+                    "NAME": "Источник",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 160,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 67,
+                    "CODE": "CREATED_BY",
+                    "NAME": "Ответственный",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 170,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 68,
+                    "CODE": "DATE_PROCESSED",
+                    "NAME": "Дата обработки",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": "DateTime",
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 180,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 40,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 41,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 42,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 43,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 44,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 45,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 66,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 67,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 68,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "U",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 8,
+            "IBLOCK_TYPE_ID": "nlb_content",
+            "CODE": "bookings",
+            "NAME": "Заявки на услуги",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 410,
+            "LIST_PAGE_URL": "/services/",
+            "DETAIL_PAGE_URL": "/services/",
+            "SECTION_PAGE_URL": "",
+            "INDEX_ELEMENT": "N",
+            "INDEX_SECTION": "N",
+            "PROPERTIES": [
+                {
+                    "ID": 46,
+                    "CODE": "SERVICE",
+                    "NAME": "Услуга",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "Y",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 47,
+                    "CODE": "SERVICE_CODE",
+                    "NAME": "Код услуги",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 48,
+                    "CODE": "TARIFF",
+                    "NAME": "Тариф",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 49,
+                    "CODE": "PRICE",
+                    "NAME": "Стоимость по тарифу",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 50,
+                    "CODE": "DATE",
+                    "NAME": "Дата",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 140,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 51,
+                    "CODE": "TIME",
+                    "NAME": "Время",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 150,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 52,
+                    "CODE": "PERSON",
+                    "NAME": "Имя посетителя",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 160,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 53,
+                    "CODE": "PHONE",
+                    "NAME": "Телефон",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 170,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 54,
+                    "CODE": "EMAIL",
+                    "NAME": "E-mail",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 180,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 55,
+                    "CODE": "COMMENT",
+                    "NAME": "Комментарий",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 190,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 56,
+                    "CODE": "STATUS",
+                    "NAME": "Статус",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 200,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 69,
+                    "CODE": "SOURCE",
+                    "NAME": "Источник",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 210,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 70,
+                    "CODE": "CREATED_BY",
+                    "NAME": "Ответственный",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 220,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 71,
+                    "CODE": "DATE_PROCESSED",
+                    "NAME": "Дата обработки",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": "DateTime",
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 230,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 46,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 47,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 48,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 49,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 50,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 51,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 52,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 53,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 54,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 55,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 56,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 69,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 70,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 71,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "U",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        },
+        {
+            "ID": 9,
+            "IBLOCK_TYPE_ID": "nlb_content",
+            "CODE": "orders",
+            "NAME": "Заказы сувениров",
+            "ACTIVE": "Y",
+            "VERSION": "2",
+            "SORT": 420,
+            "LIST_PAGE_URL": "/books/",
+            "DETAIL_PAGE_URL": "/books/",
+            "SECTION_PAGE_URL": "",
+            "INDEX_ELEMENT": "N",
+            "INDEX_SECTION": "N",
+            "PROPERTIES": [
+                {
+                    "ID": 57,
+                    "CODE": "ITEM",
+                    "NAME": "Товар",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 100,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "Y",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 58,
+                    "CODE": "ARTICLE",
+                    "NAME": "Артикул",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 110,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 59,
+                    "CODE": "PRICE",
+                    "NAME": "Цена, ₽",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 120,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 60,
+                    "CODE": "QTY",
+                    "NAME": "Количество",
+                    "PROPERTY_TYPE": "N",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 130,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 61,
+                    "CODE": "PERSON",
+                    "NAME": "Имя заказчика",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 140,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 62,
+                    "CODE": "PHONE",
+                    "NAME": "Телефон",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "Y",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 150,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 63,
+                    "CODE": "EMAIL",
+                    "NAME": "E-mail",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 160,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 64,
+                    "CODE": "COMMENT",
+                    "NAME": "Комментарий",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 170,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "N",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 65,
+                    "CODE": "STATUS",
+                    "NAME": "Статус",
+                    "PROPERTY_TYPE": "L",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 180,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 72,
+                    "CODE": "SOURCE",
+                    "NAME": "Источник",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 190,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 73,
+                    "CODE": "CREATED_BY",
+                    "NAME": "Ответственный",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": null,
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 200,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                },
+                {
+                    "ID": 74,
+                    "CODE": "DATE_PROCESSED",
+                    "NAME": "Дата обработки",
+                    "PROPERTY_TYPE": "S",
+                    "USER_TYPE": "DateTime",
+                    "MULTIPLE": "N",
+                    "IS_REQUIRED": "N",
+                    "LINK_IBLOCK_ID": 0,
+                    "LIST_TYPE": "L",
+                    "SORT": 210,
+                    "ACTIVE": "Y",
+                    "SEARCHABLE": "N",
+                    "FILTRABLE": "Y",
+                    "WITH_DESCRIPTION": null
+                }
+            ],
+            "SECTION_PROPERTY": [
+                {
+                    "PROPERTY_ID": 57,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 58,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 59,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 60,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "A",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 61,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 62,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 63,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 64,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 65,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 72,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 73,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "F",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                },
+                {
+                    "PROPERTY_ID": 74,
+                    "SMART_FILTER": "N",
+                    "DISPLAY_TYPE": "U",
+                    "DISPLAY_EXPANDED": null,
+                    "FILTER_HINT": null
+                }
+            ]
+        }
+    ],
+    "highload_blocks": [],
+    "sites": [
+        {
+            "LID": "s1",
+            "SORT": "1",
+            "DEF": "Y",
+            "ACTIVE": "Y",
+            "NAME": "Сайт по умолчанию",
+            "DIR": "/",
+            "LANGUAGE_ID": "ru",
+            "DOC_ROOT": null,
+            "SERVER_NAME": null
+        }
+    ],
+    "templates": [
+        {
+            "ID": ".default",
+            "NAME": "Общий шаблон",
+            "DESCRIPTION": "Общие включаемые файлы, header.php и footer.php по умолчанию.",
+            "PATH": "/bitrix/templates/.default",
+            "SOURCE": "bitrix",
+            "SYSTEM": "Y"
+        },
+        {
+            "ID": "landing24",
+            "NAME": "Landing 24",
+            "DESCRIPTION": "",
+            "PATH": "/bitrix/templates/landing24",
+            "SOURCE": "bitrix",
+            "SYSTEM": "Y"
+        },
+        {
+            "ID": "nlb_bootstrap",
+            "NAME": "nlb_bootstrap",
+            "DESCRIPTION": "",
+            "PATH": "/local/templates/nlb_bootstrap",
+            "SOURCE": "local",
+            "SYSTEM": "N"
+        }
+    ]
+}

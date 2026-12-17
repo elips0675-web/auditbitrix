@@ -5,7 +5,7 @@ updated: 2026-12-17
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
 artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/check-lighthouse.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 17.12.2026 — Lighthouse (пункты 3–4): сборщик `check-lighthouse.php` с медианой, таймаутом и понятными ошибками, `--lighthouse` в `make-snapshot.php` (`data/lighthouse.json`), провайдер `report/checks-lighthouse.php` и отдельный блок «Скорость (лабораторный замер)» в отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, битый JSON не валит отчёт, 87 проверок и 48/100 без изменений); 249 проверок smoke (живой прогон Lighthouse на Windows не выполнялся — `lighthouse` в PATH отсутствует, проверен фейковый `lighthouse` в smoke)
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 17.12.2026 — Lighthouse (пункты 3–4): сборщик `check-lighthouse.php` с медианой, таймаутом и понятными ошибками, `--lighthouse` в `make-snapshot.php` (`data/lighthouse.json`), провайдер `report/checks-lighthouse.php` и отдельный блок «Скорость (лабораторный замер)» в отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, битый JSON не валит отчёт, 87 проверок и 48/100 без изменений); 252 проверок smoke (живой прогон Lighthouse на Windows не выполнялся — `lighthouse` в PATH отсутствует, проверен фейковый `lighthouse` в smoke); 17.12.2026 — `report-editor.html`: ключ черновика `storeKey` по снимку и набору находок вместо id первой находки, импорт `statuses.json` и `editor-draft.json`, экспорт черновика с комментариями, копирование находки в JSON, живая проверка в Chrome по `file://` (`tests/editor-browser.mjs`, 15 проверок; в gate не входит)
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -417,9 +417,14 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
   меняется;
 - рядом с `report.html` пишутся `report.doc` (копия HTML с Word MIME/`ProgId`
   и UTF-8 BOM, без DOCX/PHPWord) и `report-editor.html` (встроенный JSON,
-  `open`/`fixed`/`accepted`, комментарий, `localStorage`, скачивание
-  `statuses.json` и копирование команды пересборки); `report.html` остаётся
-  read-only без `<script>`, `<select>`, `<input>` и `contenteditable`;
+  `open`/`fixed`/`accepted`, комментарий, `localStorage` с ключом `storeKey`
+  из снимка и набора находок, скачивание `statuses.json` и черновика
+  `editor-draft.json` с комментариями, импорт `statuses.json`/черновика,
+  копирование находки в JSON для Jira и команды пересборки); `report.html`
+  остаётся read-only без `<script>`, `<select>`, `<input>` и
+  `contenteditable`. Интерактивная работа по `file://` проверяется в
+  Chrome/Edge: `node tools\bitrix\tests\editor-browser.mjs` (Node.js 22+, в
+  `scripts\gate.bat` не входит — нужен браузер);
 - `--csv-dir=tasks/` пишет 6 CSV (`summary`, `findings`, `checks`, `manual`,
   `deps`, `domains`) с UTF-8 BOM, разделителем «;», CRLF и экранированием
   формул; ссылки в подвале относительные и появляются только на
@@ -740,9 +745,18 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 
 ```bash
 php tools/bitrix/tests/smoke.php
+node tools/bitrix/tests/editor-browser.mjs
 ```
 
-249 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+`editor-browser.mjs` — необязательная живая проверка `report-editor.html` по
+`file://` в headless Chrome/Edge через DevTools Protocol (Node.js 22+, без npm):
+выбор статуса, комментарий, `localStorage`, перезагрузка, скачивание
+`statuses.json` и `editor-draft.json`, импорт обеих карт, копирование находки
+и команды, сброс и консоль без ошибок. В `scripts\gate.bat` не входит: нужен
+установленный браузер (путь можно задать через `ELV_CHROME`, PHP — через
+`ELV_PHP`).
+
+252 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по

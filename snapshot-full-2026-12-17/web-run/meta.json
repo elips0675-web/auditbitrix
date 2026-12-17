@@ -1,0 +1,33 @@
+{
+    "kind": "snapshot",
+    "state": "done",
+    "started": "2026-12-17T14:32:44+03:00",
+    "docroot": "/var/www/html",
+    "php": "8.3.36",
+    "php_cli": "/usr/local/bin/php",
+    "flags": [],
+    "runner": "spawn",
+    "code": 0,
+    "finished": "2026-12-17T14:32:49+03:00",
+    "summary": {
+        "score": 26,
+        "penalty": 74,
+        "critical": 0,
+        "warning": 13,
+        "info": 9,
+        "checks": 88,
+        "checks_ok": 50,
+        "coverage": {
+            "checked": 74,
+            "total": 88,
+            "critical": 0,
+            "warning": 13,
+            "info": 11,
+            "pass": 50,
+            "no_data": 8,
+            "not_checked": 5,
+            "not_applicable": 1
+        }
+    },
+    "size_bytes": 3266038
+}

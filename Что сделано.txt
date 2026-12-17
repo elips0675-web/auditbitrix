@@ -5,6 +5,229 @@
 
 ---
 
+## 17.12.2026 — доделан `report-editor.html`: ключ черновика, импорт/экспорт, живая проверка в браузере
+
+**Было:** `report-editor.html` реализовывал ТЗ `Общее.txt` §3.2 (встроенный
+JSON, статусы, комментарий, localStorage, скачивание `statuses.json`,
+команда пересборки), но оставались разрывы:
+- ключ localStorage `elv-statuses-<id первой находки>` совпадал у разных
+  отчётов с одинаковой первой находкой (и у пустых отчётов), черновики
+  смешивались;
+- интерактивная работа по `file://` в реальном браузере не проверялась
+  (только smoke по разметке);
+- не было импорта `statuses.json`, комментарии не выгружались, кнопки
+  «копировать находку» для Jira не было.
+
+**Сделано:**
+
+- `tools\bitrix\make-report.php`:
+  - `elv_report_editor_store_key()` — ключ `elv-statuses-<16 hex>` из
+    SHA-256 по `docroot`, `collected_at` и отсортированному набору id находок;
+    встроен в `editor-data` как `storeKey`, JS использует `DATA.storeKey`;
+  - статусы и комментарии из localStorage применяются только для известных
+    id и допустимых статусов `open`/`fixed`/`accepted`;
+  - кнопка «Скачать черновик» — `editor-draft.json` (`{statuses, comments}`);
+    `statuses.json` остался плоской картой для `--statuses=`;
+  - «Загрузить statuses.json / черновик» (`#import`, FileReader) принимает
+    плоскую карту или черновик, неизвестные id и неверные статусы
+    пропускает и пишет счётчик в `#io-note`;
+  - «Копировать» у каждой находки (колонка Jira) — JSON с `id`, `severity`,
+    `domain`, `title`, `object`, `recommendation`, `status`, `comment`;
+  - общий `copyText()` (Clipboard API + запасной `execCommand`), общий
+    `downloadJson()`, подпись и описание обновлены.
+- `tools\bitrix\tests\editor-browser.mjs` — живая проверка по `file://` в
+  headless Chrome через DevTools Protocol (Node.js 22+, без npm; в
+  `scripts\gate.bat` не входит): выбор статуса, комментарий, черновик
+  localStorage, перезагрузка, скачивание `statuses.json` и
+  `editor-draft.json`, импорт плоской карты и черновика (включая пропуск
+  неизвестного id/неверного статуса), битый JSON, копирование находки и
+  команды (буфер прочитан обратно), сброс, консоль без ошибок — 15/15.
+- `tools\bitrix\tests\smoke.php`: +2 проверки — уникальность ключа для двух
+  отчётов с одинаковой первой находкой и наличие импорта/экспорта/копирования;
+  всего 252 проверок (было 250).
+- Документация: `tools\bitrix\README.md` (описание редактора, команда
+  браузерной проверки, 250→252), `docs\Тест-план.md` (строка «Редактор
+  статусов», команда, 252), `AGENTS.md`, `project-context.md`, `ЧИТАЙ.md`
+  (252 и `editor-browser.mjs`), `CHANGELOG.md` — версия 0.8.3.
+- `snapshot-p0\new-report\` пересобран из `new-report-source\`
+  (`report.html`, `findings.json`, `report.doc`, `report-editor.html`,
+  `report.pdf`; `registry.*` не изменились): 87 проверок, 43/100, блок
+  «22 из 22», `storeKey` в редакторе — `elv-statuses-3d85ddd62c43409e`.
+- Бэклог: пункты по редактору добавлены и закрыты в тот же заход, открытыми
+  остались 2 заблокированных пункта (P0-1, P1-2), шапка не изменилась.
+- Зеркало: `scripts\mirror.php` — 30 файлов (добавлен `tests/editor-browser.mjs`);
+  `test\ai-chat` пересобран.
+
+**Проверено:** `php -l tools\bitrix\make-report.php` и
+`tools\bitrix\tests\smoke.php` — 0 ошибок; smoke — 252/252; живой прогон
+`node tools\bitrix\tests\editor-browser.mjs` в Chrome (headless, `file://`) —
+15/15, буфер обмена и скачанные файлы совпали, ошибок консоли 0;
+`scripts\gate.bat` — exit 0 (82 проверки, 0 провалов, зеркало 30 файлов);
+`snapshot-2026-12-15\` не менялся.
+
+**Не проверено:** редактор в GUI-браузере (не headless) двойным кликом и в
+Firefox/Safari не запускался — проверен Chrome headless через CDP; браузерная
+проверка не входит в CI/`gate.bat` (нужен браузер); на стенде 8081 и в
+`elv-audit.php` редактор не перепроверялся (меняется только генератор
+отчёта); открытые пункты P0-1 и P1-2 остаются заблокированными; коммит и push
+не делались.
+
+---
+
+## 17.12.2026 — разбор «почему поломалось»: грабли Docker mount в docroot стенда
+
+**Было:** вопрос после закрытия P1-3/P2-4: почему поломалось и как сделать,
+чтобы ошибки не повторялись. Разобрано:
+- временный контейнер `elv-audit-full` монтировал `elv-audit.php` и
+  `elv-audit/` в живой bind-docroot стенда (`D:\bitrix doker\new\www`);
+  целевых путей на хосте не было, и Docker создал их сам — нулевой
+  `elv-audit.php` и пустой каталог `elv-audit/` (изменение стенда —
+  риск-домен по `AGENTS.md` §7). Обнаружено при уборке, оба удалены, сайт
+  8081 отвечает 200, остальные файлы стенда не менялись;
+- `agents.crontab = no_data` был не поломкой, а ошибкой сбора: опции нет в
+  `b_option`, а ядро берёт дефолт `N`;
+- снижение оценки 48 → 21 — следствие закрытия `no_data` и реальных находок,
+  а не сбой; 8080 отдаёт страницу об истёкшей пробной лицензии (известное
+  состояние стенда 04).
+
+**Сделано:**
+- `docs\AGENTS-pitfalls.md`: P-13 (Docker создаёт пустые точки монтирования в
+  docroot стенда), P-14 (отсутствие опции в `b_option` — не `no_data`, а
+  дефолт ядра), P-15 (`no_data` закрыт — оценка упала: не поломка), P-16
+  (стенд 04 отдаёт «пробная версия истекла» — работать на 8081);
+- `AGENTS.md` §6 — запрет монтировать audit-файлы в живой `DOCUMENT_ROOT`
+  стенда; `docs\AGENTS-workflow.md` §4 и `templates\verify-checklist.md` —
+  пункт проверки docroot после временных контейнеров; `compact\01-context.txt`
+  — правило про стенд;
+- `Что доделать.txt` не менялся: открытых пунктов по-прежнему 2 (P0-1, P1-2).
+
+**Проверено:** в `D:\bitrix doker\new\www` нет `elv-audit*`; сайт 8081
+отвечает 200; `test\ai-chat` пересобран; `scripts\gate.bat` — exit 0
+(бэклог 2 пункта, smoke 250, зеркало 29 файлов).
+
+**Не проверено:** негативные сценарии `elv-audit.php` (P0-1) и стенд с
+`sale`/`catalog` (P1-2) остаются открытыми; восстановление лицензии стенда 04
+(8080) — не выполнялось; CI не перезапускался, коммит и push не делались.
+
+---
+
+## 17.12.2026 — закрыты P1-3 (живой полный снимок без `--skip-*`) и P2-4 (`agents.crontab` в блоке)
+
+**Было:** открыты 4 пункта. P1-3 — полный прогон без `--skip-*` не записан
+(`snapshot-p0\new-report` — 22 `no_data`, в том числе `agents.crontab` из-за
+отсутствия опции `main.agents_use_crontab` в `b_option`); P2-4 — блок «Как
+получить полный отчёт» не относил `agents.crontab` к действию 1 и писал на
+эталоне «26 из 27» и «Ещё 1». Стенд 04 по журналу заблокирован истёкшей
+пробной лицензией.
+
+**Сделано:**
+
+- `tools\bitrix\make-report.php` — `agents.crontab` отнесён к действию 1
+  («Пересобрать снимок свежим `export-runtime.php`»), подпись действия
+  обновлена; на эталоне блок показывает «27 из 27» (14/8/4/1), на
+  `snapshot-p0\new-report` — «22 из 22», строки «Ещё 1» нет.
+- `tools\bitrix\export-runtime.php` — `elv_runtime_effective_crontab()`: если
+  `main.agents_use_crontab` нет в `b_option`, но раздел `options` прочитан
+  (`known_absent`), действует дефолт ядра `N`
+  (`COption::GetOptionString('main', 'agents_use_crontab', 'N')`,
+  `bitrix/modules/main/classes/general/agent.php`); `null` остаётся только у
+  старого снимка без `options`, значение `Y` сохраняется.
+- `tools\bitrix\tests\smoke.php` — новая проверка хелпера и обновлённая
+  фикстура блока (28 `no_data`, `agents.crontab` в действии 1, «27 из 28»);
+  всего 250 проверок (было 249).
+- Счётчики 249→250 обновлены в `AGENTS.md`, `project-context.md`,
+  `docs\Тест-план.md`, `templates\verify-checklist.md`, `tools\bitrix\README.md`
+  (два места), `ЧИТАЙ.md`, `test\ai-chat\compact\01-context.txt`.
+- Живой полный прогон без `--skip-*` выполнен на стенде 8081
+  (`D:\bitrix doker\new`, `bitrix-new-web` / `bitrix-new-db`, Битрикс
+  26.1200.0, PHP 8.3.36, MySQL 8.4, 457 таблиц):
+  - веб-прогон `elv-audit.php` в отдельном временном контейнере
+    `elv-audit-full` (read-only overlay инструментов; файлы сайта не
+    менялись, Docker создал пустые точки монтирования `elv-audit.php` и
+    `elv-audit/` в docroot — удалены после прогона): `runner: spawn`,
+    `flags: []`, 88 проверок, 26/100, `no_data` 8 (только `http.*`),
+    `php.*` — `pass` из веб-процесса `apache2handler`;
+  - CLI-прогон `make-snapshot.php --docroot=/var/www/html --out=/tmp/site-full2.tar.gz
+    --url=http://127.0.0.1/ --web-php=/tmp/web-php.json` (раздел `php`
+    веб-процесса передан из веб-прогона): 88 проверок, **21/100**, 0
+    критичных, 14 `warning`, 9 `info`, `pass` 55, `no_data` **0**,
+    `not_checked` 5, `not_applicable` 3 (`shop.modules`, `http.tls`,
+    `http.redirect` — сайт по HTTP); `agents.crontab` — `info` `N`;
+    `php.web_version`/`php.display_errors`/`php.opcache`/`php.session` —
+    `pass`; `upload.php_files` — `pass` (на стенде есть раздел `upload`,
+    поэтому 88 проверок вместо 87).
+- Доказательства: `snapshot-full-2026-12-17\` — `bitrix-snapshot\` (полный
+  снимок с `data/findings.json`, `data/runtime.json`, `data/external.json`,
+  `report.html`), `site-full.tar.gz` (SHA-256
+  `2ab3e0bd90f04aacde0cfaaa4618920c9576df4397b3f7575fb3ba073439c850`,
+  465 187 байт), `web-run\` (`meta.json`,
+  `report.html`, `findings.json`), `web-php.json`, `README.md`. Эталон
+  `snapshot-2026-12-15\` не менялся.
+- `snapshot-p0\new-report\` пересобран из `new-report-source\` текущими
+  инструментами (`report.html`, `findings.json`, `registry.*`, `report.doc`,
+  `report-editor.html`, `report.pdf`): блок — «22 из 22», остальные цифры
+  прежние — 87 проверок, 43/100, 22 `no_data`.
+- Бэклог: P1-3 и P2-4 удалены, шапка `Всего 2 пунктов: P0 — 1, P1 — 1,
+  P2 — 0`; `ЧИТАЙ.md` и `test\ai-chat\compact\01-context.txt` обновлены,
+  `test\ai-chat` пересобран (`make-test-snapshot.php`,
+  `make-compact-snapshot.php`), зеркало синхронизировано `scripts\mirror.php`.
+
+**Проверено:** `php -l` — 0 ошибок; smoke — 250/250; `make-report.php` на
+эталоне — 87 проверок, 48/100, блок «27 из 27»; на `new-report-source` —
+87 проверок, 43/100, блок «22 из 22»; `scripts\gate.bat` — exit 0 (в бэклоге
+2 пункта, smoke 250, зеркало — 29 файлов совпадают); `findings.json` полного
+прогона — `summary.coverage.no_data = 0`; `snapshot-2026-12-15\` не
+изменялся.
+
+**Не проверено:** негативные сценарии `elv-audit.php` (таймаут, `kill -9
+php-fpm`, большой архив — P0-1) и магазин `sale`/`catalog` (P1-2) остаются
+открытыми; полный прогон на стенде 04 (8080) не выполнялся — пробная
+лицензия истекла, прогон выполнен на стенде 8081; CI не перезапускался,
+коммит и push не делались; контейнеры Docker, запущенные для прогона,
+не останавливались (временный `elv-audit-full` удалён).
+
+---
+
+## 17.12.2026 — изучён разбор «КАК УБРАТЬ НЕТ ДАННЫХ»: 2 пункта в бэклог
+
+**Было:** в `D:\Анализ info\171226\КАК УБРАТЬ НЕТ ДАННЫХ\КАК УБРАТЬ НЕТ
+ДАННЫХ дипсик.txt` лежала сводка причин `no_data` и чек-лист полного среза
+(сбор без `--skip-*`, доступ к БД через `dbconn.php`/`--db-*`, веб-точка
+`elv-audit.php` для `php.*` из веб-SAPI, `check-external.php` для `http.*`,
+сбор из docroot, отчёт `make-report.php`). В бэклоге было 2 заблокированных
+пункта (P0-1, P1-2).
+
+**Сделано:**
+
+- Сверено с кодом: коллекторы для всей карты `no_data` уже реализованы
+  (`export-runtime.php`, `elv-audit.php`/`--web-php`, `check-external.php`),
+  `no_data` с причиной и `not_applicable` для магазина без модулей — штатное
+  поведение. На копии эталона текущие инструменты дают 27 `no_data`, в
+  `snapshot-p0\new-report` после добавления `db` — 22.
+- `Что доделать.txt`: добавлены 2 пункта — P1-3 «Живой полный снимок без
+  `--skip-*`: убрать необоснованные `no_data`» (прогон с `--url=` и веб-PHP;
+  критерий — `no_data` только там, где данных объективно нет; блокер —
+  истёкшая пробная лицензия на стенде 04, перезапись эталона — риск-домен) и
+  P2-4 «Блок «Как получить полный отчёт»: учесть `agents.crontab`» (сейчас
+  действие 1 не считает эту проверку: на эталоне «26 из 27» вместо «27 из
+  27», на `new-report` — 21 из 22). Счётчики шапки: `Всего 4 пунктов:
+  P0 — 1, P1 — 2, P2 — 1`; в примечании зафиксирована связь с материалом.
+- `ЧИТАЙ.md`, `test\ai-chat\compact\01-context.txt` — открыто 4 пункта,
+  добавлены описания P1-3 и P2-4; снимки `test\ai-chat` пересобраны
+  (`make-test-snapshot.php`, `make-compact-snapshot.php`).
+
+**Проверено:** `scripts\gate.bat` — exit 0, 82 проверки, 0 провалов
+(счётчики бэклога: 4 пункта — P0 1, P1 2, P2 1; smoke 249/249; счётчики
+документов и `ai-chat` совпадают; зеркало — 29 файлов совпадают); эталон
+`snapshot-2026-12-15` не изменялся.
+
+**Не проверено:** инструменты `tools\bitrix` не менялись, зеркало не
+требовало обновления; пункты 3–4 не реализовывались; живой полный снимок и
+правка счётчика блока «Как получить полный отчёт» не выполнялись; CI не
+перезапускался (коммит и push не делались).
+
+---
+
 ## 17.12.2026 — отчёт `snapshot-p0\new-report` с реальными данными БД
 
 **Было:** `snapshot-p0\new-report` строился из эталона

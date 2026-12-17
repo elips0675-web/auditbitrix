@@ -711,6 +711,25 @@ function elv_runtime_dbconn(string $docroot): array
 }
 
 /**
+ * Действующий режим агентов (cron или хиты).
+ *
+ * Если опции `main.agents_use_crontab` нет в b_option, но БД прочитана
+ * (`known_absent`), действует дефолт ядра `N`
+ * (`COption::GetOptionString('main', 'agents_use_crontab', 'N')`).
+ * null остаётся только у старого снимка, где раздел options не собирался.
+ *
+ * @param list<string> $knownAbsent
+ */
+function elv_runtime_effective_crontab(?string $value, array $knownAbsent): ?string
+{
+    if ($value !== null && $value !== '') {
+        return $value;
+    }
+
+    return in_array('main.agents_use_crontab', $knownAbsent, true) ? 'N' : null;
+}
+
+/**
  * Версия PHP того процесса, который собирает снимок.
  *
  * Версия веб-процесса известна только тогда, когда снимок собирается
@@ -1864,11 +1883,16 @@ function elv_bitrix_export_runtime(string $docroot): array
         ],
     ];
 
+    $crontab = elv_runtime_effective_crontab(
+        $found['main.agents_use_crontab'] ?? null,
+        $result['options']['known_absent']
+    );
+
     // 5. Кеш: что есть в БД; тип кеша — в bitrix/.settings.php (см. settings_php).
     $result['cache'] = [
         'optimize_css_files' => $found['main.optimize_css_files'] ?? null,
         'optimize_js_files' => $found['main.optimize_js_files'] ?? null,
-        'agents_use_crontab' => $found['main.agents_use_crontab'] ?? null,
+        'agents_use_crontab' => $crontab,
         'notes' => [
             'cache.type и session.* берутся из bitrix/.settings.php — в разделе settings_php видно, какие секции заданы',
             'композитный кеш включается настройками сайта/компонентов и в b_option не хранится',

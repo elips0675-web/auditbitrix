@@ -2293,6 +2293,13 @@ smoke_check(
     'N=' . (string)($agNCheck['status'] ?? '') . ', Y=' . (string)($agYCheck['status'] ?? '')
 );
 
+smoke_check(
+    'export-runtime: agents_use_crontab — дефолт N при known_absent, null у старого снимка, Y сохраняется',
+    elv_runtime_effective_crontab(null, ['main.agents_use_crontab']) === 'N'
+        && elv_runtime_effective_crontab(null, []) === null
+        && elv_runtime_effective_crontab('Y', ['main.agents_use_crontab']) === 'Y'
+);
+
 // 9.7. Пункт 9: блок «Как получить полный отчёт» только при no_data.
 $mkNoDataCheck = static fn(string $id, string $group): array => [
     'id' => $id,
@@ -2323,6 +2330,7 @@ foreach (['php.web_version', 'php.opcache', 'php.display_errors', 'php.session']
     $noDataChecks9[] = $mkNoDataCheck($phpNoDataId, 'Настройки PHP');
 }
 $noDataChecks9[] = $mkNoDataCheck('core.age', 'Инфраструктура');
+$noDataChecks9[] = $mkNoDataCheck('agents.crontab', 'Агенты');
 $noDataChecks9[] = $mkNoDataCheck('security.checks', 'Безопасность');
 $withNoData9 = $polishReport;
 $withNoData9['checks'] = $noDataChecks9;
@@ -2331,14 +2339,15 @@ $fullReportBlock9 = preg_match('/<div class="full-report" id="full-report">.*?<\
     ? $frM9[0]
     : '';
 smoke_check(
-    'п.9 блок «Как получить полный отчёт»: 4 действия, 26 из 27, предупреждение',
+    'п.9 блок «Как получить полный отчёт»: 4 действия, agents.crontab в действии 1, 27 из 28, предупреждение',
     $fullReportBlock9 !== ''
         && substr_count($fullReportBlock9, '<li>') === 4
-        && str_contains($fullReportBlock9, '<b>13</b> проверок')
+        && str_contains($fullReportBlock9, '<b>14</b> проверок')
         && str_contains($fullReportBlock9, '<b>8</b> проверок')
         && str_contains($fullReportBlock9, '<b>4</b> проверок')
         && str_contains($fullReportBlock9, '<b>1</b> проверок')
-        && str_contains($fullReportBlock9, '<b>26 из 27</b> проверок «нет данных»')
+        && str_contains($fullReportBlock9, '<b>27 из 28</b> проверок «нет данных»')
+        && str_contains($fullReportBlock9, 'Ещё 1')
         && str_contains($fullReportBlock9, 'оценка может снизиться')
         && str_contains($withNoDataHtml9, '.full-report{break-inside:avoid}'),
     strip_tags($fullReportBlock9)
@@ -2684,9 +2693,47 @@ smoke_check(
         && str_contains($editor14, 'localStorage.getItem')
         && str_contains($editor14, 'localStorage.setItem')
         && str_contains($editor14, 'function flatStatuses()')
-        && str_contains($editor14, "a.download = 'statuses.json'")
+        && str_contains($editor14, "downloadJson('statuses.json'")
+        && str_contains($editor14, 'a.download = name')
         && str_contains($editor14, 'navigator.clipboard')
         && str_contains($editor14, "setAttribute('data-id'")
+);
+$editorKey14 = (string)($editorData14['storeKey'] ?? '');
+$altSnapshot14 = ['docroot' => '/var/www/other-site', 'collected_at' => '2030-01-01T00:00:00+00:00'];
+$altReport14 = ['findings' => is_array($editorData14['findings'] ?? null) ? $editorData14['findings'] : [], 'snapshot' => $altSnapshot14];
+$altKey14 = elv_report_editor_store_key($altReport14, $altReport14['findings']);
+$altEditor14 = elv_report_editor_html($altReport14, [], 'cmd');
+$altJson14Ok = preg_match(
+    '/<script type="application\/json" id="editor-data">(.*?)<\/script>/s',
+    $altEditor14,
+    $altEditorM14
+) === 1;
+$altData14 = $altJson14Ok ? json_decode($altEditorM14[1], true) : null;
+$firstId14 = (string)($editorData14['findings'][0]['id'] ?? '');
+$altFirstId14 = (string)($altData14['findings'][0]['id'] ?? '');
+smoke_check(
+    'п.14 редактор: ключ черновика уникален для отчёта, даже если первая находка совпадает',
+    $editorKey14 !== '' && str_starts_with($editorKey14, 'elv-statuses-')
+        && $firstId14 !== '' && $firstId14 === $altFirstId14
+        && $altKey14 !== $editorKey14
+        && is_array($altData14)
+        && ($altData14['storeKey'] ?? null) === $altKey14
+        && str_contains($editor14, 'var STORE_KEY = DATA.storeKey')
+        && !str_contains($editor14, "var STORE_KEY = 'elv-statuses-' + ((DATA.findings[0]"),
+    'ключ ' . $editorKey14 . ' / ' . $altKey14
+);
+smoke_check(
+    'п.14 редактор: импорт statuses.json/черновика, экспорт комментариев и копирование находки',
+    str_contains($editor14, 'id="export-draft"')
+        && str_contains($editor14, 'id="import"')
+        && str_contains($editor14, 'id="io-note"')
+        && str_contains($editor14, 'function applyImport(raw)')
+        && str_contains($editor14, 'function allowedStatus(value)')
+        && str_contains($editor14, 'FileReader')
+        && str_contains($editor14, "downloadJson('editor-draft.json'")
+        && str_contains($editor14, 'comments: comments')
+        && str_contains($editor14, "setAttribute('data-copy'")
+        && str_contains($editor14, 'function findingPayload(f)')
 );
 smoke_check(
     'п.14 report.html остаётся read-only: без JS, select, input и contenteditable',

@@ -29,7 +29,7 @@
 | `03-report-core.txt` | `make-report.php`, `report/providers.php`, `report/checks-snapshot.php`, `checks-infrastructure.php`, `checks-external.php` |
 | `04-collect.txt` | `make-snapshot.php`, `export-meta.php`, `export-runtime.php` |
 | `05-external-web.txt` | `check-external.php`, `elv-audit.php`, `snapshot-report.bat`, `make-pdf.php` |
-| `06-compare-tests.txt` | `compare-reports.php`, `tests/smoke.php` |
+| `06-compare-tests.txt` | `compare-reports.php`, `tests/smoke.php`, `tests/editor-browser.mjs` |
 | `07-gate-ci.txt` | `scripts/gate.php`, `gate.bat`, `scripts/mirror.php`, `.github/workflows/gate.yml` |
 | `08-docs.txt` | `tools/bitrix/README.md`, `docs/*.md`, `templates/verify-checklist.md` |
 | `09-plans.txt` | `CHANGELOG.md`, `Что доделать.txt`, `Что сделано.txt` |
@@ -45,7 +45,7 @@
 `test\ai-chat\compact\` — те же исходники в пяти файлах (около 600 КБ) для чатов с
 лимитом вложений: `01-context.txt` (проза о проекте, состоянии и ограничениях),
 `02-report.txt` (отчёт и провайдеры), `03-snapshot-external.txt` (сборка снимка,
-метаданные, внешний контур), `04-tests-gate.txt` (дымовой тест, гейт, зеркало,
+метаданные, внешний контур), `04-tests-gate.txt` (дымовой тест, браузерная проверка редактора, гейт, зеркало,
 CI), `05-docs-plans.txt` (документация инструментов, тест-план, бэклог,
 changelog). Собирается `php scripts\make-compact-snapshot.php`; `01` пишется
 руками. Без `export-runtime.php`, веб-страницы, сравнения прогонов, PDF и данных

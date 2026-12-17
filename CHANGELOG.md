@@ -4,6 +4,74 @@
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
 
+## [0.8.3] — 2026-12-17
+
+Доделан `report-editor.html`: черновик больше не смешивается между отчётами,
+добавлены импорт `statuses.json`/черновика, экспорт комментариев и копирование
+находки в JSON для Jira; интерактивная работа проверена в реальном Chrome по
+`file://`. Дымовой тест — 252 проверок. Бэклог не изменился: P0-1 и P1-2.
+
+### Изменено
+
+- `make-report.php`: `elv_report_editor_store_key()` — ключ localStorage
+  `storeKey` из `docroot`, `collected_at` и отсортированного набора id находок
+  (SHA-256, 16 hex), встроен в `editor-data`; JS использует `DATA.storeKey`
+  вместо id первой находки; комментарии и статусы из localStorage валидируются
+  по известным id и допустимым статусам.
+- `report-editor.html`: кнопки «Скачать черновик» (`editor-draft.json`:
+  `{statuses, comments}`; `statuses.json` остаётся плоской картой для
+  `--statuses=`), «Загрузить statuses.json / черновик» (файл как плоская
+  карта или черновик; неизвестные id и недопустимые статусы пропускаются со
+  счётчиком), «Копировать» у каждой находки (JSON: `id`, `severity`,
+  `domain`, `title`, `object`, `recommendation`, `status`, `comment`);
+  общий `copyText()` с запасным `execCommand('copy')`, сообщения в `#io-note`.
+
+### Добавлено
+
+- `tests/editor-browser.mjs` — живая проверка `report-editor.html` по
+  `file://` в headless Chrome/Edge через DevTools Protocol без npm (Node.js
+  22+): 15 проверок, 0 ошибок консоли; в `scripts\gate.bat` не входит.
+- `tests/smoke.php`: +2 проверки (ключ черновика для двух отчётов с одинаковой
+  первой находкой; импорт/экспорт черновика и копирование находки), 250 → 252.
+- `docs\Тест-план.md`: строка «Редактор статусов» и команда браузерной
+  проверки; `README.md`, `AGENTS.md`, `project-context.md`, `ЧИТАЙ.md` —
+  счётчики и описание редактора; `snapshot-p0\new-report\report-editor.html`
+  пересобран; `test\ai-chat` и зеркало обновлены.
+
+## [0.8.2] — 2026-12-17
+
+Закрыты пункты P1-3 (живой полный снимок без `--skip-*`) и P2-4 (учёт
+`agents.crontab` в блоке «Как получить полный отчёт»); открытыми остались
+2 заблокированных пункта (P0-1 и P1-2). Дымовой тест — 250 проверок.
+
+### Изменено
+
+- `make-report.php`: `agents.crontab` отнесён к действию 1 блока «Как
+  получить полный отчёт»; на эталоне — 27 из 27 (было 26 из 27), на
+  `snapshot-p0\new-report` — 22 из 22.
+- `export-runtime.php`: `elv_runtime_effective_crontab()` — при отсутствии
+  `main.agents_use_crontab` в `b_option` действует дефолт ядра `N`
+  (`COption::GetOptionString('main', 'agents_use_crontab', 'N')`), `null`
+  остаётся только у снимка без раздела `options`.
+- `tests/smoke.php`: проверка хелпера и обновлённая фикстура блока; 250
+  проверок (было 249).
+
+### Добавлено
+
+- `snapshot-full-2026-12-17\` — доказательства живого полного прогона на
+  стенде 8081 (Битрикс 26.1200.0): 88 проверок, 21/100, `no_data` 0,
+  `not_checked` 5, `not_applicable` 3; веб-прогон `elv-audit.php` —
+  `runner: spawn`, `php.*` из `apache2handler`; `site-full.tar.gz`, `web-run\`,
+  `web-php.json`, `README.md`.
+- `snapshot-p0\new-report\` пересобран текущими инструментами: блок — 22 из 22.
+
+### Документация
+
+- Счётчики 249→250 (`AGENTS.md`, `project-context.md`, `docs/Тест-план.md`,
+  `templates/verify-checklist.md`, `tools/bitrix/README.md`, `ЧИТАЙ.md`,
+  `compact/01-context.txt`), бэклог — 2 пункта (P0-1, P1-2), снимки
+  `test/ai-chat`, зеркало.
+
 ## [0.8.1] — 2026-12-17
 
 Пункты 3–4 бэклога по Lighthouse: лабораторный замер скорости без влияния на

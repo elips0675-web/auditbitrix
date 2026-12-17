@@ -1,0 +1,70 @@
+{
+    "format": "elv-bitrix-snapshot/1",
+    "collected_at": "2026-12-17T11:33:06+00:00",
+    "docroot": "/var/www/html",
+    "db_schema": "mysqldump",
+    "counts": {
+        "modules": 26,
+        "iblocks": 9,
+        "properties": 74,
+        "highload_blocks": 0,
+        "sites": 1,
+        "templates": 3,
+        "agents": 44,
+        "agents_active": 44,
+        "events": 352,
+        "options": 9,
+        "security_ok": 11,
+        "security_total": 20,
+        "db_tables": 457,
+        "db_views": 0
+    },
+    "files": 136,
+    "code_bytes": 1767596,
+    "bitrix_version": "26.1200.0",
+    "php_version": "8.3.36",
+    "runtime": {
+        "agents": 44,
+        "agents_active": 44,
+        "events": 352,
+        "options": 9,
+        "active_template": "nlb_bootstrap",
+        "security_ok": 11,
+        "security_total": 20,
+        "admin_policy_level": "low",
+        "robots": true,
+        "sitemap_files": 0,
+        "htaccess_root": true,
+        "htaccess_upload": true,
+        "settings_php_sections": [
+            "cache_flags",
+            "cookies",
+            "exception_handling",
+            "connections",
+            "crypto",
+            "messenger"
+        ]
+    },
+    "external": {
+        "url": "http://127.0.0.1/",
+        "scheme": "http",
+        "tls_days_left": null,
+        "paths_checked": 12,
+        "paths_open": 0,
+        "ttfb_ms": 2080
+    },
+    "tree_entries": 136,
+    "warnings": [],
+    "report": {
+        "format": "elv-bitrix-findings/1",
+        "html": "report.html",
+        "findings": "data/findings.json",
+        "score": 21,
+        "critical": 0,
+        "warning": 14,
+        "info": 9,
+        "checks": 88,
+        "checks_ok": 55
+    },
+    "ai_summary": "Сайт на 1С-Битрикс 26.1200.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 136, таблиц БД 457. Оценка 21/100: критично 0, внимание 14, к сведению 9. Покрытие: проверено 80 из 88 проверок, нет данных 0, не проверялось 5.\n\nГлавные находки (5 из 14): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
+}

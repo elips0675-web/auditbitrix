@@ -135,6 +135,7 @@ $groups = [
         'files' => [
             'tools/bitrix/compare-reports.php',
             'tools/bitrix/tests/smoke.php',
+            'tools/bitrix/tests/editor-browser.mjs',
         ],
     ],
     [

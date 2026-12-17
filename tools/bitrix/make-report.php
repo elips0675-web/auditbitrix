@@ -1319,6 +1319,36 @@ function elv_report_rebuild_command(string $snapshotDir): string
 }
 
 /**
+ * Ключ черновика report-editor.html в localStorage. Одинаков для одного и
+ * того же снимка с тем же набором находок и разный у разных отчётов, даже
+ * если первая находка у них совпадает.
+ *
+ * @param array<string,mixed> $report
+ * @param list<array<string,mixed>> $findings
+ */
+function elv_report_editor_store_key(array $report, array $findings): string
+{
+    $ids = [];
+    foreach ($findings as $finding) {
+        $id = (string)($finding['id'] ?? '');
+        if ($id !== '') {
+            $ids[] = $id;
+        }
+    }
+    sort($ids);
+    $snapshot = is_array($report['snapshot'] ?? null) ? $report['snapshot'] : [];
+    $identity = [
+        'docroot' => (string)($snapshot['docroot'] ?? ''),
+        'collected_at' => (string)($snapshot['collected_at'] ?? ''),
+        'ids' => $ids,
+    ];
+    $json = json_encode($identity, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $hash = hash('sha256', is_string($json) ? $json : implode('|', $ids));
+
+    return 'elv-statuses-' . substr($hash, 0, 16);
+}
+
+/**
  * report-editor.html — компаньон для правки статусов вне аудит-артефакта.
  * Самостоятельный файл с инлайн-CSS/JS, работает по file://; JSON встроен.
  *
@@ -1347,6 +1377,7 @@ function elv_report_editor_html(array $report, array $statuses, string $command)
         // плоский объект id → статус.
         'statuses' => (object)$statuses,
         'statusLabels' => elv_report_registry_statuses(),
+        'storeKey' => elv_report_editor_store_key($report, $findings),
         'command' => $command,
     ];
     $json = json_encode(
@@ -1355,7 +1386,7 @@ function elv_report_editor_html(array $report, array $statuses, string $command)
         | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
     );
     if ($json === false) {
-        $json = '{"findings":[],"statuses":{},"statusLabels":{},"command":""}';
+        $json = '{"findings":[],"statuses":{},"statusLabels":{},"storeKey":"elv-statuses-x","command":""}';
     }
 
     $css = <<<'CSS'
@@ -1374,8 +1405,10 @@ select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);
 input[type=text]{min-width:180px}
 .sev-critical{color:#b42318;font-weight:600}.sev-warning{color:#b54708;font-weight:600}.sev-info{color:#475467}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
-button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font:14px/1.4 inherit;cursor:pointer}
+button,label.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font:14px/1.4 inherit;cursor:pointer}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.mini{padding:4px 8px;font-size:12px}
+label.btn input{display:none}
 pre{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:12px/1.45 Consolas,Menlo,monospace}
 .ok{color:#1c7c46}
 CSS;
@@ -1383,18 +1416,29 @@ CSS;
     $js = <<<'JS'
 (function () {
   var DATA = JSON.parse(document.getElementById('editor-data').textContent);
-  var STORE_KEY = 'elv-statuses-' + ((DATA.findings[0] && DATA.findings[0].id) || 'x');
+  var STORE_KEY = DATA.storeKey || ('elv-statuses-' + ((DATA.findings[0] && DATA.findings[0].id) || 'x'));
+  var STATUSES = ['open', 'fixed', 'accepted'];
   var state = {};
   var comments = {};
+  var known = {};
+  var rows = {};
+  var note = document.getElementById('io-note');
+  function setNote(text) { if (note) { note.textContent = text || ''; } }
+  function allowedStatus(value) { return STATUSES.indexOf(value) !== -1; }
   Object.keys(DATA.statuses || {}).forEach(function (id) { state[id] = DATA.statuses[id]; });
+  DATA.findings.forEach(function (f) { known[f.id] = true; });
   try {
     var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
       if (saved.statuses && typeof saved.statuses === 'object') {
-        Object.keys(saved.statuses).forEach(function (id) { state[id] = saved.statuses[id]; });
+        Object.keys(saved.statuses).forEach(function (id) {
+          if (known[id] && allowedStatus(saved.statuses[id])) { state[id] = saved.statuses[id]; }
+        });
       }
       if (saved.comments && typeof saved.comments === 'object') {
-        Object.keys(saved.comments).forEach(function (id) { comments[id] = saved.comments[id]; });
+        Object.keys(saved.comments).forEach(function (id) {
+          if (known[id] && typeof saved.comments[id] === 'string') { comments[id] = saved.comments[id]; }
+        });
       }
     }
   } catch (e) {}
@@ -1409,11 +1453,61 @@ CSS;
   function updatePreview() {
     document.getElementById('preview').textContent = JSON.stringify(flatStatuses(), null, 2);
   }
+  function syncControls() {
+    DATA.findings.forEach(function (f) {
+      var row = rows[f.id];
+      if (!row) { return; }
+      row.select.value = allowedStatus(state[f.id]) ? state[f.id] : 'open';
+      row.input.value = comments[f.id] || '';
+    });
+  }
+  function downloadJson(name, text) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function copyText(text, ok, fail) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var copied = false;
+      try { copied = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      if (copied) { ok(); } else if (fail) { fail(); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else {
+      fallback();
+    }
+  }
+  function findingPayload(f) {
+    return {
+      id: f.id,
+      severity: f.severity,
+      domain: f.domain,
+      title: f.title,
+      object: f.object,
+      recommendation: f.recommendation,
+      status: state[f.id] || 'open',
+      comment: comments[f.id] || ''
+    };
+  }
   var tbody = document.querySelector('#tbl tbody');
   if (!DATA.findings.length) {
     var empty = document.createElement('tr');
     var emptyCell = document.createElement('td');
-    emptyCell.colSpan = 5;
+    emptyCell.colSpan = 6;
     emptyCell.textContent = 'Находок нет: все проверки в норме.';
     empty.appendChild(emptyCell);
     tbody.appendChild(empty);
@@ -1443,13 +1537,13 @@ CSS;
     var tdStatus = document.createElement('td');
     var select = document.createElement('select');
     select.setAttribute('data-id', f.id);
-    ['open', 'fixed', 'accepted'].forEach(function (st) {
+    STATUSES.forEach(function (st) {
       var opt = document.createElement('option');
       opt.value = st;
       opt.textContent = (DATA.statusLabels && DATA.statusLabels[st]) || st;
       select.appendChild(opt);
     });
-    select.value = state[f.id] || 'open';
+    select.value = allowedStatus(state[f.id]) ? state[f.id] : 'open';
     select.addEventListener('change', function () {
       state[f.id] = select.value;
       saveDraft();
@@ -1461,7 +1555,7 @@ CSS;
     var input = document.createElement('input');
     input.type = 'text';
     input.setAttribute('data-id', f.id);
-    input.placeholder = 'Комментарий (только черновик)';
+    input.placeholder = 'Комментарий (черновик)';
     input.value = comments[f.id] || '';
     input.addEventListener('input', function () {
       comments[f.id] = input.value;
@@ -1469,18 +1563,95 @@ CSS;
     });
     tdComment.appendChild(input);
     tr.appendChild(tdComment);
+    var tdCopy = document.createElement('td');
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'mini';
+    copyBtn.setAttribute('data-copy', f.id);
+    copyBtn.textContent = 'Копировать';
+    copyBtn.addEventListener('click', function () {
+      copyText(JSON.stringify(findingPayload(f), null, 2), function () {
+        copyBtn.textContent = 'Скопировано';
+        setNote('Находка ' + f.id + ' скопирована в буфер (JSON)');
+        setTimeout(function () { copyBtn.textContent = 'Копировать'; }, 1500);
+      }, function () {
+        setNote('Не удалось скопировать находку ' + f.id + ': буфер обмена недоступен');
+      });
+    });
+    tdCopy.appendChild(copyBtn);
+    tr.appendChild(tdCopy);
     tbody.appendChild(tr);
+    rows[f.id] = { select: select, input: input };
   });
   updatePreview();
   document.getElementById('export').addEventListener('click', function () {
-    var blob = new Blob([JSON.stringify(flatStatuses(), null, 2) + '\n'], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'statuses.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    downloadJson('statuses.json', JSON.stringify(flatStatuses(), null, 2) + '\n');
+  });
+  document.getElementById('export-draft').addEventListener('click', function () {
+    downloadJson('editor-draft.json', JSON.stringify({ statuses: flatStatuses(), comments: comments }, null, 2) + '\n');
+  });
+  function applyImport(raw) {
+    var parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      setNote('Не удалось прочитать JSON: ' + e.message);
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      setNote('Ожидается объект id → статус или черновик редактора');
+      return;
+    }
+    var importedStatuses = {};
+    var importedComments = {};
+    if (parsed.statuses && typeof parsed.statuses === 'object' && !Array.isArray(parsed.statuses)) {
+      importedStatuses = parsed.statuses;
+      if (parsed.comments && typeof parsed.comments === 'object' && !Array.isArray(parsed.comments)) {
+        importedComments = parsed.comments;
+      }
+    } else {
+      importedStatuses = parsed;
+    }
+    var applied = 0;
+    var commentApplied = 0;
+    var skipped = 0;
+    Object.keys(importedStatuses).forEach(function (id) {
+      if (!known[id] || !allowedStatus(importedStatuses[id])) {
+        skipped++;
+        return;
+      }
+      state[id] = importedStatuses[id];
+      applied++;
+    });
+    Object.keys(importedComments).forEach(function (id) {
+      if (!known[id] || typeof importedComments[id] !== 'string') {
+        skipped++;
+        return;
+      }
+      comments[id] = importedComments[id];
+      commentApplied++;
+    });
+    syncControls();
+    saveDraft();
+    updatePreview();
+    setNote('Загружено статусов: ' + applied
+      + (commentApplied ? ', комментариев: ' + commentApplied : '')
+      + (skipped ? ', пропущено: ' + skipped : ''));
+  }
+  var importInput = document.getElementById('import');
+  importInput.addEventListener('change', function () {
+    var file = importInput.files && importInput.files[0];
+    if (!file) { return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      applyImport(String(reader.result || ''));
+      importInput.value = '';
+    };
+    reader.onerror = function () {
+      setNote('Не удалось прочитать файл');
+      importInput.value = '';
+    };
+    reader.readAsText(file);
   });
   document.getElementById('reset').addEventListener('click', function () {
     try { localStorage.removeItem(STORE_KEY); } catch (e) {}
@@ -1488,21 +1659,11 @@ CSS;
   });
   document.getElementById('copy-command').addEventListener('click', function () {
     var text = DATA.command || '';
-    var note = document.getElementById('copy-note');
-    function done() { if (note) { note.textContent = 'Команда скопирована'; } }
-    function fallback() {
-      var ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) {}
-      ta.remove();
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, fallback);
-    } else {
-      fallback();
-    }
+    copyText(text, function () {
+      setNote('Команда скопирована');
+    }, function () {
+      setNote('Не удалось скопировать команду: буфер обмена недоступен');
+    });
   });
 })();
 JS;
@@ -1517,13 +1678,17 @@ JS;
     $out[] = '<h1>Редактор статусов находок</h1>';
     $out[] = '<div class="card"><p class="formula">Этот файл — рабочий компаньон отчёта: сам <code>report.html</code> остаётся неизменяемым аудит-артефактом без JS. '
         . 'Выберите статус каждой находки и скачайте <code>statuses.json</code> (плоская карта <code>id → open|fixed|accepted</code>), '
-        . 'затем передайте его в <code>make-report.php --statuses=</code>. Комментарии хранятся только в черновике localStorage и в <code>statuses.json</code> не попадают.</p>';
+        . 'затем передайте его в <code>make-report.php --statuses=</code>. Черновик с комментариями хранится в localStorage этого отчёта; '
+        . 'кнопка «Скачать черновик» сохраняет его в <code>editor-draft.json</code> (в <code>statuses.json</code> комментарии не попадают). '
+        . 'Загрузить можно как <code>statuses.json</code>, так и <code>editor-draft.json</code>: известные id и допустимые статусы применяются, остальные пропускаются.</p>';
     $out[] = '<p class="formula">Команда пересборки: <code id="command">' . $h($command) . '</code></p>';
     $out[] = '<div class="toolbar"><button type="button" class="primary" id="export">Скачать statuses.json</button>'
+        . '<button type="button" id="export-draft">Скачать черновик</button>'
+        . '<label class="btn">Загрузить statuses.json / черновик<input type="file" id="import" accept=".json,application/json"></label>'
         . '<button type="button" id="copy-command">Скопировать команду</button>'
         . '<button type="button" id="reset">Сбросить черновик</button>'
-        . '<span class="formula ok" id="copy-note"></span></div></div>';
-    $out[] = '<div class="card"><table id="tbl"><thead><tr><th>ID</th><th>Критичность</th><th>Находка</th><th>Статус</th><th>Комментарий</th></tr></thead><tbody></tbody></table></div>';
+        . '<span class="formula ok" id="io-note"></span></div></div>';
+    $out[] = '<div class="card"><table id="tbl"><thead><tr><th>ID</th><th>Критичность</th><th>Находка</th><th>Статус</th><th>Комментарий</th><th>Jira</th></tr></thead><tbody></tbody></table></div>';
     $out[] = '<div class="card"><h2>statuses.json</h2><p class="formula">Предпросмотр файла, который скачается кнопкой выше:</p><pre id="preview"></pre></div>';
     $out[] = '<script type="application/json" id="editor-data">' . $json . '</script>';
     $out[] = '<script>' . "\n" . $js . "\n" . '</script>';
@@ -2185,7 +2350,7 @@ CSS;
     if ($noDataChecks !== []) {
         $fullActions = [
             1 => [
-                'label' => 'Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes)',
+                'label' => 'Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes, agents.crontab)',
                 'count' => 0,
             ],
             2 => [
@@ -2211,7 +2376,7 @@ CSS;
             } elseif ($cid === 'core.age') {
                 $action = 4;
             } elseif (str_starts_with($cid, 'tree.') || str_starts_with($cid, 'code.')
-                || str_starts_with($cid, 'db.') || $cid === 'core.hashes') {
+                || str_starts_with($cid, 'db.') || in_array($cid, ['core.hashes', 'agents.crontab'], true)) {
                 $action = 1;
             }
             if ($action > 0) {

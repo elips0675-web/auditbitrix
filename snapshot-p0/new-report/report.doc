@@ -164,7 +164,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <header class="page-head">
 <p class="eyebrow">Снимок проекта · срез конфигурации и карта проекта</p>
 <h1>Срез конфигурации сайта на 1С-Битрикс</h1>
-<p class="lede">/var/www/html · сформировано 17.12.2026 09:35 UTC</p>
+<p class="lede">/var/www/html · сформировано 17.12.2026 11:52 UTC</p>
 <ul class="chips">
 <li>Ядро: 26.150.0</li>
 <li>PHP: 8.3.36</li>
@@ -207,12 +207,12 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </ol></div>
 <div class="full-report" id="full-report"><h3>Как получить полный отчёт</h3>
 <p class="formula">Проверок «нет данных»: 22. Часть из них закрывают действия ниже:</p><ol>
-<li>Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes) — <b>8</b> проверок</li>
+<li>Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes, agents.crontab) — <b>9</b> проверок</li>
 <li>Запустить сборку с <code>--url=</code> или <code>check-external.php --url=…</code> (внешний контур) — <b>8</b> проверок</li>
 <li>Собрать PHP-настройки из веб-процесса через <code>elv-audit.php</code> — <b>4</b> проверок</li>
 <li>Разобраться с датой сборки ядра (<code>SM_VERSION_DATE</code>) — <b>1</b> проверок</li>
 </ol>
-<p class="formula">Эти действия закрывают <b>21 из 22</b> проверок «нет данных». Ещё 1 — причина видна в разделе «Что проверялось».</p>
+<p class="formula">Эти действия закрывают <b>22 из 22</b> проверок «нет данных».</p>
 <p class="warn-note"><b>Важно:</b> статусы проверок не меняются, а после пересборки оценка может снизиться: сейчас <code>no_data</code> не штрафует, а новые находки — штрафуют.</p></div>
 <p class="formula">Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного. no_data и not_checked штраф не дают, поэтому оценку смотрите вместе с покрытием: сколько проверок реально выполнено.</p>
 <h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th><th>В норме</th><th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Покрытие</th><th>Балл</th></tr></thead><tbody>
@@ -651,7 +651,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 Ничего не исправлялось и не записывалось в базу сайта.</p>
 <p>data/findings.json — те же проверки и находки для машинной обработки.</p>
 <p class="formula">💡 Нужен список задач для подрядчика? Сформируйте реестр работ: <code>php make-report.php --snapshot=... --registry-csv=tasks.csv --registry-md=tasks.md</code></p>
-<p class="downloads"><b>Файлы отчёта:</b> <a href="report.doc" download>report.doc</a> · <a href="report.pdf">report.pdf</a> · <a href="findings.json" download>findings.json</a> · <a href="report-editor.html">редактор статусов</a></p>
+<p class="downloads"><b>Файлы отчёта:</b> <a href="report.doc" download>report.doc</a> · <a href="findings.json" download>findings.json</a> · <a href="report-editor.html">редактор статусов</a></p>
 <details class="legend glossary" id="glossary" open><summary>Глоссарий терминов</summary><dl>
 <dt>TTFB</dt><dd>время до первого байта ответа сервера: сколько ждал посетитель, пока страница начала приходить.</dd>
 <dt>CSP</dt><dd>Content-Security-Policy: заголовок, ограничивающий источники скриптов, стилей и кадров.</dd>

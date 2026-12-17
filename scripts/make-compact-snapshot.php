@@ -114,6 +114,7 @@ $groups = [
         'title' => 'Дымовой тест, гейт, зеркало и CI',
         'files' => [
             'tools/bitrix/tests/smoke.php',
+            'tools/bitrix/tests/editor-browser.mjs',
             'scripts/gate.php',
             'scripts/mirror.php',
             '.github/workflows/gate.yml',
