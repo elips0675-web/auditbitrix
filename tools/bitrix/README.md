@@ -5,7 +5,7 @@ updated: 2026-12-16
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
 artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — 87 проверок, 47/100, 36 в норме (покрытие 55 из 87); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 170 проверок smoke
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — 87 проверок, 47/100, 36 в норме (покрытие 55 из 87); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 185 проверок smoke
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -382,6 +382,18 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 она не выполнена. Настройка, которой нет в БД, показывает значение из умолчаний,
 а не пустоту.
 
+Статусы в `report.html` различаются не только цветом: у каждого своя иконка,
+подпись и класс (`td.st.ok/fail/critical/info/nodata/notchk/na`), а легенда из
+семи строк печатается вместе с отчётом. В сводке — полоса покрытия и разбивка
+по статусам, ниже топ-3 «что чинить первым»; после сводки — легенда, «Что уже
+сделано хорошо» (до 7 значимых `pass`) и план работ по трудозатратам
+(«Быстрые победы», «Средне», «Требует разработчика/DevOps»). У каждой находки
+бейджи `severity` и `effort`, а последствие (`effect`) вынесено в блок «Риск»
+по критичности. В таблице доменов — иконки и полосы покрытия; в подвале —
+команда выгрузки реестра и сворачиваемый глоссарий из 13 терминов. Всё это
+инлайн-CSS без JS и CDN; `@media print` сохраняет смысл в ч/б (рамки, иконки,
+полосу критичности), убирая заливку.
+
 У каждой находки в `findings.json` и в HTML есть карточка для ручной работы:
 
 | Поле | Что внутри |
@@ -629,7 +641,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 php tools/bitrix/tests/smoke.php
 ```
 
-170 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+185 проверок: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -684,7 +696,12 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
 `tree.world_writable`/`tree.dumps`/`tree.cache_size`/`tree.disk_free`,
 `php.opcache`/`php.display_errors`/`php.session`, `core.hashes`,
 `http.static`/`http.seo`/`http.sitemap`, покрытие и баллы доменов,
-`ai_summary`. Код выхода `0` — всё прошло.
+`ai_summary`; визуальный слой `report.html` — 7 статусов с иконками и
+классами, самодостаточность без `<script>`/`<link>`/`@import`, легенда из 7
+строк, CSS иконок и печати, `no_data`/`not_checked` не «норма», покрытие и
+топ-3, группы `effort` и «Быстрые победы», «Что уже сделано хорошо», блок
+риска на каждой находке, иконки и полосы доменов, команда реестра и глоссарий
+≥12 терминов, порядок разделов. Код выхода `0` — всё прошло.
 
 ## Проверка в CI
 

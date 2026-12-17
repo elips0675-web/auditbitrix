@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — компактный срез для AI-анализа
 
-Срез: 16.12.2026. Коммит: `d88e307`.
+Срез: 17.12.2026. Коммит: `4b960f8`.
 Репозиторий: https://github.com/elips0675-web/auditbitrix
 
 Это компактная версия снимка `test/ai-chat`: те же исходники в пяти файлах для
@@ -62,7 +62,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 | `01-context.txt` | этот обзор: факты, состояние, ограничения, вопросы |
 | `02-report.txt` | `make-report.php` (оркестратор отчёта), `report/providers.php` и все `checks-*.php` (15 доменов) |
 | `03-snapshot-external.txt` | `make-snapshot.php` (оркестратор снимка), `export-meta.php` (метаданные), `check-external.php` (TLS, редирект, заголовки, служебные пути, TTFB, статика, SEO, sitemap) |
-| `04-tests-gate.txt` | `tests/smoke.php` (170 проверок), `scripts/gate.php` (счётчики документов, `pack-web`, отчёт), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml` |
+| `04-tests-gate.txt` | `tests/smoke.php` (185 проверок), `scripts/gate.php` (счётчики документов, `pack-web`, отчёт и его визуальный слой), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml` |
 | `05-docs-plans.txt` | `tools/bitrix/README.md`, `docs/Тест-план.md`, `Что доделать.txt`, `CHANGELOG.md` |
 
 В компакт не входят (есть в полном снимке):
@@ -78,7 +78,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 - данные эталонного снимка (`snapshot-2026-12-15`, 143 файла) и `snapshot-p0`
   (1447 файлов): код Битрикса, DDL на 300 КБ, `runtime.json`, архивы.
 
-## Состояние на 16.12.2026 (факты)
+## Состояние на 17.12.2026 (факты)
 
 - Эталонный снимок стенда 04 на диске: **73 проверки, 47/100, 0 критичных**
   (файлы не перезаписывались — пересборка только с подтверждением владельца).
@@ -87,6 +87,15 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   `not_applicable` 1), 15 доменов, `ai_summary` заполнен. Оценка —
   `100 − 15×критичных − 5×внимание − 1×к сведению`, не ниже 0; это сводка
   найденного, а не рейтинг сайта.
+- `report.html` (визуальный слой 17.12.2026): 7 статусов с иконками,
+  подписями и классами (`td.st.ok/fail/critical/info/nodata/notchk/na`) и
+  легенда из 7 строк; в сводке — полоса покрытия, разбивка по статусам и
+  топ-3 «что чинить первым»; после сводки — «Что уже сделано хорошо» (до 7
+  значимых `pass`) и план работ по `effort` («Быстрые победы», «Средне»,
+  «Требует разработчика/DevOps»); у находок бейджи `severity`+`effort` и
+  блок «Риск» по критичности; у 15 доменов иконки и полосы покрытия; в
+  подвале команда `--registry-csv` и глоссарий из 13 терминов. Без JS, CDN
+  и внешних стилей; `@media print` сохраняет смысл в ч/б.
 - Ручной чек-лист: 18 пунктов по четырём слоям, статусы «вручную» и
   «не проверялось», место проверки и норма. Печатается в отчёте и лежит в
   `findings.json` (`manual`).
@@ -112,7 +121,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 - Зеркало: `tools\bitrix` повторяется в `D:\info-main\00-Общее\tools\bitrix`,
   27 файлов, гейт сверяет SHA-256; обратной синхронизации нет.
 - CI: `.github/workflows/gate.yml` — матрица PHP 8.0/8.1/8.3/8.4 (`php -l`,
-  smoke 170, гейт с `--no-mirror`, без зеркала 68 проверок), задачи `tls-live`
+  smoke 185, гейт с `--no-mirror`, без зеркала 77 проверок), задачи `tls-live`
   (живой TLS на `openssl s_server`, самоподписанный сертификат на 5 дней) и
   `web-linux` (Ubuntu, `pack-web.php`, `php -S`, 404 на прямой вызов
   инструментов, вход с CSRF, снимок с skip-флагами, `meta.state=done`,
@@ -169,7 +178,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   проверяет полноту набора и пишет `runner` (`spawn`/`inline`) в `meta.json`.
 - **Гейт.** После правки — `php -l`, копирование изменённых инструментов в
   зеркало `php scripts\mirror.php`, перед закрытием пункта — `scripts\gate.bat`
-  с кодом 0 (сверяет smoke 170, отчёт 87/47, пункты бэклога, счётчики
+  с кодом 0 (сверяет smoke 185, отчёт 87/47, пункты бэклога, счётчики
   документов, `pack-web`, `ai_summary`).
 
 ## Ограничения и чувствительные места

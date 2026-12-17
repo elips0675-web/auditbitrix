@@ -1,6 +1,6 @@
 # Гейт, зеркало и CI
 
-Срез: 16.12.2026. Коммит: `0a8addb`.
+Срез: 17.12.2026. Коммит: `4b960f8`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -295,6 +295,88 @@ if ($options['report']) {
                 'отчёт: ai_summary заполнен',
                 is_array($data) && trim((string) ($data['ai_summary'] ?? '')) !== '',
                 'в findings.json нет ai_summary'
+            );
+            $htmlText = is_file($html) ? (string) file_get_contents($html) : '';
+            $findingTotal = is_array($data['findings'] ?? null) ? count($data['findings']) : 0;
+            gate_check(
+                'отчёт: без JS и внешних стилей',
+                $htmlText !== ''
+                    && preg_match('/<\s*(script|link)\b/i', $htmlText) === 0
+                    && !str_contains($htmlText, '@import')
+            );
+            gate_check(
+                'отчёт: легенда из 7 статусов',
+                preg_match('/<details class="legend" open>.*?<\/details>/s', $htmlText, $legendM)
+                    && substr_count($legendM[0], '<li>') === 7
+                    && substr_count($legendM[0], 'class="badge') === 7,
+                'строк ' . (isset($legendM[0]) ? substr_count($legendM[0], '<li>') : 0)
+            );
+            $checksSection = preg_match('/<section id="checks">.*?<\/section>/s', $htmlText, $checksM)
+                ? $checksM[0]
+                : '';
+            gate_check(
+                'отчёт: no_data и not_checked — свои классы, не «норма»',
+                $checksSection !== ''
+                    && str_contains($checksSection, '<td class="st nodata">нет данных</td>')
+                    && str_contains($checksSection, '<td class="st notchk">не проверялось</td>')
+                    && !str_contains($checksSection, 'st skip')
+                    && preg_match('/<td class="st ok">(?:нет данных|не проверялось)/u', $checksSection) === 0,
+                'nodata ' . substr_count($checksSection, 'class="st nodata"')
+                    . ', notchk ' . substr_count($checksSection, 'class="st notchk"')
+            );
+            $quickCount = preg_match('/<section id="action-plan">.*?Быстрые победы.*?<ul>(.*?)<\/ul>/s', $htmlText, $quickM)
+                ? substr_count($quickM[1], '<li>')
+                : 0;
+            gate_check(
+                'отчёт: «Быстрые победы» — ≥3 находки',
+                $quickCount >= 3,
+                'быстрых ' . $quickCount
+            );
+            $positivesCount = preg_match('/<section id="positives".*?<\/section>/s', $htmlText, $posM)
+                ? substr_count($posM[0], '<li>')
+                : 0;
+            gate_check(
+                'отчёт: «Что уже сделано хорошо» — 5–7 pass',
+                $positivesCount >= 5 && $positivesCount <= 7
+                    && !str_contains($posM[0] ?? '', 'нет данных'),
+                'показано ' . $positivesCount
+            );
+            gate_check(
+                'отчёт: блок риска на каждой находке — ' . $findingTotal,
+                $findingTotal > 0
+                    && substr_count($htmlText, 'class="risk-callout sev-') === $findingTotal,
+                'блоков ' . substr_count($htmlText, 'class="risk-callout')
+            );
+            $domainRows = is_array($data['domains'] ?? null) ? count($data['domains']) : 0;
+            $domainIcons = preg_match_all('/<td><span class="dom-ico">.*?<\/span>/u', $htmlText);
+            gate_check(
+                'отчёт: иконки и полосы покрытия — ' . $domainRows . ' доменов',
+                $domainRows === 15
+                    && $domainIcons === 15
+                    && substr_count($htmlText, 'class="bar dom-bar"') === 15,
+                'иконок ' . $domainIcons . ', полос ' . substr_count($htmlText, 'class="bar dom-bar"')
+            );
+            gate_check(
+                'отчёт: покрытие и топ-3 в сводке',
+                str_contains($htmlText, 'class="cov" id="coverage"')
+                    && preg_match_all('/class="d-(?:crit|warn|info|ok|nodata|notchk|na)"/', $htmlText) === 7
+                    && preg_match('/<div class="top3">(.*?)<\/div>/s', $htmlText, $topM)
+                    && substr_count($topM[1], '<li>') === 3,
+                'статусов ' . preg_match_all('/class="d-(?:crit|warn|info|ok|nodata|notchk|na)"/', $htmlText)
+                    . ', в топе ' . (isset($topM[1]) ? substr_count($topM[1], '<li>') : 0)
+            );
+            $glossaryCount = preg_match(
+                '/<details class="legend glossary" id="glossary" open>.*?<\/details>/s',
+                $htmlText,
+                $glossaryM
+            ) ? substr_count($glossaryM[0], '<dt>') : 0;
+            $footerHtml = preg_match('/<footer>.*?<\/footer>/s', $htmlText, $footerM) ? $footerM[0] : '';
+            gate_check(
+                'отчёт: подвал — команда реестра и глоссарий ≥12 терминов',
+                $glossaryCount >= 12
+                    && str_contains($footerHtml, '--snapshot=... --registry-csv=tasks.csv --registry-md=tasks.md')
+                    && str_contains($footerHtml, 'id="glossary"'),
+                'терминов ' . $glossaryCount
             );
         }
         gate_rm($tmp);

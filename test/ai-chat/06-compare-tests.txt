@@ -1,6 +1,6 @@
 # Сравнение прогонов и дымовой тест
 
-Срез: 16.12.2026. Коммит: `0a8addb`.
+Срез: 17.12.2026. Коммит: `4b960f8`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -2045,6 +2045,185 @@ smoke_check('ручной чек-лист: статусы manual и not_checked'
 $findings = is_array($findings ?? null) ? $findings : [];
 $manualInReport = is_array($findings['manual']['items'] ?? null) ? $findings['manual']['items'] : [];
 smoke_check('отчёт: ручной чек-лист в findings.json', count($manualInReport) === count($manualItems), 'в отчёте ' . count($manualInReport));
+
+// 5b. Визуальный слой report.html: статусы, легенда, сводка, план, домены, подвал.
+$snapshotHtml = is_file($snapshotDir . '/report.html')
+    ? (string)file_get_contents($snapshotDir . '/report.html')
+    : '';
+$checkHtml = elv_report_render_html($checkReport);
+$statusMeta = elv_report_status_meta();
+smoke_check(
+    'отчёт-вид: 7 статусов с иконками, подписями и классами',
+    count($statusMeta) === 7
+        && array_keys($statusMeta) === ['pass', 'warning', 'critical', 'info', 'no_data', 'not_checked', 'not_applicable']
+        && count(array_unique(array_column($statusMeta, 'icon'))) === 7
+        && count(array_unique(array_column($statusMeta, 'label'))) === 7
+        && ($statusMeta['no_data']['class'] ?? '') !== 'ok'
+        && ($statusMeta['not_checked']['class'] ?? '') !== 'ok'
+        && ($statusMeta['no_data']['label'] ?? '') !== 'норма'
+        && ($statusMeta['not_checked']['label'] ?? '') !== 'норма',
+    json_encode($statusMeta, JSON_UNESCAPED_UNICODE)
+);
+smoke_check(
+    'отчёт-вид: самодостаточность — без <script> и внешних <link>',
+    $snapshotHtml !== ''
+        && !preg_match('/<\s*(script|link)\b/i', $snapshotHtml)
+        && !str_contains($snapshotHtml, '@import')
+        && str_contains($snapshotHtml, '<style>')
+        && !preg_match('/<\s*(script|link)\b/i', $checkHtml),
+    'snapshot ' . strlen($snapshotHtml) . ' байт, карточка ' . strlen($checkHtml) . ' байт'
+);
+$legendHtml = preg_match('/<details class="legend" open>.*?<\/details>/s', $snapshotHtml, $legendM)
+    ? $legendM[0]
+    : '';
+$legendBadges = true;
+foreach (['sev-critical', 'sev-warning', 'sev-info', 'st-pass', 'st-no_data', 'st-not_checked', 'st-not_applicable'] as $badgeClass) {
+    if (!str_contains($snapshotHtml, 'class="badge ' . $badgeClass . '"')) {
+        $legendBadges = false;
+    }
+}
+smoke_check(
+    'отчёт-вид: легенда из 7 строк и 7 статусов',
+    $legendHtml !== '' && substr_count($legendHtml, '<li>') === 7
+        && substr_count($legendHtml, 'class="badge') === 7
+        && $legendBadges,
+    'строк ' . substr_count($legendHtml, '<li>')
+);
+$cssOk = true;
+foreach ([
+    'td.st.ok::before', 'td.st.fail::before', 'td.st.critical::before', 'td.st.info::before',
+    'td.st.nodata::before', 'td.st.notchk::before', 'td.st.na::before',
+    '@media print', 'print-color-adjust:exact', 'td.st.nodata', 'td.st.notchk',
+    '.risk-callout.sev-critical', '.risk-callout.sev-warning', '.risk-callout.sev-info',
+] as $cssNeedle) {
+    if (!str_contains($snapshotHtml, $cssNeedle)) {
+        $cssOk = false;
+    }
+}
+smoke_check('отчёт-вид: CSS иконок статусов и печать без цветовой зависимости', $cssOk);
+$checksSection = preg_match('/<section id="checks">.*?<\/section>/s', $snapshotHtml, $checksM)
+    ? $checksM[0]
+    : '';
+smoke_check(
+    'отчёт-вид: no_data и not_checked — свои классы, не «норма»',
+    $checksSection !== ''
+        && str_contains($checksSection, '<td class="st nodata">нет данных</td>')
+        && str_contains($checksSection, '<td class="st notchk">не проверялось</td>')
+        && !str_contains($checksSection, 'st skip')
+        && preg_match('/<td class="st ok">(?:нет данных|не проверялось)/u', $checksSection) === 0,
+    'nodata ' . substr_count($checksSection, 'class="st nodata"')
+        . ', notchk ' . substr_count($checksSection, 'class="st notchk"')
+);
+$cov = is_array($findings['summary']['coverage'] ?? null) ? $findings['summary']['coverage'] : [];
+$covOk = $cov !== []
+    && str_contains($snapshotHtml, 'class="cov" id="coverage"')
+    && str_contains(
+        $snapshotHtml,
+        'проверено ' . (int)($cov['checked'] ?? -1) . ' из ' . (int)($cov['total'] ?? -1)
+    )
+    && preg_match_all('/class="d-(?:crit|warn|info|ok|nodata|notchk|na)"/', $snapshotHtml) === 7;
+smoke_check(
+    'отчёт-вид: блок покрытия и 7 статусов в сводке',
+    $covOk,
+    'checked ' . (int)($cov['checked'] ?? -1) . ' из ' . (int)($cov['total'] ?? -1)
+);
+$topFindings = min(3, count($checkReport['findings']));
+$topHtml = preg_match('/<div class="top3">(.*?)<\/div>/s', $checkHtml, $topM) ? $topM[1] : '';
+smoke_check(
+    'отчёт-вид: топ-3 «что чинить первым»',
+    $topFindings > 0 && $topHtml !== '' && substr_count($topHtml, '<li>') === $topFindings,
+    'находок ' . $topFindings . ', в топе ' . substr_count($topHtml, '<li>')
+);
+$effortClasses = elv_report_effort_class('≈0,5 ч администратора')[0] === 'quick'
+    && elv_report_effort_class('≈0,5–1 ч DevOps')[0] === 'quick'
+    && elv_report_effort_class('≈1 ч администратора')[0] === 'mid'
+    && elv_report_effort_class('≈2 ч администратора')[0] === 'mid'
+    && elv_report_effort_class('≈1 ч разработчика')[0] === 'big'
+    && elv_report_effort_class('≈1 ч DevOps')[0] === 'big'
+    && elv_report_effort_class('≈10 ч администратора')[0] === 'big';
+smoke_check('отчёт-вид: группы трудозатрат quick/mid/big', $effortClasses);
+$syntheticFindings = [
+    ['id' => 'q1', 'severity' => 'warning', 'title' => 'Q1', 'recommendation' => 'R1', 'effort' => '≈0,5 ч администратора'],
+    ['id' => 'q2', 'severity' => 'info', 'title' => 'Q2', 'recommendation' => 'R2', 'effort' => '≈0,25 ч администратора'],
+    ['id' => 'q3', 'severity' => 'info', 'title' => 'Q3', 'recommendation' => 'R3', 'effort' => '≈0,5 ч DevOps'],
+    ['id' => 'b1', 'severity' => 'critical', 'title' => 'B1', 'recommendation' => 'R4', 'effort' => '≈8 ч разработчика'],
+];
+$syntheticPlan = elv_report_render_action_plan($syntheticFindings);
+$quickBucket = preg_match('/Быстрые победы.*?<ul>(.*?)<\/ul>/s', $syntheticPlan, $quickM)
+    ? substr_count($quickM[1], '<li>')
+    : 0;
+smoke_check(
+    'отчёт-вид: «Быстрые победы» — ≥3 находки и группа разработчика',
+    $quickBucket === 3
+        && str_contains($syntheticPlan, 'Требует разработчика/DevOps')
+        && substr_count($syntheticPlan, '<li>') === 4,
+    'быстрых ' . $quickBucket . ', всего ' . substr_count($syntheticPlan, '<li>')
+);
+$planHtml = preg_match('/<section id="action-plan">.*?<\/section>/s', $checkHtml, $planM) ? $planM[0] : '';
+smoke_check(
+    'отчёт-вид: план работ перечисляет все находки',
+    $planHtml !== ''
+        && substr_count($planHtml, '<li>') === count($checkReport['findings'])
+        && str_contains($planHtml, 'class="action-plan"'),
+    'находок ' . count($checkReport['findings']) . ', в плане ' . substr_count($planHtml, '<li>')
+);
+$findingCount = count($checkReport['findings']);
+smoke_check(
+    'отчёт-вид: блок риска на каждой находке',
+    $findingCount > 0
+        && substr_count($checkHtml, 'class="risk-callout sev-') === $findingCount
+        && substr_count($checkHtml, 'class="risk-callout') === $findingCount,
+    'находок ' . $findingCount . ', блоков ' . substr_count($checkHtml, 'class="risk-callout')
+);
+$passCount = 0;
+foreach ($checkReport['checks'] as $check) {
+    if (($check['status'] ?? '') === 'pass') {
+        $passCount++;
+    }
+}
+$positiveExpected = min(7, $passCount);
+$positivesHtml = preg_match('/<section id="positives".*?<\/section>/s', $checkHtml, $posM) ? $posM[0] : '';
+smoke_check(
+    'отчёт-вид: «Что уже сделано хорошо» — до 7 значимых pass',
+    $positiveExpected > 0
+        && $positivesHtml !== ''
+        && substr_count($positivesHtml, '<li>') === $positiveExpected
+        && !str_contains($positivesHtml, 'нет данных'),
+    'pass ' . $passCount . ', показано ' . substr_count($positivesHtml, '<li>')
+);
+$domainCount = count($checkReport['domains']);
+smoke_check(
+    'отчёт-вид: иконки и полосы покрытия у всех доменов',
+    $domainCount > 0
+        && preg_match_all('/<td><span class="dom-ico">.*?<\/span>/u', $checkHtml) === $domainCount
+        && substr_count($checkHtml, 'class="bar dom-bar"') === $domainCount
+        && substr_count($checkHtml, 'class="dom-bar"') === 0,
+    'доменов ' . $domainCount
+        . ', иконок в таблице ' . preg_match_all('/<td><span class="dom-ico">.*?<\/span>/u', $checkHtml)
+        . ', полос ' . substr_count($checkHtml, 'class="bar dom-bar"')
+);
+$footerHtml = preg_match('/<footer>.*?<\/footer>/s', $checkHtml, $footerM) ? $footerM[0] : '';
+$glossaryHtml = preg_match('/<details class="legend glossary" id="glossary" open>.*?<\/details>/s', $checkHtml, $glossaryM)
+    ? $glossaryM[0]
+    : '';
+smoke_check(
+    'отчёт-вид: подвал — команда реестра и глоссарий ≥12 терминов',
+    $footerHtml !== ''
+        && str_contains($footerHtml, '--snapshot=... --registry-csv=tasks.csv --registry-md=tasks.md')
+        && str_contains($footerHtml, 'id="glossary"')
+        && substr_count($glossaryHtml, '<dt>') >= 12,
+    'терминов ' . substr_count($glossaryHtml, '<dt>')
+);
+$orderOk = true;
+if ($positiveExpected > 0) {
+    $pSummary = strpos($checkHtml, 'id="summary"');
+    $pPositive = strpos($checkHtml, 'id="positives"');
+    $pPlan = strpos($checkHtml, 'id="action-plan"');
+    $pFindings = strpos($checkHtml, 'id="findings"');
+    $orderOk = $pSummary !== false && $pPositive !== false && $pPlan !== false && $pFindings !== false
+        && $pSummary < $pPositive && $pPositive < $pPlan && $pPlan < $pFindings;
+}
+smoke_check('отчёт-вид: порядок — сводка → хорошо → план → находки', $orderOk);
 
 // 6. Сравнение отчётов: новые, закрытые, оставшиеся, смена критичности и проверок.
 $cmpBefore = [
