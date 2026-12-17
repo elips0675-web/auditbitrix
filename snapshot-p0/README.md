@@ -23,6 +23,28 @@
 `robots.txt` (`B4E8ED9C…69EAA5`) и `.settings.php` (`FF277CE4…7976EE`) сверены
 с бэкапом `D:\bitrix doker\backups\audit-p0-8081-2026-12-15\`.
 
+## new-report — отчёт по эталону стенда 04
+
+`new-report\` — отчёт по эталонному снимку стенда 04 (`bitrix-web`, 8080,
+`/var/www/html`, 436 таблиц), обновлённый после добавления Lighthouse.
+Источник — `new-report-source\`: копия `snapshot-2026-12-15\bitrix-snapshot`
+с разделом `db` в `data\runtime.json`, снятым с живого стенда 04 17.12.2026
+(read-only; сам эталон `snapshot-2026-12-15\` не менялся). Проверки `db.*`
+в отчёте — с данными: 87 проверок, 43/100, 17 находок (10 `warning`,
+7 `info`), `no_data` 22; `db.size` — `pass` (17.4 МБ, 436 таблиц),
+`db.slow_log` — `warning` (`slow_query_log = OFF`).
+
+Пересобрать:
+
+```bat
+php tools\bitrix\make-report.php --snapshot=snapshot-p0\new-report-source ^
+  --html=snapshot-p0\new-report\report.html ^
+  --json=snapshot-p0\new-report\findings.json ^
+  --registry-csv=snapshot-p0\new-report\registry.csv ^
+  --registry-md=snapshot-p0\new-report\registry.md
+php tools\bitrix\make-pdf.php --html=snapshot-p0\new-report\report.html
+```
+
 Пересобрать отчёт по любому каталогу:
 
 ```bat

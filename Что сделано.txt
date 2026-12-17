@@ -5,6 +5,42 @@
 
 ---
 
+## 17.12.2026 — отчёт `snapshot-p0\new-report` с реальными данными БД
+
+**Было:** `snapshot-p0\new-report` строился из эталона
+`snapshot-2026-12-15\bitrix-snapshot`, в `data\runtime.json` которого нет
+раздела `db`, поэтому `db.size`, `db.event_queue`, `db.admins_login`,
+`db.innodb_buffer`, `db.slow_log` были `no_data` («раздел db отсутствует»).
+
+**Сделано:**
+
+- `snapshot-p0\new-report-source\` — копия эталонного снимка с добавленным
+  в `data\runtime.json` разделом `db`, снятым read-only с живого стенда 04
+  (`bitrix-web` / `bitrix-db`, 436 таблиц: `size`, `event_queue`, `admins`,
+  `variables`); сам эталон `snapshot-2026-12-15\` не менялся.
+- `snapshot-p0\new-report\` пересобран из этого источника (`report.html`,
+  `findings.json`, `registry.csv`, `registry.md`, `report.doc`,
+  `report-editor.html`, `report.pdf`): `db.size` — `pass` («17.4 МБ, таблиц:
+  436, строк ≈ 8 990; крупнейшая b_location_area — 448.0 КБ»),
+  `db.event_queue` / `db.admins_login` / `db.innodb_buffer` — `pass`,
+  `db.slow_log` — `warning` (новая находка «Slow query log выключен»);
+  итог: 87 проверок, 43/100, 17 находок (10 `warning`, 7 `info`), `no_data`
+  22 (было 27), `pass` 40.
+- `snapshot-p0\README.md` — описание источника и команды пересборки.
+
+**Проверено:** `make-report.php` — exit 0; `findings.json`: `db.size` =
+`pass` с реальным значением, `db.*` больше не `no_data`; `report.html`:
+строка «Размер базы известен» — «норма»; `make-pdf.php` — exit 0
+(`report.pdf` 919 999 байт); `scripts\gate.php` — exit 0; снимки
+`test\ai-chat` пересобраны.
+
+**Не проверено:** штатный `export-runtime.php` на стенде по-прежнему
+блокируется истёкшей пробной лицензией — раздел `db` собран без загрузки
+ядра; данные `db.*` сняты с живого стенда 17.12.2026, а эталон — 15.12.2026
+(число таблиц совпало: 436).
+
+---
+
 ## 17.12.2026 — выполнены пункты 3–4 по Lighthouse: сборщик, флаг снимка, блок отчёта
 
 **Было:** в бэклоге открыты 4 пункта: 2 заблокированных (P0-1 — негативные

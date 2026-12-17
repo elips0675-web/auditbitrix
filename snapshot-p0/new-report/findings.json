@@ -1,6 +1,6 @@
 {
     "format": "elv-bitrix-findings/1",
-    "generated_at": "2026-12-17T08:27:20+00:00",
+    "generated_at": "2026-12-17T09:35:48+00:00",
     "snapshot": {
         "format": "elv-bitrix-snapshot/1",
         "collected_at": "2026-12-15T07:48:11+00:00",
@@ -15,21 +15,21 @@
         "active_template": "nlb_bootstrap"
     },
     "summary": {
-        "score": 48,
-        "penalty": 52,
+        "score": 43,
+        "penalty": 57,
         "critical": 0,
-        "warning": 9,
+        "warning": 10,
         "info": 7,
         "checks": 87,
-        "checks_ok": 36,
+        "checks_ok": 40,
         "coverage": {
-            "checked": 54,
+            "checked": 59,
             "total": 87,
             "critical": 0,
-            "warning": 9,
+            "warning": 10,
             "info": 9,
-            "pass": 36,
-            "no_data": 27,
+            "pass": 40,
+            "no_data": 22,
             "not_checked": 5,
             "not_applicable": 1
         }
@@ -39,9 +39,9 @@
             "domain": "security",
             "label": "Безопасность",
             "checks": 26,
-            "checked": 25,
-            "pass": 13,
-            "no_data": 1,
+            "checked": 26,
+            "pass": 14,
+            "no_data": 0,
             "not_checked": 0,
             "not_applicable": 0,
             "critical": 0,
@@ -165,15 +165,15 @@
             "domain": "data",
             "label": "База данных",
             "checks": 7,
-            "checked": 3,
-            "pass": 3,
-            "no_data": 4,
+            "checked": 7,
+            "pass": 6,
+            "no_data": 0,
             "not_checked": 0,
             "not_applicable": 0,
             "critical": 0,
-            "warning": 0,
+            "warning": 1,
             "info": 0,
-            "score": 100
+            "score": 95
         },
         {
             "domain": "shop",
@@ -856,56 +856,56 @@
             "id": "db.size",
             "domain": "data",
             "group": "База данных",
-            "label": "Размер базы: данные получены",
-            "value": "нет данных: раздел db.size отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела db"
+            "label": "Размер базы известен",
+            "value": "17.4 МБ, таблиц: 436, строк ≈ 8 990; крупнейшая b_location_area — 448.0 КБ",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "db.event_queue",
             "domain": "data",
             "group": "База данных",
-            "label": "Очередь событий: данные получены",
-            "value": "нет данных: раздел db.event_queue отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела db"
+            "label": "Очередь событий не зависла",
+            "value": "в ожидании 0 из 0",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "db.admins_login",
             "domain": "security",
             "group": "Безопасность",
-            "label": "Администраторы: данные получены",
-            "value": "нет данных: раздел db.admins отсутствует",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "снимок собран инструментами без раздела db"
+            "label": "Администраторы входят в панель",
+            "value": "активных администраторов: 1",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "db.innodb_buffer",
             "domain": "data",
             "group": "База данных",
-            "label": "Буфер InnoDB настроен",
-            "value": "нет данных: раздел db.variables отсутствует (обновите export-runtime.php)",
-            "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "раздел db.variables отсутствует (обновите export-runtime.php)"
+            "label": "Буфер InnoDB не меньше 64 МБ",
+            "value": "InnoDB buffer pool 128.0 МБ, key_buffer 8.00 МБ",
+            "ok": true,
+            "status": "pass",
+            "severity": null,
+            "reason": ""
         },
         {
             "id": "db.slow_log",
             "domain": "data",
             "group": "База данных",
             "label": "Медленные запросы логируются",
-            "value": "нет данных: раздел db.variables отсутствует (обновите export-runtime.php)",
+            "value": "slow_query_log = OFF, long_query_time = 10 с",
             "ok": false,
-            "status": "no_data",
-            "severity": "info",
-            "reason": "раздел db.variables отсутствует (обновите export-runtime.php)"
+            "status": "warning",
+            "severity": "warning",
+            "reason": ""
         },
         {
             "id": "shop.modules",
@@ -1400,6 +1400,19 @@
             "effect": "Каждый запрос к базе идёт по сети: страницы отвечают медленнее, а обрыв канала между серверами делает сайт недоступным.",
             "effort": "≈0,5 ч DevOps",
             "recheck": "Замер TTFB и время запросов"
+        },
+        {
+            "id": "db.slow_log",
+            "domain": "data",
+            "group": "База данных",
+            "severity": "warning",
+            "title": "Slow query log выключен",
+            "object": "MySQL slow_query_log",
+            "evidence": "slow_query_log = OFF, long_query_time = 10",
+            "recommendation": "Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.",
+            "effect": "Схема неполная: структура и связи не разбираются, оценки по таблицам неточны.",
+            "effort": "≈0,5 ч DevOps",
+            "recheck": "SHOW VARIABLES LIKE 'slow_query_log'"
         },
         {
             "id": "security.admin_policy",
@@ -1949,5 +1962,5 @@
         "Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.",
         "Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту."
     ],
-    "ai_summary": "Сайт на 1С-Битрикс 26.150.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 133, таблиц БД 436. Оценка 48/100: критично 0, внимание 9, к сведению 7. Покрытие: проверено 54 из 87 проверок, нет данных 27, не проверялось 5.\n\nГлавные находки (5 из 9): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
+    "ai_summary": "Сайт на 1С-Битрикс 26.150.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 133, таблиц БД 436. Оценка 43/100: критично 0, внимание 10, к сведению 7. Покрытие: проверено 59 из 87 проверок, нет данных 22, не проверялось 5.\n\nГлавные находки (5 из 10): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms)."
 }

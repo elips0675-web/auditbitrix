@@ -160,7 +160,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <header class="page-head">
 <p class="eyebrow">Снимок проекта · срез конфигурации и карта проекта</p>
 <h1>Срез конфигурации сайта на 1С-Битрикс</h1>
-<p class="lede">/var/www/html · сформировано 17.12.2026 08:27 UTC</p>
+<p class="lede">/var/www/html · сформировано 17.12.2026 09:35 UTC</p>
 <ul class="chips">
 <li>Ядро: 26.150.0</li>
 <li>PHP: 8.3.36</li>
@@ -171,28 +171,28 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </ul></header>
 <nav class="toc"><a href="#summary">Сводка</a><a href="#positives">Что уже хорошо</a><a href="#action-plan">План работ</a><a href="#findings">Находки</a><a href="#manual">Ручной чек-лист</a><a href="#checks">Что проверялось</a><a href="#deps">Зависимости</a><a href="#passport">Паспорт снимка</a></nav>
 <section id="ai-summary"><h2>Кратко для ИИ</h2>
-<p class="formula">Сайт на 1С-Битрикс 26.150.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 133, таблиц БД 436. Оценка 48/100: критично 0, внимание 9, к сведению 7. Покрытие: проверено 54 из 87 проверок, нет данных 27, не проверялось 5.</p>
-<p class="formula">Главные находки (5 из 9): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms).</p>
+<p class="formula">Сайт на 1С-Битрикс 26.150.0, PHP 8.3.36, активный шаблон nlb_bootstrap. В снимке: файлов 133, таблиц БД 436. Оценка 43/100: критично 0, внимание 10, к сведению 7. Покрытие: проверено 59 из 87 проверок, нет данных 22, не проверялось 5.</p>
+<p class="formula">Главные находки (5 из 10): внимание: Резервные коды 2FA запрещены; внимание: Двухфакторная авторизация выключена; внимание: CAPTCHA при регистрации выключена; внимание: CAPTCHA при восстановлении пароля выключена; внимание: Формы входа не защищены (secure_auth_forms).</p>
 </section>
 <section id="summary"><h2>Сводка</h2><div class="summary">
-<div class="score"><b>48</b><small>из 100</small></div>
-<div class="score-bar"><div class="bar"><span style="width:48%"></span></div>
-<p class="formula">Проверок: 87, в норме: 36. Штраф: 52.</p>
-<p class="formula score-formula">100 − 15×критично − 5×внимание − 1×к сведению = 48<br>max(0, 100 − 15×0 − 5×9 − 1×7) = max(0, 100 − 0 − 45 − 7) = 48</p></div></div>
+<div class="score"><b>43</b><small>из 100</small></div>
+<div class="score-bar"><div class="bar"><span style="width:43%"></span></div>
+<p class="formula">Проверок: 87, в норме: 40. Штраф: 57.</p>
+<p class="formula score-formula">100 − 15×критично − 5×внимание − 1×к сведению = 43<br>max(0, 100 − 15×0 − 5×10 − 1×7) = max(0, 100 − 0 − 50 − 7) = 43</p></div></div>
 <ul class="counts">
 <li class="c">критичных находок: <b>0</b></li>
-<li class="w">находок «внимание»: <b>9</b></li>
+<li class="w">находок «внимание»: <b>10</b></li>
 <li class="i">находок «к сведению»: <b>7</b></li>
-<li class="o">проверок в норме: <b>36</b> из 87</li>
+<li class="o">проверок в норме: <b>40</b> из 87</li>
 </ul>
-<div class="cov" id="coverage"><p class="cov-head"><strong>Покрытие: проверено 54 из 87 (62%)</strong> — доля проверок, которые реально выполнены. Остальные не считаются «нормой».</p>
-<div class="bar"><span style="width:62%"></span></div>
+<div class="cov" id="coverage"><p class="cov-head"><strong>Покрытие: проверено 59 из 87 (68%)</strong> — доля проверок, которые реально выполнены. Остальные не считаются «нормой».</p>
+<div class="bar"><span style="width:68%"></span></div>
 <div class="cov-detail">
 <span class="d-crit">✗ критично: <b>0</b> проверок</span>
-<span class="d-warn">⚠ внимание: <b>9</b> проверок</span>
+<span class="d-warn">⚠ внимание: <b>10</b> проверок</span>
 <span class="d-info">ℹ к сведению: <b>9</b> проверок</span>
-<span class="d-ok">✓ в норме: <b>36</b> проверок</span>
-<span class="d-nodata">? нет данных: <b>27</b> проверок</span>
+<span class="d-ok">✓ в норме: <b>40</b> проверок</span>
+<span class="d-nodata">? нет данных: <b>22</b> проверок</span>
 <span class="d-notchk">○ не проверялось: <b>5</b> проверок</span>
 <span class="d-na">— не применимо: <b>1</b> проверок</span>
 </div></div>
@@ -202,17 +202,17 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при регистрации выключена</b><span class="effort quick">⚡ быстро</span></li>
 </ol></div>
 <div class="full-report" id="full-report"><h3>Как получить полный отчёт</h3>
-<p class="formula">Проверок «нет данных»: 27. Часть из них закрывают действия ниже:</p><ol>
-<li>Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes) — <b>13</b> проверок</li>
+<p class="formula">Проверок «нет данных»: 22. Часть из них закрывают действия ниже:</p><ol>
+<li>Пересобрать снимок свежим <code>export-runtime.php</code> (разделы tree, code, db, core.hashes) — <b>8</b> проверок</li>
 <li>Запустить сборку с <code>--url=</code> или <code>check-external.php --url=…</code> (внешний контур) — <b>8</b> проверок</li>
 <li>Собрать PHP-настройки из веб-процесса через <code>elv-audit.php</code> — <b>4</b> проверок</li>
 <li>Разобраться с датой сборки ядра (<code>SM_VERSION_DATE</code>) — <b>1</b> проверок</li>
 </ol>
-<p class="formula">Эти действия закрывают <b>26 из 27</b> проверок «нет данных». Ещё 1 — причина видна в разделе «Что проверялось».</p>
+<p class="formula">Эти действия закрывают <b>21 из 22</b> проверок «нет данных». Ещё 1 — причина видна в разделе «Что проверялось».</p>
 <p class="warn-note"><b>Важно:</b> статусы проверок не меняются, а после пересборки оценка может снизиться: сейчас <code>no_data</code> не штрафует, а новые находки — штрафуют.</p></div>
 <p class="formula">Оценка: 100 − 15×критично − 5×внимание − 1×к сведению, не ниже 0. Это не «рейтинг сайта», а сводка найденного. no_data и not_checked штраф не дают, поэтому оценку смотрите вместе с покрытием: сколько проверок реально выполнено.</p>
 <h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th><th>В норме</th><th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Покрытие</th><th>Балл</th></tr></thead><tbody>
-<tr><td><span class="dom-ico">🔐</span>Безопасность</td><td>26</td><td>25</td><td>13</td><td>1</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:96%"></span></div>25 из 26</td><td>62</td></tr>
+<tr><td><span class="dom-ico">🔐</span>Безопасность</td><td>26</td><td>26</td><td>14</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>26 из 26</td><td>62</td></tr>
 <tr><td><span class="dom-ico">🔍</span>Индексация</td><td>4</td><td>4</td><td>3</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>4 из 4</td><td>95</td></tr>
 <tr><td><span class="dom-ico">📁</span>Файлы и веб-сервер</td><td>12</td><td>8</td><td>5</td><td>4</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:67%"></span></div>8 из 12</td><td>97</td></tr>
 <tr><td><span class="dom-ico">📦</span>Код проекта</td><td>3</td><td>0</td><td>0</td><td>3</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:0%"></span></div>0 из 3</td><td>—</td></tr>
@@ -221,7 +221,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <tr><td><span class="dom-ico">🧩</span>События</td><td>2</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>2 из 2</td><td>100</td></tr>
 <tr><td><span class="dom-ico">⚡</span>Кеш и производительность</td><td>2</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>2 из 2</td><td>100</td></tr>
 <tr><td><span class="dom-ico">📐</span>Шаблон</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>1 из 1</td><td>100</td></tr>
-<tr><td><span class="dom-ico">🗄️</span>База данных</td><td>7</td><td>3</td><td>3</td><td>4</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:43%"></span></div>3 из 7</td><td>100</td></tr>
+<tr><td><span class="dom-ico">🗄️</span>База данных</td><td>7</td><td>7</td><td>6</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>7 из 7</td><td>95</td></tr>
 <tr><td><span class="dom-ico">🛒</span>Магазин</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td><div class="bar dom-bar"><span style="width:0%"></span></div>0 из 1</td><td>—</td></tr>
 <tr><td><span class="dom-ico">📸</span>Полнота снимка</td><td>2</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:100%"></span></div>2 из 2</td><td>100</td></tr>
 <tr><td><span class="dom-ico">🛠️</span>Инфраструктура</td><td>7</td><td>1</td><td>1</td><td>6</td><td>0</td><td>0</td><td><div class="bar dom-bar"><span style="width:14%"></span></div>1 из 7</td><td>100</td></tr>
@@ -250,7 +250,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </ul></section>
 <section id="action-plan"><h2>План работ</h2>
 <p class="formula">Группировка по трудозатратам: начните с «Быстрых побед» — малый труд, заметный эффект. Часы ориентировочные, уточняйте под проект.</p>
-<div class="action-plan"><h3>⚡ Быстрые победы (до 30 минут)</h3><ul><li><span class="badge sev-warning">⚠ внимание</span> <b>Резервные коды 2FA запрещены</b> — Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Двухфакторная авторизация выключена</b> — Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при регистрации выключена</b> — Включить CAPTCHA при регистрации или защитить форму внешним сервисом.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при восстановлении пароля выключена</b> — Включить CAPTCHA при восстановлении пароля.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Формы входа не защищены (secure_auth_forms)</b> — Включить защиту форм входа (secure_auth_forms).</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Журнал входов выключен</b> — Включить журнал успешных и неуспешных входов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>robots.txt ссылается на карту, которой нет</b> — Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Cookie не помечены Secure при работе по HTTPS</b> — Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Политика безопасности админов не задана</b> — Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>2FA не обязательна для администраторов</b> — Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Сессии не хранятся в БД</b> — Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Cookie паролей без Secure</b> — Включить Secure-cookie для паролей, если сайт работает по HTTPS.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>В .htaccess нет редиректа на HTTPS</b> — Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет LimitRequestBody</b> — Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет bitrix/.htaccess</b> — Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>База данных на отдельном сервере</b> — Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.</li></ul></div>
+<div class="action-plan"><h3>⚡ Быстрые победы (до 30 минут)</h3><ul><li><span class="badge sev-warning">⚠ внимание</span> <b>Резервные коды 2FA запрещены</b> — Шаг 1: сначала разрешить резервные коды 2FA — иначе потеря телефона блокирует вход администратора. Следующий шаг — включить 2FA и проверить вход на одном администраторе.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Двухфакторная авторизация выключена</b> — Шаг 2: после разрешения резервных кодов включить двухфакторную авторизацию и проверить вход на одном администраторе. Следующий шаг — сделать 2FA обязательной для всех администраторов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при регистрации выключена</b> — Включить CAPTCHA при регистрации или защитить форму внешним сервисом.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>CAPTCHA при восстановлении пароля выключена</b> — Включить CAPTCHA при восстановлении пароля.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Формы входа не защищены (secure_auth_forms)</b> — Включить защиту форм входа (secure_auth_forms).</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Журнал входов выключен</b> — Включить журнал успешных и неуспешных входов.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>robots.txt ссылается на карту, которой нет</b> — Сгенерировать карту или убрать Sitemap из robots.txt, чтобы не отдавать 404 поисковику.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Cookie не помечены Secure при работе по HTTPS</b> — Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Slow query log выключен</b> — Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.</li><li><span class="badge sev-warning">⚠ внимание</span> <b>Политика безопасности админов не задана</b> — Назначить группе администраторов политику (пароли, срок жизни, блокировка) — иначе требования не действуют.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>2FA не обязательна для администраторов</b> — Шаг 3: сделать 2FA обязательной для групп администраторов после того, как вход на одном администраторе проверен с резервными кодами.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Сессии не хранятся в БД</b> — Хранить сессии в БД: нужно при нескольких серверах и для принудительного разлогина.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Cookie паролей без Secure</b> — Включить Secure-cookie для паролей, если сайт работает по HTTPS.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>В .htaccess нет редиректа на HTTPS</b> — Если HTTPS уже обязателен, редирект может быть на nginx — проверьте, что HTTP не отдаёт сайт напрямую.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет LimitRequestBody</b> — Ограничить размер тела запроса (например, 10–20 МБ), чтобы не принимать гигантские загрузки.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>Нет bitrix/.htaccess</b> — Не закрывайте весь /bitrix/ общим запретом: оттуда работают админка, JS/CSS и служебные обработчики. Точечно закройте только служебные подкаталоги, которым не нужен прямой доступ (например, резервные копии и внутренние хранилища), не затрагивая админку, JS/CSS и обработчики. Обязательно проверьте результат на тестовом стенде: откройте сайт, админку и публичные формы.</li><li><span class="badge sev-info">ℹ к сведению</span> <b>База данных на отдельном сервере</b> — Удалённая БД добавляет сетевую задержку на каждый запрос. Проверьте пинг и кеш; это не дефект, если так задумано.</li></ul></div>
 </section>
 <section id="findings"><h2>Находки</h2>
 <p class="formula">Домен, последствие и трудозатраты в карточке находки — ориентир для ручной работы: часы по домену, а не замер. Уточняйте под проект; команда «Как перепроверить» — минимальная проверка после исправления.</p>
@@ -341,6 +341,17 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <dt>Что сделать</dt><dd>Включить cookies.secure (и http_only), иначе cookie уйдут по HTTP при первой возможности.</dd>
 <dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
 <dt>Как перепроверить</dt><dd>Ответ сервера: Set-Cookie с Secure</dd>
+</dl></article>
+<article class="finding sev-warning" id="finding-db.slow_log">
+<h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Slow query log выключен <span class="finding-id">[db.slow_log]</span></h3>
+<dl class="meta">
+<dt>Домен</dt><dd>База данных</dd>
+<dt>Объект</dt><dd><code>MySQL slow_query_log</code></dd>
+<dt>Доказательство</dt><dd>slow_query_log = OFF, long_query_time = 10</dd>
+<dt>Что будет, если не чинить</dt><dd><div class="risk-callout sev-warning"><b>⚠ Риск:</b> Схема неполная: структура и связи не разбираются, оценки по таблицам неточны.</div></dd>
+<dt>Что сделать</dt><dd>Включить slow_query_log=1 и long_query_time=2 на время диагностики: без журнала медленных запросов причина тормозов сайта не видна.</dd>
+<dt>Трудозатраты</dt><dd>≈0,5 ч DevOps</dd>
+<dt>Как перепроверить</dt><dd>SHOW VARIABLES LIKE &#039;slow_query_log&#039;</dd>
 </dl></article>
 <article class="finding sev-warning" id="finding-security.admin_policy">
 <h3><span class="badge sev-warning">⚠ внимание</span><span class="effort quick">⚡ быстро</span>Политика безопасности админов не задана <span class="finding-id">[security.admin_policy]</span></h3>
@@ -466,7 +477,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </section>
 <section id="checks"><h2>Что проверялось</h2>
 <p class="formula">Видно не только «плохо», но и «проверено и в норме»: это отличает отчёт от списка претензий.</p>
-<details class="group" open><summary><span class="dom-ico">🔐</span>Безопасность <span>13 из 26</span></summary>
+<details class="group" open><summary><span class="dom-ico">🔐</span>Безопасность <span>14 из 26</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
 <tr><td>Проактивный фильтр включён (filter/clear, не none)</td><td><code>filter</code></td><td class="st ok">норма</td></tr>
 <tr><td>Фильтр пишет события в журнал</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
@@ -489,7 +500,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <tr><td>HTTPS для обновлений и авторизации</td><td><code>Y</code></td><td class="st ok">норма</td></tr>
 <tr><td>Журнал: успешный и неуспешный вход</td><td><code>N</code></td><td class="st fail">внимание</td></tr>
 <tr><td>Галок безопасности включено</td><td><code>11 из 20</code></td><td class="st info">к сведению</td></tr>
-<tr><td>Администраторы: данные получены</td><td><code>нет данных: раздел db.admins отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела db</div></td><td class="st nodata">нет данных</td></tr>
+<tr><td>Администраторы входят в панель</td><td><code>активных администраторов: 1</code></td><td class="st ok">норма</td></tr>
 <tr><td>Антивирус без находок</td><td><code>0 находок</code></td><td class="st ok">норма</td></tr>
 <tr><td>«Проверка системы» запускалась</td><td><code>2 записей</code></td><td class="st ok">норма</td></tr>
 <tr><td>Политика группы администраторов задана</td><td><code>уровень: low</code></td><td class="st fail">внимание</td></tr>
@@ -550,15 +561,15 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
 <tr><td>Активный шаблон найден в снимке</td><td><code>nlb_bootstrap</code></td><td class="st ok">норма</td></tr>
 </tbody></table></details>
-<details class="group" open><summary><span class="dom-ico">🗄️</span>База данных <span>3 из 7</span></summary>
+<details class="group" open><summary><span class="dom-ico">🗄️</span>База данных <span>6 из 7</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
 <tr><td>Таблицы в DDL</td><td><code>436 шт.</code></td><td class="st ok">норма</td></tr>
 <tr><td>Таблицы на InnoDB</td><td><code>все InnoDB</code></td><td class="st ok">норма</td></tr>
 <tr><td>В DDL нет данных</td><td><code>да</code></td><td class="st ok">норма</td></tr>
-<tr><td>Размер базы: данные получены</td><td><code>нет данных: раздел db.size отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела db</div></td><td class="st nodata">нет данных</td></tr>
-<tr><td>Очередь событий: данные получены</td><td><code>нет данных: раздел db.event_queue отсутствует</code><div class="reason">причина: снимок собран инструментами без раздела db</div></td><td class="st nodata">нет данных</td></tr>
-<tr><td>Буфер InnoDB настроен</td><td><code>нет данных: раздел db.variables отсутствует (обновите export-runtime.php)</code><div class="reason">причина: раздел db.variables отсутствует (обновите export-runtime.php)</div></td><td class="st nodata">нет данных</td></tr>
-<tr><td>Медленные запросы логируются</td><td><code>нет данных: раздел db.variables отсутствует (обновите export-runtime.php)</code><div class="reason">причина: раздел db.variables отсутствует (обновите export-runtime.php)</div></td><td class="st nodata">нет данных</td></tr>
+<tr><td>Размер базы известен</td><td><code>17.4 МБ, таблиц: 436, строк ≈ 8 990; крупнейшая b_location_area — 448.0 КБ</code></td><td class="st ok">норма</td></tr>
+<tr><td>Очередь событий не зависла</td><td><code>в ожидании 0 из 0</code></td><td class="st ok">норма</td></tr>
+<tr><td>Буфер InnoDB не меньше 64 МБ</td><td><code>InnoDB buffer pool 128.0 МБ, key_buffer 8.00 МБ</code></td><td class="st ok">норма</td></tr>
+<tr><td>Медленные запросы логируются</td><td><code>slow_query_log = OFF, long_query_time = 10 с</code></td><td class="st fail">внимание</td></tr>
 </tbody></table></details>
 <details class="group" open><summary><span class="dom-ico">🛒</span>Магазин <span>0 из 1</span></summary>
 <table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>
