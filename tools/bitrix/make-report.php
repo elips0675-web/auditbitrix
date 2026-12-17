@@ -592,6 +592,257 @@ function elv_report_manual_layers(): array
 }
 
 /**
+ * Обновления ручного чек-листа слоя «Безопасность и данные» по фактам
+ * автоматических проверок отчёта.
+ *
+ * Автоматика отвечает только на то, что есть в проверках: без внешнего
+ * контура `tls`/`surface` остаются `manual`, без runtime-настроек
+ * безопасности `admins` остаётся `manual`. `admins` никогда не получает
+ * `pass`: видимые 2FA/политика не заменяют проверку списка пользователей и
+ * паролей. `pdn` остаётся ручным пунктом: юридические документы автоматика
+ * не оценивает.
+ *
+ * @param array<int,array<string,mixed>>|null $checks проверки отчёта
+ * @return array<string,array{status:string,why:string}>
+ */
+function elv_report_manual_security_updates(?array $checks): array
+{
+    if (!is_array($checks) || $checks === []) {
+        return [];
+    }
+    $map = [];
+    foreach ($checks as $check) {
+        if (is_array($check) && isset($check['id']) && is_string($check['id'])) {
+            $map[$check['id']] = $check;
+        }
+    }
+    if ($map === []) {
+        return [];
+    }
+    $has = static function (string $id) use ($map): bool {
+        return isset($map[$id]) && is_array($map[$id]);
+    };
+    $statusOf = static function (string $id) use ($map): string {
+        if (!isset($map[$id]) || !is_array($map[$id])) {
+            return '';
+        }
+        $status = trim((string)($map[$id]['status'] ?? ''));
+        if ($status !== '') {
+            return $status;
+        }
+        if (!empty($map[$id]['ok'])) {
+            return 'pass';
+        }
+        $severity = trim((string)($map[$id]['severity'] ?? ''));
+
+        return in_array($severity, ['critical', 'warning'], true) ? $severity : 'info';
+    };
+    $valueOf = static function (string $id) use ($map): string {
+        if (!isset($map[$id]) || !is_array($map[$id])) {
+            return '';
+        }
+        $value = trim((string)($map[$id]['value'] ?? ''));
+        if ($value === '') {
+            $value = trim((string)($map[$id]['reason'] ?? ''));
+        }
+
+        return $value;
+    };
+    $labelOf = static function (string $id) use ($map): string {
+        $label = isset($map[$id]) && is_array($map[$id])
+            ? trim((string)($map[$id]['label'] ?? ''))
+            : '';
+
+        return $label !== '' ? $label : $id;
+    };
+    $updates = [];
+
+    // Служебные пути и файлы: pass только при полном наборе фактов, иначе manual.
+    $pathsStatus = $statusOf('http.paths');
+    if (in_array($pathsStatus, ['pass', 'warning', 'critical'], true)) {
+        $surfaceChecks = [
+            'http.paths', 'robots.closes_admin', 'htaccess.upload',
+            'htaccess.upload_php', 'upload.php_files',
+        ];
+        $issues = [];
+        $severity = '';
+        foreach ($surfaceChecks as $cid) {
+            if (!$has($cid)) {
+                continue;
+            }
+            $st = $statusOf($cid);
+            if (!in_array($st, ['warning', 'critical'], true)) {
+                continue;
+            }
+            if ($st === 'critical') {
+                $severity = 'critical';
+            } elseif ($severity === '') {
+                $severity = 'warning';
+            }
+            $value = $valueOf($cid);
+            $issues[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+        }
+        if ($issues !== []) {
+            $updates['surface'] = [
+                'status' => $severity !== '' ? $severity : 'warning',
+                'why' => 'автопроверка: ' . implode('; ', $issues),
+            ];
+        } else {
+            $complete = true;
+            foreach ($surfaceChecks as $cid) {
+                if (!$has($cid) || $statusOf($cid) !== 'pass') {
+                    $complete = false;
+                    break;
+                }
+            }
+            if ($complete) {
+                $updates['surface'] = [
+                    'status' => 'pass',
+                    'why' => 'автопроверка: служебные пути — ' . $valueOf('http.paths')
+                        . '; админка в robots.txt — ' . $valueOf('robots.closes_admin')
+                        . '; upload/.htaccess — ' . $valueOf('htaccess.upload')
+                        . '; PHP в upload — ' . $valueOf('htaccess.upload_php')
+                        . '; PHP-файлов в upload — ' . $valueOf('upload.php_files'),
+                ];
+            }
+        }
+    }
+
+    // TLS, редирект и заголовки: HTTP-стенд — not_applicable, не pass.
+    $tlsChecks = ['http.tls', 'http.redirect', 'http.headers'];
+    $tlsStatuses = [];
+    $tlsReady = true;
+    foreach ($tlsChecks as $cid) {
+        if (!$has($cid)) {
+            $tlsReady = false;
+            break;
+        }
+        $st = $statusOf($cid);
+        if (!in_array($st, ['pass', 'warning', 'critical', 'not_applicable'], true)) {
+            $tlsReady = false;
+            break;
+        }
+        $tlsStatuses[$cid] = $st;
+    }
+    if ($tlsReady) {
+        $httpOnly = $tlsStatuses['http.tls'] === 'not_applicable'
+            && $tlsStatuses['http.redirect'] === 'not_applicable';
+        if ($httpOnly) {
+            $headersStatus = $tlsStatuses['http.headers'];
+            if ($headersStatus === 'pass') {
+                $updates['tls'] = [
+                    'status' => 'not_applicable',
+                    'why' => 'автопроверка: сайт работает по HTTP — TLS и редирект на HTTPS не применимы; '
+                        . 'защитные заголовки: ' . $valueOf('http.headers'),
+                ];
+            } elseif (in_array($headersStatus, ['warning', 'critical'], true)) {
+                $updates['tls'] = [
+                    'status' => 'warning',
+                    'why' => 'автопроверка: сайт работает по HTTP (TLS не применим), '
+                        . 'но защитные заголовки не на месте: ' . $valueOf('http.headers'),
+                ];
+            }
+        } elseif ($tlsStatuses['http.tls'] !== 'not_applicable'
+            && $tlsStatuses['http.redirect'] !== 'not_applicable') {
+            $issues = [];
+            $severity = '';
+            foreach ($tlsChecks as $cid) {
+                $st = $tlsStatuses[$cid];
+                if (!in_array($st, ['warning', 'critical'], true)) {
+                    continue;
+                }
+                if ($st === 'critical') {
+                    $severity = 'critical';
+                } elseif ($severity === '') {
+                    $severity = 'warning';
+                }
+                $value = $valueOf($cid);
+                $issues[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+            }
+            if ($issues !== []) {
+                $updates['tls'] = [
+                    'status' => $severity !== '' ? $severity : 'warning',
+                    'why' => 'автопроверка: ' . implode('; ', $issues),
+                ];
+            } elseif ($tlsStatuses['http.tls'] === 'pass'
+                && $tlsStatuses['http.redirect'] === 'pass'
+                && $tlsStatuses['http.headers'] === 'pass') {
+                $headersValue = $valueOf('http.headers');
+                if (str_starts_with($headersValue, 'нет')) {
+                    $updates['tls'] = [
+                        'status' => 'info',
+                        'why' => 'автопроверка: HTTPS и редирект настроены, но защитные заголовки неполные — '
+                            . $headersValue . '; дополнить заголовки и проверить результат',
+                    ];
+                } else {
+                    $updates['tls'] = [
+                        'status' => 'pass',
+                        'why' => 'автопроверка: TLS — ' . $valueOf('http.tls')
+                            . '; редирект — ' . $valueOf('http.redirect')
+                            . '; заголовки — ' . ($headersValue !== '' ? $headersValue : 'на месте'),
+                    ];
+                }
+            }
+        }
+    }
+
+    // Пользователи и 2FA: нужны runtime-настройки безопасности; pass не бывает.
+    $coreAdmins = [
+        'security.otp_enabled', 'security.otp_mandatory_using',
+        'security.otp_allow_recovery_codes', 'security.admin_policy',
+    ];
+    $coreReady = true;
+    foreach ($coreAdmins as $cid) {
+        if (!$has($cid)) {
+            $coreReady = false;
+            break;
+        }
+        $st = $statusOf($cid);
+        if ($st === '' || in_array($st, ['no_data', 'not_checked', 'manual', 'not_applicable'], true)) {
+            $coreReady = false;
+            break;
+        }
+    }
+    if ($coreReady) {
+        $adminChecks = $coreAdmins;
+        foreach (['security.users_2fa', 'db.admins_login'] as $cid) {
+            if ($has($cid)) {
+                $adminChecks[] = $cid;
+            }
+        }
+        $issues = [];
+        $infoNotes = [];
+        $hasWarning = false;
+        foreach ($adminChecks as $cid) {
+            $st = $statusOf($cid);
+            $value = $valueOf($cid);
+            if (in_array($st, ['warning', 'critical'], true)) {
+                $hasWarning = true;
+                $issues[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+            } elseif ($st === 'info') {
+                $infoNotes[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+            }
+        }
+        if ($hasWarning) {
+            $updates['admins'] = [
+                'status' => 'warning',
+                'why' => 'автопроверка: ' . implode('; ', $issues)
+                    . '; полный список пользователей и пароли проверьте вручную',
+            ];
+        } else {
+            $updates['admins'] = [
+                'status' => 'info',
+                'why' => 'автопроверка: видимые настройки 2FA и политики в норме'
+                    . ($infoNotes !== [] ? '; замечания: ' . implode('; ', $infoNotes) : '')
+                    . '; полный список пользователей и пароли — только вручную',
+            ];
+        }
+    }
+
+    return $updates;
+}
+
+/**
  * Ручной чек-лист: то, что автоматика по снимку не проверяет.
  *
  * Статус `manual` — проверяется действием в админке или браузере;
@@ -601,9 +852,10 @@ function elv_report_manual_layers(): array
  *
  * @param array<string,mixed>|null $server валидные факты data/server.json
  * @param array<string,mixed>|null $runtime факты снимка для оценки MySQL
+ * @param array<int,array<string,mixed>>|null $checks проверки отчёта для слоя безопасности
  * @return array<int,array{id:string,layer:string,item:string,where:string,expect:string,status:string,why:string}>
  */
-function elv_report_manual_checklist(?array $server = null, ?array $runtime = null): array
+function elv_report_manual_checklist(?array $server = null, ?array $runtime = null, ?array $checks = null): array
 {
     $manual = 'результат виден только при ручной проверке: в файлах снимка его нет';
     $serverWhy = 'нужен доступ к серверу: снимок читает только файлы сайта и схему БД';
@@ -786,6 +1038,24 @@ function elv_report_manual_checklist(?array $server = null, ?array $runtime = nu
             }
             $status = trim((string)($serverUpdates[$id]['status'] ?? ''));
             $why = trim((string)($serverUpdates[$id]['why'] ?? ''));
+            if ($status !== '') {
+                $item['status'] = $status;
+            }
+            if ($why !== '') {
+                $item['why'] = $why;
+            }
+        }
+        unset($item);
+    }
+    $securityUpdates = elv_report_manual_security_updates($checks);
+    if ($securityUpdates !== []) {
+        foreach ($items as &$item) {
+            $id = (string)($item['id'] ?? '');
+            if (!isset($securityUpdates[$id]) || !is_array($securityUpdates[$id])) {
+                continue;
+            }
+            $status = trim((string)($securityUpdates[$id]['status'] ?? ''));
+            $why = trim((string)($securityUpdates[$id]['why'] ?? ''));
             if ($status !== '') {
                 $item['status'] = $status;
             }
@@ -2059,7 +2329,8 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
                 !empty($serverState['valid']) && is_array($serverState['data'] ?? null)
                     ? $serverState['data']
                     : null,
-                $runtime
+                $runtime,
+                $b->checks
             ),
         ],
         'dependencies' => $dependencies,

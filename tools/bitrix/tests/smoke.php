@@ -4367,6 +4367,209 @@ smoke_check(
     ), JSON_UNESCAPED_UNICODE)
 );
 
+// 21. Ручной чек-лист «Безопасность и данные»: автоматика по проверкам отчёта.
+$manualMapOf = static function (array $report): array {
+    $map = [];
+    foreach ((array)($report['manual']['items'] ?? []) as $item) {
+        if (is_array($item)) {
+            $map[(string)($item['id'] ?? '')] = $item;
+        }
+    }
+    return $map;
+};
+$manualStatusesOf = static function (array $items, array $ids): array {
+    $out = [];
+    foreach ($ids as $id) {
+        $out[$id] = (string)($items[$id]['status'] ?? '');
+    }
+    return $out;
+};
+$secIds = ['admins', 'tls', 'surface', 'pdn'];
+$secManualNoFacts = $manualStatusesOf($manualMapOf(['manual' => ['items' => elv_report_manual_checklist()]]), $secIds);
+smoke_check(
+    'безопасность: без проверок admins/tls/surface/pdn остаются manual',
+    elv_report_manual_security_updates(null) === []
+        && elv_report_manual_security_updates([]) === []
+        && elv_report_manual_security_updates([['foo' => 'bar']]) === []
+        && $secManualNoFacts === [
+            'admins' => 'manual',
+            'tls' => 'manual',
+            'surface' => 'manual',
+            'pdn' => 'manual',
+        ]
+        && count(elv_report_manual_checklist()) === 18,
+    json_encode($secManualNoFacts, JSON_UNESCAPED_UNICODE)
+);
+
+$secSnap = $root . '/security-snapshot';
+smoke_copy_tree($checksSnap, $secSnap);
+$secWrite = static function (array $runtime, ?array $external) use ($secSnap): void {
+    file_put_contents(
+        $secSnap . '/data/runtime.json',
+        json_encode($runtime, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+    );
+    $extPath = $secSnap . '/data/external.json';
+    if ($external === null) {
+        if (is_file($extPath)) {
+            unlink($extPath);
+        }
+    } else {
+        file_put_contents(
+            $extPath,
+            json_encode($external, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+        );
+    }
+};
+$secRuntimeClean = [
+    'robots' => ['present' => true, 'blocks_all' => false, 'closes_admin' => true, 'sitemap' => []],
+    'sitemap' => ['files_total' => 0, 'seo' => ['sitemap' => 0]],
+    'htaccess' => [
+        'root' => ['present' => true, 'rewrite_rules' => 1, 'no_indexes' => true, 'limit_request_body' => true],
+        'upload' => ['present' => true, 'php_disabled' => true, 'bytes' => 100],
+        'bitrix' => ['present' => true],
+    ],
+    'upload' => ['present' => true, 'scanned' => 1, 'count' => 0, 'php' => [], 'truncated' => false],
+    'security' => [
+        'checks' => [
+            ['key' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'value' => 'Y', 'ok' => true],
+            ['key' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'value' => 'Y', 'ok' => true],
+            ['key' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'value' => 'Y', 'ok' => true],
+        ],
+        'admin_policy_level' => 'high',
+        'admin_group_policy' => ['PASSWORD_LENGTH' => 12],
+        'counts' => [
+            'users_with_2fa' => 2,
+            'groups_with_policy' => 1,
+            'antivirus_findings' => 0,
+            'sitecheck_results' => 1,
+        ],
+    ],
+    'db' => [
+        'admins' => [
+            'available' => true,
+            'admins' => 1,
+            'never_logged_in' => [],
+            'stale' => [],
+            'stale_days' => 180,
+        ],
+    ],
+];
+$secRuntimeWarn = $secRuntimeClean;
+$secRuntimeWarn['security']['checks'] = [
+    ['key' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'value' => 'N', 'ok' => false],
+    ['key' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'value' => 'N', 'ok' => false],
+    ['key' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'value' => 'N', 'ok' => false],
+];
+unset($secRuntimeWarn['security']['admin_group_policy']);
+$secRuntimeWarn['security']['admin_policy_level'] = 'low';
+$secRuntimeWarn['security']['counts'] = [
+    'users_with_2fa' => 0,
+    'groups_with_policy' => 0,
+    'antivirus_findings' => 0,
+    'sitecheck_results' => 1,
+];
+$secRuntimeWarn['db']['admins'] = [
+    'available' => true,
+    'admins' => 1,
+    'never_logged_in' => [1],
+    'stale' => [],
+    'stale_days' => 180,
+];
+
+$secWrite($secRuntimeWarn, $httpFacts);
+$secStandManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secStandStatuses = $manualStatusesOf($secStandManual, $secIds);
+smoke_check(
+    'безопасность: HTTP-стенд — admins=warning, tls=not_applicable, surface=pass, pdn=manual',
+    $secStandStatuses === [
+        'admins' => 'warning',
+        'tls' => 'not_applicable',
+        'surface' => 'pass',
+        'pdn' => 'manual',
+    ]
+        && str_contains((string)($secStandManual['admins']['why'] ?? ''), 'Двухфакторная авторизация включена')
+        && str_contains((string)($secStandManual['admins']['why'] ?? ''), 'вручную')
+        && str_contains((string)($secStandManual['tls']['why'] ?? ''), 'HTTP')
+        && str_contains((string)($secStandManual['surface']['why'] ?? ''), 'открытых нет')
+        && str_contains((string)($secStandManual['pdn']['why'] ?? ''), 'юридическая'),
+    json_encode($secStandStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$secWrite($secRuntimeClean, $goodFacts);
+$secCleanManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secCleanStatuses = $manualStatusesOf($secCleanManual, $secIds);
+smoke_check(
+    'безопасность: HTTPS всё в норме — tls=pass, surface=pass, admins=info (не pass), pdn=manual',
+    $secCleanStatuses === [
+        'admins' => 'info',
+        'tls' => 'pass',
+        'surface' => 'pass',
+        'pdn' => 'manual',
+    ]
+        && ($secCleanManual['admins']['status'] ?? '') !== 'pass'
+        && str_contains((string)($secCleanManual['admins']['why'] ?? ''), 'вручную'),
+    json_encode($secCleanStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$secWrite($secRuntimeClean, $cspOnlyFacts);
+$secSoftManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+smoke_check(
+    'безопасность: HTTPS с мягкими заголовками — tls=info, не pass',
+    ($secSoftManual['tls']['status'] ?? '') === 'info'
+        && str_contains((string)($secSoftManual['tls']['why'] ?? ''), 'неполные'),
+    (string)($secSoftManual['tls']['status'] ?? '') . ' / ' . (string)($secSoftManual['tls']['why'] ?? '')
+);
+
+$secWrite($secRuntimeClean, $badFacts);
+$secBadManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secBadStatuses = $manualStatusesOf($secBadManual, ['admins', 'tls', 'surface']);
+smoke_check(
+    'безопасность: HTTPS с ошибками — tls=warning, surface=critical (открытый .git)',
+    $secBadStatuses === [
+        'admins' => 'info',
+        'tls' => 'warning',
+        'surface' => 'critical',
+    ]
+        && str_contains((string)($secBadManual['surface']['why'] ?? ''), '/.git/HEAD'),
+    json_encode($secBadStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$httpBadHeaders = $httpFacts;
+$httpBadHeaders['headers']['missing'] = ['X-Content-Type-Options'];
+$secWrite($secRuntimeClean, $httpBadHeaders);
+$secHttpBadManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+smoke_check(
+    'безопасность: HTTP с плохими заголовками — tls=warning, не not_applicable',
+    ($secHttpBadManual['tls']['status'] ?? '') === 'warning'
+        && str_contains((string)($secHttpBadManual['tls']['why'] ?? ''), 'заголовки'),
+    (string)($secHttpBadManual['tls']['status'] ?? '') . ' / ' . (string)($secHttpBadManual['tls']['why'] ?? '')
+);
+
+$secRuntimeNoSec = $secRuntimeClean;
+unset($secRuntimeNoSec['security']);
+$secWrite($secRuntimeNoSec, $goodFacts);
+$secNoSecManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secRuntimeNoSurface = $secRuntimeClean;
+unset($secRuntimeNoSurface['upload']);
+$secWrite($secRuntimeNoSurface, $goodFacts);
+$secNoSurfaceManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secWrite($secRuntimeClean, $softFacts);
+$secSoftPathsManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+smoke_check(
+    'безопасность: неполные данные — admins/surface остаются manual (security, upload.php_files, http.paths no_data)',
+    ($secNoSecManual['admins']['status'] ?? '') === 'manual'
+        && ($secNoSecManual['tls']['status'] ?? '') === 'pass'
+        && ($secNoSurfaceManual['surface']['status'] ?? '') === 'manual'
+        && ($secNoSurfaceManual['admins']['status'] ?? '') === 'info'
+        && ($secSoftPathsManual['surface']['status'] ?? '') === 'manual'
+        && ($secSoftPathsManual['pdn']['status'] ?? '') === 'manual',
+    json_encode([
+        'no_security' => $secNoSecManual['admins']['status'] ?? '',
+        'no_upload' => $secNoSurfaceManual['surface']['status'] ?? '',
+        'soft_paths' => $secSoftPathsManual['surface']['status'] ?? '',
+    ], JSON_UNESCAPED_UNICODE)
+);
+
 smoke_rm($root);
 
 echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;

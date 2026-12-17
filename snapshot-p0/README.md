@@ -43,10 +43,12 @@ STATUS`, `SHOW REPLICA STATUS` без прав, права каталогов, c
 `server.php_limits`, `server.mysql_status`, `server.cron_schedule` — `pass`;
 `server.files_ownership`, `server.cron_log`, `server.backups` — `warning`;
 `server.ssh` — `not_applicable` (sshd_config нет); `server.mysql_replica` —
-`no_data`. Ручной чек-лист: 12 «вручную», 4 `warning`, 1 `pass`, 1
-`not_applicable`, 0 `not_checked`; `not_checked.server` перешёл из
-`not_checked` в `warning`, `not_checked.db` — в `warning`, `not_checked.backup`
-— в `warning`. Раздел `db`: `db.size` — `pass` (457 таблиц),
+`no_data`. Ручной чек-лист: 9 «вручную», 5 `warning`, 2 `pass`, 2
+`not_applicable`, 0 `not_checked`; слой «Безопасность и данные» — `admins`
+`warning` (2FA/политика/входы), `tls` `not_applicable` (сайт по HTTP), `surface`
+`pass` (служебные пути закрыты), `pdn` `manual` (юридические документы);
+`not_checked.server` перешёл из `not_checked` в `warning`, `not_checked.db` — в
+`warning`, `not_checked.backup` — в `warning`. Раздел `db`: `db.size` — `pass` (457 таблиц),
 `db.slow_log` — `warning` (`slow_query_log = OFF`).
 
 Пересобрать:

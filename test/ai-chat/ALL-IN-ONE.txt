@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — ALL-IN-ONE для AI-анализа
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 Витрина продаж: https://github.com/elips0675-web/elvstudio
 Репозиторий аудита: https://github.com/elips0675-web/auditbitrix
@@ -28,7 +28,7 @@
 
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -141,14 +141,20 @@ sitemap` — `pass`, `http.ttfb` — `warning` 2425 мс, `http.tls/redirect` �
 каталогов, cron, бэкапы; секретов нет); `snapshot-p0\new-report` пересобран:
 **97 проверок, 6/100, 26 находок** (17 `warning`, 9 `info`), `pass` 59,
 `no_data` 1 (`server.mysql_replica`), `not_checked` 2 (`integrations`, `load`),
-`not_applicable` 4; ручной чек-лист — 12 «вручную», 4 `warning`, 1 `pass`,
-1 `not_applicable`, 0 `not_checked`; `not_checked.server/db/backup` перешли из
+`not_applicable` 4; ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`,
+2 `not_applicable`, 0 `not_checked`; `not_checked.server/db/backup` перешли из
 `not_checked` в `warning`, `server.ssh` — `not_applicable` (sshd_config нет),
 `server.file/php_limits/mysql_status/cron_schedule` — `pass`,
 `server.files_ownership/cron_log/backups` — `warning`; `not_checked.integrations`
-и `not_checked.load` остались `not_checked`. Без `server.json` эталон
-по-прежнему даёт 87 проверок, 48/100, 15 доменов и 18 ручных пунктов, а
-битый/с секретами `server.json` отклоняется без падения отчёта.
+и `not_checked.load` остались `not_checked`. Слой «Безопасность и данные»
+получает статусы из проверок отчёта: на стенде 8081 `admins` — `warning`
+(2FA/политика/входы), `tls` — `not_applicable` (сайт по HTTP), `surface` —
+`pass` (служебные пути закрыты), `pdn` — `manual` (юридические документы).
+Без нужных проверок (`no_data`/отсутствуют) `admins`/`tls`/`surface` остаются
+`manual`, `admins` не становится `pass` без ручной проверки списка пользователей
+и паролей. Без `server.json` эталон по-прежнему даёт 87 проверок, 48/100,
+15 доменов и 18 ручных пунктов (`admins` — `warning`, `tls`/`surface`/`pdn` —
+`manual`), а битый/с секретами `server.json` отклоняется без падения отчёта.
 Сейчас открыто 2 пункта: 1×P0 (негативные сценарии Linux-ветки `proc_open` —
 таймаут, `kill -9 php-fpm`, большой архив) и 1×P1 (стенд с магазином
 `sale`/`catalog`).
@@ -167,7 +173,7 @@ sitemap` — `pass`, `http.ttfb` — `warning` 2425 мс, `http.tls/redirect` �
 87 проверок, 48/100, 0 критичных, 9 `warning`, 7 `info`, 16 находок,
 36 в норме, покрытие 54 из 87 (`no_data` 27, `not_checked` 5,
 `not_applicable` 1), 15 доменов (у 4 с `checked = 0` балл `null`),
-`ai_summary` заполнен. Дымовой тест — 294 проверок.
+`ai_summary` заполнен. Дымовой тест — 301 проверок.
 Карточка находки, реестр на 34 строки (16 находок + 18 ручных пунктов),
 сравнение «до/после» и ручной чек-лист (18 пунктов по четырём слоям) на
 месте; `report.html` — без JS, с блоком «Как получить полный отчёт»,
@@ -211,7 +217,9 @@ TTFB, статика, SEO, sitemap) снимается отдельным скр
 `external.json`; без него восемь проверок `http.*` дают `no_data`. Серверные
 факты снимает opt-in `check-server.php` в `data/server.json`; без файла
 проверок `server.*` нет, ручной чек-лист остаётся `not_checked`/`manual`,
-тест восстановления бэкапа — вручную. Подробнее —
+тест восстановления бэкапа — вручную. Статусы `admins`/`tls`/`surface` слоя
+«Безопасность и данные» выводятся из проверок отчёта (без данных — `manual`),
+`pdn` и проверка списка пользователей/паролей остаются ручными. Подробнее —
 `tools\bitrix\README.md`, раздел «Ограничения».
 
 ===== FILE: project-context.md =====
@@ -245,7 +253,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен); `lighthouse` + Node.js 22+ + Chrome — необязательно, только для лабораторного замера скорости из CLI |
 | Пакетные менеджеры | нет: ни Composer, ни npm (для необязательного Lighthouse — `npm install -g lighthouse` вручную) |
-| Тесты | собственный дымовой тест на PHP, 294 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
+| Тесты | собственный дымовой тест на PHP, 301 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -432,7 +440,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки; необязательный Lighthouse — только CLI (`npm install -g lighthouse`, Node.js 22+ и Chrome), в веб-набор не входит |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 294 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 301 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -445,7 +453,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (294 проверок, живой сайт не нужен)
+rem Только дымовой тест (301 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Живая проверка report-editor.html в Chrome/Edge по file:// (Node.js 22+, в gate не входит)
@@ -708,9 +716,9 @@ findings.json и report.html руками.
 
 # Структура репозитория «Аудит сайтов на 1С-Битрикс»
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
-Отслеживаемые файлы (`git ls-files`), всего 1992.
+Отслеживаемые файлы (`git ls-files`), всего 1995.
 Данные снимков `snapshot-p0` и `snapshot-2026-12-15` показаны сводкой:
 это тысячи файлов кода и DDL, для анализа они не нужны.
 
@@ -733,6 +741,7 @@ findings.json и report.html руками.
 - `tools/bitrix/README.md`
 - `tools/bitrix/check-external.php`
 - `tools/bitrix/check-lighthouse.php`
+- `tools/bitrix/check-server.php`
 - `tools/bitrix/compare-reports.php`
 - `tools/bitrix/elv-audit.php`
 - `tools/bitrix/export-meta.php`
@@ -752,6 +761,7 @@ findings.json и report.html руками.
 - `tools/bitrix/report/checks-lighthouse.php`
 - `tools/bitrix/report/checks-manual.php`
 - `tools/bitrix/report/checks-security.php`
+- `tools/bitrix/report/checks-server.php`
 - `tools/bitrix/report/checks-settings-php.php`
 - `tools/bitrix/report/checks-shop.php`
 - `tools/bitrix/report/checks-snapshot.php`
@@ -829,7 +839,7 @@ findings.json и report.html руками.
 - `snapshot-p0/myisam` — 143 файл(ов)
 - `snapshot-p0/myisam.tar.gz` — 1 файл(ов)
 - `snapshot-p0/new-report` — 7 файл(ов)
-- `snapshot-p0/new-report-source` — 146 файл(ов)
+- `snapshot-p0/new-report-source` — 147 файл(ов)
 - `snapshot-p0/robots` — 143 файл(ов)
 - `snapshot-p0/robots.tar.gz` — 1 файл(ов)
 - `snapshot-p0/robots62` — 143 файл(ов)
@@ -851,7 +861,7 @@ findings.json и report.html руками.
 
 # Отчёт: сборка, реестр провайдеров и проверки всех доменов
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: tools/bitrix/make-report.php =====
 
@@ -1449,6 +1459,257 @@ function elv_report_manual_layers(): array
 }
 
 /**
+ * Обновления ручного чек-листа слоя «Безопасность и данные» по фактам
+ * автоматических проверок отчёта.
+ *
+ * Автоматика отвечает только на то, что есть в проверках: без внешнего
+ * контура `tls`/`surface` остаются `manual`, без runtime-настроек
+ * безопасности `admins` остаётся `manual`. `admins` никогда не получает
+ * `pass`: видимые 2FA/политика не заменяют проверку списка пользователей и
+ * паролей. `pdn` остаётся ручным пунктом: юридические документы автоматика
+ * не оценивает.
+ *
+ * @param array<int,array<string,mixed>>|null $checks проверки отчёта
+ * @return array<string,array{status:string,why:string}>
+ */
+function elv_report_manual_security_updates(?array $checks): array
+{
+    if (!is_array($checks) || $checks === []) {
+        return [];
+    }
+    $map = [];
+    foreach ($checks as $check) {
+        if (is_array($check) && isset($check['id']) && is_string($check['id'])) {
+            $map[$check['id']] = $check;
+        }
+    }
+    if ($map === []) {
+        return [];
+    }
+    $has = static function (string $id) use ($map): bool {
+        return isset($map[$id]) && is_array($map[$id]);
+    };
+    $statusOf = static function (string $id) use ($map): string {
+        if (!isset($map[$id]) || !is_array($map[$id])) {
+            return '';
+        }
+        $status = trim((string)($map[$id]['status'] ?? ''));
+        if ($status !== '') {
+            return $status;
+        }
+        if (!empty($map[$id]['ok'])) {
+            return 'pass';
+        }
+        $severity = trim((string)($map[$id]['severity'] ?? ''));
+
+        return in_array($severity, ['critical', 'warning'], true) ? $severity : 'info';
+    };
+    $valueOf = static function (string $id) use ($map): string {
+        if (!isset($map[$id]) || !is_array($map[$id])) {
+            return '';
+        }
+        $value = trim((string)($map[$id]['value'] ?? ''));
+        if ($value === '') {
+            $value = trim((string)($map[$id]['reason'] ?? ''));
+        }
+
+        return $value;
+    };
+    $labelOf = static function (string $id) use ($map): string {
+        $label = isset($map[$id]) && is_array($map[$id])
+            ? trim((string)($map[$id]['label'] ?? ''))
+            : '';
+
+        return $label !== '' ? $label : $id;
+    };
+    $updates = [];
+
+    // Служебные пути и файлы: pass только при полном наборе фактов, иначе manual.
+    $pathsStatus = $statusOf('http.paths');
+    if (in_array($pathsStatus, ['pass', 'warning', 'critical'], true)) {
+        $surfaceChecks = [
+            'http.paths', 'robots.closes_admin', 'htaccess.upload',
+            'htaccess.upload_php', 'upload.php_files',
+        ];
+        $issues = [];
+        $severity = '';
+        foreach ($surfaceChecks as $cid) {
+            if (!$has($cid)) {
+                continue;
+            }
+            $st = $statusOf($cid);
+            if (!in_array($st, ['warning', 'critical'], true)) {
+                continue;
+            }
+            if ($st === 'critical') {
+                $severity = 'critical';
+            } elseif ($severity === '') {
+                $severity = 'warning';
+            }
+            $value = $valueOf($cid);
+            $issues[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+        }
+        if ($issues !== []) {
+            $updates['surface'] = [
+                'status' => $severity !== '' ? $severity : 'warning',
+                'why' => 'автопроверка: ' . implode('; ', $issues),
+            ];
+        } else {
+            $complete = true;
+            foreach ($surfaceChecks as $cid) {
+                if (!$has($cid) || $statusOf($cid) !== 'pass') {
+                    $complete = false;
+                    break;
+                }
+            }
+            if ($complete) {
+                $updates['surface'] = [
+                    'status' => 'pass',
+                    'why' => 'автопроверка: служебные пути — ' . $valueOf('http.paths')
+                        . '; админка в robots.txt — ' . $valueOf('robots.closes_admin')
+                        . '; upload/.htaccess — ' . $valueOf('htaccess.upload')
+                        . '; PHP в upload — ' . $valueOf('htaccess.upload_php')
+                        . '; PHP-файлов в upload — ' . $valueOf('upload.php_files'),
+                ];
+            }
+        }
+    }
+
+    // TLS, редирект и заголовки: HTTP-стенд — not_applicable, не pass.
+    $tlsChecks = ['http.tls', 'http.redirect', 'http.headers'];
+    $tlsStatuses = [];
+    $tlsReady = true;
+    foreach ($tlsChecks as $cid) {
+        if (!$has($cid)) {
+            $tlsReady = false;
+            break;
+        }
+        $st = $statusOf($cid);
+        if (!in_array($st, ['pass', 'warning', 'critical', 'not_applicable'], true)) {
+            $tlsReady = false;
+            break;
+        }
+        $tlsStatuses[$cid] = $st;
+    }
+    if ($tlsReady) {
+        $httpOnly = $tlsStatuses['http.tls'] === 'not_applicable'
+            && $tlsStatuses['http.redirect'] === 'not_applicable';
+        if ($httpOnly) {
+            $headersStatus = $tlsStatuses['http.headers'];
+            if ($headersStatus === 'pass') {
+                $updates['tls'] = [
+                    'status' => 'not_applicable',
+                    'why' => 'автопроверка: сайт работает по HTTP — TLS и редирект на HTTPS не применимы; '
+                        . 'защитные заголовки: ' . $valueOf('http.headers'),
+                ];
+            } elseif (in_array($headersStatus, ['warning', 'critical'], true)) {
+                $updates['tls'] = [
+                    'status' => 'warning',
+                    'why' => 'автопроверка: сайт работает по HTTP (TLS не применим), '
+                        . 'но защитные заголовки не на месте: ' . $valueOf('http.headers'),
+                ];
+            }
+        } elseif ($tlsStatuses['http.tls'] !== 'not_applicable'
+            && $tlsStatuses['http.redirect'] !== 'not_applicable') {
+            $issues = [];
+            $severity = '';
+            foreach ($tlsChecks as $cid) {
+                $st = $tlsStatuses[$cid];
+                if (!in_array($st, ['warning', 'critical'], true)) {
+                    continue;
+                }
+                if ($st === 'critical') {
+                    $severity = 'critical';
+                } elseif ($severity === '') {
+                    $severity = 'warning';
+                }
+                $value = $valueOf($cid);
+                $issues[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+            }
+            if ($issues !== []) {
+                $updates['tls'] = [
+                    'status' => $severity !== '' ? $severity : 'warning',
+                    'why' => 'автопроверка: ' . implode('; ', $issues),
+                ];
+            } elseif ($tlsStatuses['http.tls'] === 'pass'
+                && $tlsStatuses['http.redirect'] === 'pass'
+                && $tlsStatuses['http.headers'] === 'pass') {
+                $headersValue = $valueOf('http.headers');
+                if (str_starts_with($headersValue, 'нет')) {
+                    $updates['tls'] = [
+                        'status' => 'info',
+                        'why' => 'автопроверка: HTTPS и редирект настроены, но защитные заголовки неполные — '
+                            . $headersValue . '; дополнить заголовки и проверить результат',
+                    ];
+                } else {
+                    $updates['tls'] = [
+                        'status' => 'pass',
+                        'why' => 'автопроверка: TLS — ' . $valueOf('http.tls')
+                            . '; редирект — ' . $valueOf('http.redirect')
+                            . '; заголовки — ' . ($headersValue !== '' ? $headersValue : 'на месте'),
+                    ];
+                }
+            }
+        }
+    }
+
+    // Пользователи и 2FA: нужны runtime-настройки безопасности; pass не бывает.
+    $coreAdmins = [
+        'security.otp_enabled', 'security.otp_mandatory_using',
+        'security.otp_allow_recovery_codes', 'security.admin_policy',
+    ];
+    $coreReady = true;
+    foreach ($coreAdmins as $cid) {
+        if (!$has($cid)) {
+            $coreReady = false;
+            break;
+        }
+        $st = $statusOf($cid);
+        if ($st === '' || in_array($st, ['no_data', 'not_checked', 'manual', 'not_applicable'], true)) {
+            $coreReady = false;
+            break;
+        }
+    }
+    if ($coreReady) {
+        $adminChecks = $coreAdmins;
+        foreach (['security.users_2fa', 'db.admins_login'] as $cid) {
+            if ($has($cid)) {
+                $adminChecks[] = $cid;
+            }
+        }
+        $issues = [];
+        $infoNotes = [];
+        $hasWarning = false;
+        foreach ($adminChecks as $cid) {
+            $st = $statusOf($cid);
+            $value = $valueOf($cid);
+            if (in_array($st, ['warning', 'critical'], true)) {
+                $hasWarning = true;
+                $issues[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+            } elseif ($st === 'info') {
+                $infoNotes[] = $labelOf($cid) . ($value !== '' ? ': ' . $value : '');
+            }
+        }
+        if ($hasWarning) {
+            $updates['admins'] = [
+                'status' => 'warning',
+                'why' => 'автопроверка: ' . implode('; ', $issues)
+                    . '; полный список пользователей и пароли проверьте вручную',
+            ];
+        } else {
+            $updates['admins'] = [
+                'status' => 'info',
+                'why' => 'автопроверка: видимые настройки 2FA и политики в норме'
+                    . ($infoNotes !== [] ? '; замечания: ' . implode('; ', $infoNotes) : '')
+                    . '; полный список пользователей и пароли — только вручную',
+            ];
+        }
+    }
+
+    return $updates;
+}
+
+/**
  * Ручной чек-лист: то, что автоматика по снимку не проверяет.
  *
  * Статус `manual` — проверяется действием в админке или браузере;
@@ -1458,9 +1719,10 @@ function elv_report_manual_layers(): array
  *
  * @param array<string,mixed>|null $server валидные факты data/server.json
  * @param array<string,mixed>|null $runtime факты снимка для оценки MySQL
+ * @param array<int,array<string,mixed>>|null $checks проверки отчёта для слоя безопасности
  * @return array<int,array{id:string,layer:string,item:string,where:string,expect:string,status:string,why:string}>
  */
-function elv_report_manual_checklist(?array $server = null, ?array $runtime = null): array
+function elv_report_manual_checklist(?array $server = null, ?array $runtime = null, ?array $checks = null): array
 {
     $manual = 'результат виден только при ручной проверке: в файлах снимка его нет';
     $serverWhy = 'нужен доступ к серверу: снимок читает только файлы сайта и схему БД';
@@ -1643,6 +1905,24 @@ function elv_report_manual_checklist(?array $server = null, ?array $runtime = nu
             }
             $status = trim((string)($serverUpdates[$id]['status'] ?? ''));
             $why = trim((string)($serverUpdates[$id]['why'] ?? ''));
+            if ($status !== '') {
+                $item['status'] = $status;
+            }
+            if ($why !== '') {
+                $item['why'] = $why;
+            }
+        }
+        unset($item);
+    }
+    $securityUpdates = elv_report_manual_security_updates($checks);
+    if ($securityUpdates !== []) {
+        foreach ($items as &$item) {
+            $id = (string)($item['id'] ?? '');
+            if (!isset($securityUpdates[$id]) || !is_array($securityUpdates[$id])) {
+                continue;
+            }
+            $status = trim((string)($securityUpdates[$id]['status'] ?? ''));
+            $why = trim((string)($securityUpdates[$id]['why'] ?? ''));
             if ($status !== '') {
                 $item['status'] = $status;
             }
@@ -2916,7 +3196,8 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
                 !empty($serverState['valid']) && is_array($serverState['data'] ?? null)
                     ? $serverState['data']
                     : null,
-                $runtime
+                $runtime,
+                $b->checks
             ),
         ],
         'dependencies' => $dependencies,
@@ -7993,7 +8274,7 @@ function elv_report_lighthouse_html(array $lighthouse): string
 
 # Сбор снимка: оркестратор, метаданные, настройки и серверный сбор
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -12771,7 +13052,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
 
 # Внешний контур, веб-страница сбора и PDF
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: tools/bitrix/check-external.php =====
 
@@ -16752,7 +17033,7 @@ exit(0);
 
 # Сравнение прогонов и дымовой тест
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -21593,6 +21874,209 @@ smoke_check(
     ), JSON_UNESCAPED_UNICODE)
 );
 
+// 21. Ручной чек-лист «Безопасность и данные»: автоматика по проверкам отчёта.
+$manualMapOf = static function (array $report): array {
+    $map = [];
+    foreach ((array)($report['manual']['items'] ?? []) as $item) {
+        if (is_array($item)) {
+            $map[(string)($item['id'] ?? '')] = $item;
+        }
+    }
+    return $map;
+};
+$manualStatusesOf = static function (array $items, array $ids): array {
+    $out = [];
+    foreach ($ids as $id) {
+        $out[$id] = (string)($items[$id]['status'] ?? '');
+    }
+    return $out;
+};
+$secIds = ['admins', 'tls', 'surface', 'pdn'];
+$secManualNoFacts = $manualStatusesOf($manualMapOf(['manual' => ['items' => elv_report_manual_checklist()]]), $secIds);
+smoke_check(
+    'безопасность: без проверок admins/tls/surface/pdn остаются manual',
+    elv_report_manual_security_updates(null) === []
+        && elv_report_manual_security_updates([]) === []
+        && elv_report_manual_security_updates([['foo' => 'bar']]) === []
+        && $secManualNoFacts === [
+            'admins' => 'manual',
+            'tls' => 'manual',
+            'surface' => 'manual',
+            'pdn' => 'manual',
+        ]
+        && count(elv_report_manual_checklist()) === 18,
+    json_encode($secManualNoFacts, JSON_UNESCAPED_UNICODE)
+);
+
+$secSnap = $root . '/security-snapshot';
+smoke_copy_tree($checksSnap, $secSnap);
+$secWrite = static function (array $runtime, ?array $external) use ($secSnap): void {
+    file_put_contents(
+        $secSnap . '/data/runtime.json',
+        json_encode($runtime, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+    );
+    $extPath = $secSnap . '/data/external.json';
+    if ($external === null) {
+        if (is_file($extPath)) {
+            unlink($extPath);
+        }
+    } else {
+        file_put_contents(
+            $extPath,
+            json_encode($external, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+        );
+    }
+};
+$secRuntimeClean = [
+    'robots' => ['present' => true, 'blocks_all' => false, 'closes_admin' => true, 'sitemap' => []],
+    'sitemap' => ['files_total' => 0, 'seo' => ['sitemap' => 0]],
+    'htaccess' => [
+        'root' => ['present' => true, 'rewrite_rules' => 1, 'no_indexes' => true, 'limit_request_body' => true],
+        'upload' => ['present' => true, 'php_disabled' => true, 'bytes' => 100],
+        'bitrix' => ['present' => true],
+    ],
+    'upload' => ['present' => true, 'scanned' => 1, 'count' => 0, 'php' => [], 'truncated' => false],
+    'security' => [
+        'checks' => [
+            ['key' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'value' => 'Y', 'ok' => true],
+            ['key' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'value' => 'Y', 'ok' => true],
+            ['key' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'value' => 'Y', 'ok' => true],
+        ],
+        'admin_policy_level' => 'high',
+        'admin_group_policy' => ['PASSWORD_LENGTH' => 12],
+        'counts' => [
+            'users_with_2fa' => 2,
+            'groups_with_policy' => 1,
+            'antivirus_findings' => 0,
+            'sitecheck_results' => 1,
+        ],
+    ],
+    'db' => [
+        'admins' => [
+            'available' => true,
+            'admins' => 1,
+            'never_logged_in' => [],
+            'stale' => [],
+            'stale_days' => 180,
+        ],
+    ],
+];
+$secRuntimeWarn = $secRuntimeClean;
+$secRuntimeWarn['security']['checks'] = [
+    ['key' => 'otp_allow_recovery_codes', 'label' => 'Резервные коды 2FA разрешены', 'value' => 'N', 'ok' => false],
+    ['key' => 'otp_enabled', 'label' => 'Двухфакторная авторизация включена', 'value' => 'N', 'ok' => false],
+    ['key' => 'otp_mandatory_using', 'label' => '2FA обязательна для админов', 'value' => 'N', 'ok' => false],
+];
+unset($secRuntimeWarn['security']['admin_group_policy']);
+$secRuntimeWarn['security']['admin_policy_level'] = 'low';
+$secRuntimeWarn['security']['counts'] = [
+    'users_with_2fa' => 0,
+    'groups_with_policy' => 0,
+    'antivirus_findings' => 0,
+    'sitecheck_results' => 1,
+];
+$secRuntimeWarn['db']['admins'] = [
+    'available' => true,
+    'admins' => 1,
+    'never_logged_in' => [1],
+    'stale' => [],
+    'stale_days' => 180,
+];
+
+$secWrite($secRuntimeWarn, $httpFacts);
+$secStandManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secStandStatuses = $manualStatusesOf($secStandManual, $secIds);
+smoke_check(
+    'безопасность: HTTP-стенд — admins=warning, tls=not_applicable, surface=pass, pdn=manual',
+    $secStandStatuses === [
+        'admins' => 'warning',
+        'tls' => 'not_applicable',
+        'surface' => 'pass',
+        'pdn' => 'manual',
+    ]
+        && str_contains((string)($secStandManual['admins']['why'] ?? ''), 'Двухфакторная авторизация включена')
+        && str_contains((string)($secStandManual['admins']['why'] ?? ''), 'вручную')
+        && str_contains((string)($secStandManual['tls']['why'] ?? ''), 'HTTP')
+        && str_contains((string)($secStandManual['surface']['why'] ?? ''), 'открытых нет')
+        && str_contains((string)($secStandManual['pdn']['why'] ?? ''), 'юридическая'),
+    json_encode($secStandStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$secWrite($secRuntimeClean, $goodFacts);
+$secCleanManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secCleanStatuses = $manualStatusesOf($secCleanManual, $secIds);
+smoke_check(
+    'безопасность: HTTPS всё в норме — tls=pass, surface=pass, admins=info (не pass), pdn=manual',
+    $secCleanStatuses === [
+        'admins' => 'info',
+        'tls' => 'pass',
+        'surface' => 'pass',
+        'pdn' => 'manual',
+    ]
+        && ($secCleanManual['admins']['status'] ?? '') !== 'pass'
+        && str_contains((string)($secCleanManual['admins']['why'] ?? ''), 'вручную'),
+    json_encode($secCleanStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$secWrite($secRuntimeClean, $cspOnlyFacts);
+$secSoftManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+smoke_check(
+    'безопасность: HTTPS с мягкими заголовками — tls=info, не pass',
+    ($secSoftManual['tls']['status'] ?? '') === 'info'
+        && str_contains((string)($secSoftManual['tls']['why'] ?? ''), 'неполные'),
+    (string)($secSoftManual['tls']['status'] ?? '') . ' / ' . (string)($secSoftManual['tls']['why'] ?? '')
+);
+
+$secWrite($secRuntimeClean, $badFacts);
+$secBadManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secBadStatuses = $manualStatusesOf($secBadManual, ['admins', 'tls', 'surface']);
+smoke_check(
+    'безопасность: HTTPS с ошибками — tls=warning, surface=critical (открытый .git)',
+    $secBadStatuses === [
+        'admins' => 'info',
+        'tls' => 'warning',
+        'surface' => 'critical',
+    ]
+        && str_contains((string)($secBadManual['surface']['why'] ?? ''), '/.git/HEAD'),
+    json_encode($secBadStatuses, JSON_UNESCAPED_UNICODE)
+);
+
+$httpBadHeaders = $httpFacts;
+$httpBadHeaders['headers']['missing'] = ['X-Content-Type-Options'];
+$secWrite($secRuntimeClean, $httpBadHeaders);
+$secHttpBadManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+smoke_check(
+    'безопасность: HTTP с плохими заголовками — tls=warning, не not_applicable',
+    ($secHttpBadManual['tls']['status'] ?? '') === 'warning'
+        && str_contains((string)($secHttpBadManual['tls']['why'] ?? ''), 'заголовки'),
+    (string)($secHttpBadManual['tls']['status'] ?? '') . ' / ' . (string)($secHttpBadManual['tls']['why'] ?? '')
+);
+
+$secRuntimeNoSec = $secRuntimeClean;
+unset($secRuntimeNoSec['security']);
+$secWrite($secRuntimeNoSec, $goodFacts);
+$secNoSecManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secRuntimeNoSurface = $secRuntimeClean;
+unset($secRuntimeNoSurface['upload']);
+$secWrite($secRuntimeNoSurface, $goodFacts);
+$secNoSurfaceManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+$secWrite($secRuntimeClean, $softFacts);
+$secSoftPathsManual = $manualMapOf(elv_report_generate($secSnap, null, ['no_html' => true]));
+smoke_check(
+    'безопасность: неполные данные — admins/surface остаются manual (security, upload.php_files, http.paths no_data)',
+    ($secNoSecManual['admins']['status'] ?? '') === 'manual'
+        && ($secNoSecManual['tls']['status'] ?? '') === 'pass'
+        && ($secNoSurfaceManual['surface']['status'] ?? '') === 'manual'
+        && ($secNoSurfaceManual['admins']['status'] ?? '') === 'info'
+        && ($secSoftPathsManual['surface']['status'] ?? '') === 'manual'
+        && ($secSoftPathsManual['pdn']['status'] ?? '') === 'manual',
+    json_encode([
+        'no_security' => $secNoSecManual['admins']['status'] ?? '',
+        'no_upload' => $secNoSurfaceManual['surface']['status'] ?? '',
+        'soft_paths' => $secSoftPathsManual['surface']['status'] ?? '',
+    ], JSON_UNESCAPED_UNICODE)
+);
+
 smoke_rm($root);
 
 echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;
@@ -22090,7 +22574,7 @@ process.exit(failed === 0 ? 0 : 1);
 
 # Гейт, зеркало и CI
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: scripts/gate.php =====
 
@@ -23001,7 +23485,7 @@ jobs:
 
 # Документация: инструменты, правила, тест-план и чек-лист
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: tools/bitrix/README.md =====
 
@@ -23012,7 +23496,7 @@ updated: 2026-12-17
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
 artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/check-lighthouse.php`, `tools/bitrix/check-server.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 17.12.2026 — Lighthouse (пункты 3–4): сборщик `check-lighthouse.php` с медианой, таймаутом и понятными ошибками, `--lighthouse` в `make-snapshot.php` (`data/lighthouse.json`), провайдер `report/checks-lighthouse.php` и отдельный блок «Скорость (лабораторный замер)» в отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, битый JSON не валит отчёт, 87 проверок и 48/100 без изменений); 294 проверок smoke (живой прогон Lighthouse на Windows не выполнялся — `lighthouse` в PATH отсутствует, проверен фейковый `lighthouse` в smoke); 17.12.2026 — `report-editor.html`: ключ черновика `storeKey` по снимку и набору находок вместо id первой находки, импорт `statuses.json` и `editor-draft.json`, экспорт черновика с комментариями, копирование находки в JSON, живая проверка в Chrome по `file://` (`tests/editor-browser.mjs`, 15 проверок; в gate не входит); 17.12.2026 — закрыты P1-3, P1-4, P2-5: `snapshot-p0\new-report` пересобран с живого стенда 8081 (`88` проверок, `21/100`, `no_data` `0`), в `new-report-source\data\external.json` — HTTP-контур (12 путей, TTFB 2425 мс, `http.tls/http.redirect` = `not_applicable`), `elv-audit.php` безопасно прикладывает `external.json` или URL из белого списка `ELV_AUDIT_EXTERNAL_URLS` (чужой URL и битый файл отклоняются), живой веб-прогон на 8081 — `runner: spawn`, `88` проверок, `21/100`, `no_data` `0` (`snapshot-full-2026-12-17\web-run-external\`); 17.12.2026 — закрыт P1 по инфраструктуре и серверу: opt-in read-only сборщик `check-server.php` (`elv-bitrix-server/1`, только CLI, `--out` вне `DOCUMENT_ROOT`, без секретов и приватных ключей) собирает PHP-лимиты веб-процесса, `SHOW GLOBAL STATUS`/`SHOW REPLICA STATUS`, права/umask, cron, флаги SSH и свежесть бэкапов; на стенде 8081 `snapshot-p0\new-report` пересобран с `data/server.json` — 97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`), 9 серверных проверок получили реальные статусы (`server.ssh` — `not_applicable`, `server.backups` — `warning`, восстановление не подтверждалось вручную), ручной чек-лист — 12 «вручную», 4 `warning`, 1 `pass`, 1 `not_applicable`; 294 проверок smoke
+proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 17.12.2026 — Lighthouse (пункты 3–4): сборщик `check-lighthouse.php` с медианой, таймаутом и понятными ошибками, `--lighthouse` в `make-snapshot.php` (`data/lighthouse.json`), провайдер `report/checks-lighthouse.php` и отдельный блок «Скорость (лабораторный замер)» в отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, битый JSON не валит отчёт, 87 проверок и 48/100 без изменений); 294 проверок smoke (живой прогон Lighthouse на Windows не выполнялся — `lighthouse` в PATH отсутствует, проверен фейковый `lighthouse` в smoke); 17.12.2026 — `report-editor.html`: ключ черновика `storeKey` по снимку и набору находок вместо id первой находки, импорт `statuses.json` и `editor-draft.json`, экспорт черновика с комментариями, копирование находки в JSON, живая проверка в Chrome по `file://` (`tests/editor-browser.mjs`, 15 проверок; в gate не входит); 17.12.2026 — закрыты P1-3, P1-4, P2-5: `snapshot-p0\new-report` пересобран с живого стенда 8081 (`88` проверок, `21/100`, `no_data` `0`), в `new-report-source\data\external.json` — HTTP-контур (12 путей, TTFB 2425 мс, `http.tls/http.redirect` = `not_applicable`), `elv-audit.php` безопасно прикладывает `external.json` или URL из белого списка `ELV_AUDIT_EXTERNAL_URLS` (чужой URL и битый файл отклоняются), живой веб-прогон на 8081 — `runner: spawn`, `88` проверок, `21/100`, `no_data` `0` (`snapshot-full-2026-12-17\web-run-external\`); 17.12.2026 — закрыт P1 по инфраструктуре и серверу: opt-in read-only сборщик `check-server.php` (`elv-bitrix-server/1`, только CLI, `--out` вне `DOCUMENT_ROOT`, без секретов и приватных ключей) собирает PHP-лимиты веб-процесса, `SHOW GLOBAL STATUS`/`SHOW REPLICA STATUS`, права/umask, cron, флаги SSH и свежесть бэкапов; на стенде 8081 `snapshot-p0\new-report` пересобран с `data/server.json` — 97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`), 9 серверных проверок получили реальные статусы (`server.ssh` — `not_applicable`, `server.backups` — `warning`, восстановление не подтверждалось вручную), ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`, 2 `not_applicable`, 0 `not_checked` (слой «Безопасность и данные»: `admins`/`tls`/`surface` — по проверкам отчёта, `pdn` — вручную); 17.12.2026 — автоматические статусы ручного чек-листа слоя «Безопасность и данные» по фактам проверок (`admins`, `tls`, `surface`), `pdn` остаётся `manual`, 7 новых проверок smoke (294 → 301)
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -23459,6 +23943,18 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
 фактов сервера — только то, что собрал `check-server.php`; список печатается,
 сохраняется в `findings.json` и прикладывается к акту.
 
+Слой «Безопасность и данные» получает статусы из самих проверок отчёта, а не
+только из `server.json`: `admins` — по 2FA, политике админов и входам
+администраторов (при проблемах `warning`, при чистой картине `info`, но никогда
+не `pass`: список пользователей и пароли остаются ручными); `tls` — по
+`http.tls`, `http.redirect`, `http.headers` (HTTPS без ошибок — `pass`, HTTP —
+`not_applicable`, неполные заголовки — `info`, ошибки — `warning`); `surface`
+— по `http.paths`, `robots.closes_admin`, `htaccess.upload`,
+`htaccess.upload_php`, `upload.php_files` (`pass` только когда все пять
+проверок `pass`). Без нужных проверок (`no_data`/отсутствуют) пункты остаются
+`manual`, чтобы «нет данных» не становилось `pass`. `pdn` остаётся `manual`:
+юридические документы автоматика не оценивает.
+
 У каждой проверки есть статус: `pass`, `warning`/`critical` (находка),
 `not_applicable` (не применимо: например, CAPTCHA при выключенной регистрации),
 `no_data` (модуль не установлен или таблицы нет) и `not_checked`. В «в норме»
@@ -23814,7 +24310,7 @@ P0-1. Снимок снимался CLI из `/tmp/bitrix-tools` (вне `DOCUME
 | Процесс и ядро (P1-3) | `php`: `cli`, 8.3.36, `is_web = false` → `php.web_version` = `no_data` («сбор из CLI»); `core`: 26.1200.0 от 2026-10-28, 48 дней → `core.age` = `pass` |
 | Внешний контур (P1-2, 16.12.2026) | 12 служебных путей проверены: `.git`, `.svn`, `.hg`, `.env` → 404, `bitrix/.settings.php` → 200 с пустым телом (`neutral`), `dbconn.php`, `init.php`, `bitrix/tools/`, `upload/` → 403 — `http.paths` = `pass`; заголовки все на месте — `http.headers` = `pass`; TTFB 2478 мс (3 запроса) — `http.ttfb` = `warning`; схема HTTP, поэтому `http.tls` и `http.redirect` — `not_applicable` |
 | `new-report` и веб-режим (P1-3, P1-4, P2-5, 17.12.2026) | живой стенд 8081: `snapshot-p0\new-report` пересобран текущими инструментами (`88` проверок, `21/100`, `no_data` 0, `http.ttfb` 2425 мс `warning`, `http.headers/paths/static/seo/sitemap` `pass`, `http.tls/redirect` `not_applicable`); `elv-audit.php` с белым списком URL — `runner: spawn`, `88` проверок, `21/100`, `no_data` 0 (`snapshot-full-2026-12-17\web-run-external\`); smoke проверяет белый список, отказ чужого URL/метаданных, битый и неполный `external.json`, `--external-file=` |
-| Сервер и инфраструктура (17.12.2026) | на стенде 8081 собран `snapshot-p0\new-report-source\data\server.json` (PHP `apache2handler` 8.3.36 через `--web-php`, `memory_limit=512M`, `max_execution_time=600`, upload/post 128M, `max_input_vars=10000`; `SHOW GLOBAL STATUS` — ok, реплика — нет прав; 7 world-writable путей; 1 задача cron, журнал отсутствует; `/var/backups` пуст; `sshd_config` нет) и пересобран `snapshot-p0\new-report` — 97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`), `pass` 59, `no_data` 1 (`server.mysql_replica`), `not_checked` 2 (`integrations`, `load`); `server.file/php_limits/mysql_status/cron_schedule` — `pass`, `server.files_ownership/cron_log/backups` — `warning`, `server.ssh` — `not_applicable`; ручной чек-лист — 12 «вручную», 4 `warning`, 1 `pass`, 1 `not_applicable`, 0 `not_checked`; без `server.json` эталонные 87 проверок и 48/100 не меняются; smoke проверяет валидный, битый, неполный и секретный `server.json` |
+| Сервер и инфраструктура (17.12.2026) | на стенде 8081 собран `snapshot-p0\new-report-source\data\server.json` (PHP `apache2handler` 8.3.36 через `--web-php`, `memory_limit=512M`, `max_execution_time=600`, upload/post 128M, `max_input_vars=10000`; `SHOW GLOBAL STATUS` — ok, реплика — нет прав; 7 world-writable путей; 1 задача cron, журнал отсутствует; `/var/backups` пуст; `sshd_config` нет) и пересобран `snapshot-p0\new-report` — 97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`), `pass` 59, `no_data` 1 (`server.mysql_replica`), `not_checked` 2 (`integrations`, `load`); `server.file/php_limits/mysql_status/cron_schedule` — `pass`, `server.files_ownership/cron_log/backups` — `warning`, `server.ssh` — `not_applicable`; ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`, 2 `not_applicable`, 0 `not_checked` (`admins` — `warning`, `tls` — `not_applicable`, `surface` — `pass`, `pdn` — `manual`); без `server.json` эталонные 87 проверок и 48/100 не меняются; smoke проверяет валидный, битый, неполный и секретный `server.json` |
 
 Снимки лежат в `snapshot-p0\`: `clean62`, `debug62`, `robots62`, `template62`,
 `myisam`, `upload`. Сравнения — в `snapshot-p0\compare\`: `self-clean62`
@@ -23840,7 +24336,7 @@ node tools/bitrix/tests/editor-browser.mjs
 установленный браузер (путь можно задать через `ELV_CHROME`, PHP — через
 `ELV_PHP`).
 
-294 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+301 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -23927,7 +24423,15 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
 валидный — 9 проверок `server.*` (лимиты, MySQL/реплика, права, cron, SSH,
 бэкапы с `info`/`warning`/`pass` по отметке восстановления), обновление
 `not_checked.server/db/backup` и ручного чек-листа, статусы в HTML/CSV/реестре
-(`manual` → «вручную», `warning`/`pass`/`not_applicable` — общие классы).
+(`manual` → «вручную», `warning`/`pass`/`not_applicable` — общие классы);
+17.12.2026 — ручной чек-лист слоя «Безопасность и данные»: без проверок
+`admins`/`tls`/`surface`/`pdn` остаются `manual`, HTTP-стенд даёт
+`admins=warning`, `tls=not_applicable`, `surface=pass`, `pdn=manual`; HTTPS в
+норме — `tls=pass`, `surface=pass`, `admins=info` (не `pass`); мягкие
+CSP/Referrer — `tls=info`; ошибки HTTPS — `tls=warning`, `surface=critical`;
+HTTP с плохими заголовками — `tls=warning`; неполные данные (`security`,
+`upload`, `http.paths` `no_data`) — `admins`/`surface` остаются `manual`;
+`pdn` всегда `manual`.
 Код выхода `0` — всё прошло.
 
 ## Проверка в CI
@@ -23957,7 +24461,9 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
   проверок честно дают `no_data`. Серверные факты (лимиты PHP, MySQL, права,
   cron, SSH, бэкапы) собираются отдельным opt-in запуском `check-server.php`
   владельцем/администратором; без `data/server.json` они остаются в ручном
-  чек-листе (18 пунктов) и блоке «Не проверялось» (`not_checked`).
+  чек-листе (18 пунктов) и блоке «Не проверялось» (`not_checked`). Слой
+  «Безопасность и данные» получает статусы `admins`/`tls`/`surface` из проверок
+  отчёта (без нужных данных — `manual`), `pdn` остаётся `manual`.
 - Лабораторный замер Lighthouse (`check-lighthouse.php`, `--lighthouse`) —
   только CLI и только при установленных Node.js 22+, Chrome и `lighthouse` в
   PATH: в веб-набор и `elv-audit.php` он не входит, а его баллы и метрики не
@@ -24525,7 +25031,7 @@ inline-путь, robots без групп `User-agent`, пропажу клас�
 | Уровень | Чем | Что ловит | Где |
 |---|---|---|---|
 | Синтаксис | `php -l` каждого изменённого файла | опечатки, незакрытые скобки | локально |
-| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок; guard `PHP_SAPI` во всех инструментах, `pack-web`, плейсхолдеры секретов, CSV-инъекция, инвариант `check()`, TLS из `OpenSSLCertificate`, TTFB без подключения, мягкие заголовки, вердикты путей и WAF/CDN, магазин на фикстурах, `db.variables`, `tree.hygiene`, `php.*`, `core.hashes`, `http.static`/`http.seo`/`http.sitemap`, покрытие, домены и `ai_summary`, визуальный слой отчёта (иконки и классы 7 статусов, легенда, печать, блок покрытия и топ-3, план работ, «Что уже сделано хорошо», риск на каждой находке, иконки и полосы доменов, команда реестра и глоссарий); доработки 17.12.2026 (безопасный `htaccess.bitrix`, порядок 2FA, `score = null`, 7 плашек покрытия и раздельные подписи, `effect` по находке, `crontab = null`, блок «Как получить полный отчёт», `--statuses` в HTML, слияние `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html` и ключ черновика `storeKey`, импорт `statuses.json`/`editor-draft.json`, экспорт комментариев и копирование находки); Lighthouse (сборщик `check-lighthouse.php`: разбор JSON, медиана, 1–9 прогонов, таймаут, понятные ошибки, `--desktop`, `make-snapshot --lighthouse` с фейковым `lighthouse` в PATH; блок «Скорость (лабораторный замер)»: без файла 87/48 без блока, mobile, desktop TBT справочно, пороги LCP/CLS/TBT, битый и неполный JSON, compare без дельт); внешний контур в веб-режиме (белый список URL, отказ чужого хоста и служебных IP, битый/неполный `external.json`, `--external-file=`); серверный opt-in сбор (`check-server.php`: guard/CLI-коды, запись вне docroot без секретов, `--web-php`, `.settings.php` без вывода, скан секретов, cron-скраб, `--restore-verified`, валидный/битый/секретный/отсутствующий `server.json`, 9 проверок `server.*`, статусы ручного чек-листа и «Не проверялось», HTML/CSV/реестр) | 294 проверок |
+| Логика без сайта | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` | robots по группам, фильтры снимка, статусы отчёта, карточка находки, ручной чек-лист, php в `upload/`, константы `dbconn.php`, размеры БД, очередь `b_event`, администраторы, живое дерево, SAPI и версия PHP, дата сборки ядра, внешний контур, сравнение отчётов, реестр и провайдеры проверок; guard `PHP_SAPI` во всех инструментах, `pack-web`, плейсхолдеры секретов, CSV-инъекция, инвариант `check()`, TLS из `OpenSSLCertificate`, TTFB без подключения, мягкие заголовки, вердикты путей и WAF/CDN, магазин на фикстурах, `db.variables`, `tree.hygiene`, `php.*`, `core.hashes`, `http.static`/`http.seo`/`http.sitemap`, покрытие, домены и `ai_summary`, визуальный слой отчёта (иконки и классы 7 статусов, легенда, печать, блок покрытия и топ-3, план работ, «Что уже сделано хорошо», риск на каждой находке, иконки и полосы доменов, команда реестра и глоссарий); доработки 17.12.2026 (безопасный `htaccess.bitrix`, порядок 2FA, `score = null`, 7 плашек покрытия и раздельные подписи, `effect` по находке, `crontab = null`, блок «Как получить полный отчёт», `--statuses` в HTML, слияние `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html` и ключ черновика `storeKey`, импорт `statuses.json`/`editor-draft.json`, экспорт комментариев и копирование находки); Lighthouse (сборщик `check-lighthouse.php`: разбор JSON, медиана, 1–9 прогонов, таймаут, понятные ошибки, `--desktop`, `make-snapshot --lighthouse` с фейковым `lighthouse` в PATH; блок «Скорость (лабораторный замер)»: без файла 87/48 без блока, mobile, desktop TBT справочно, пороги LCP/CLS/TBT, битый и неполный JSON, compare без дельт); внешний контур в веб-режиме (белый список URL, отказ чужого хоста и служебных IP, битый/неполный `external.json`, `--external-file=`); серверный opt-in сбор (`check-server.php`: guard/CLI-коды, запись вне docroot без секретов, `--web-php`, `.settings.php` без вывода, скан секретов, cron-скраб, `--restore-verified`, валидный/битый/секретный/отсутствующий `server.json`, 9 проверок `server.*`, статусы ручного чек-листа и «Не проверялось», HTML/CSV/реестр); ручной чек-лист слоя «Безопасность и данные» (без фактов `manual`, HTTP-стенд `admins=warning`/`tls=not_applicable`/`surface=pass`/`pdn=manual`, HTTPS в норме `tls=pass`/`surface=pass`/`admins=info`, мягкие заголовки `tls=info`, ошибки `warning`/`critical`, неполные данные — `manual`) | 301 проверок |
 | Редактор статусов | `node tools\bitrix\tests\editor-browser.mjs` | живая работа `report-editor.html` по `file://`: выбор статуса, комментарий, `localStorage`, перезагрузка, скачивание `statuses.json` и `editor-draft.json`, импорт плоской карты и черновика, копирование находки и команды, сброс, ошибки консоли | Chrome headless по CDP (Node.js 22+, без npm); в `gate.bat` не входит — нужен браузер | 17.12.2026 — 15/15, 0 ошибок консоли |
 | Отчёт | `make-report.php` по эталонному снимку | регрессия проверок и оценки | 87 проверок, 48/100 |
 | Состав проекта | `scripts\gate.bat` | нет файла, разошлось зеркало, нет отчёта, счётчики документов, `pack-web` в чистом процессе | exit 0 |
@@ -24640,6 +25146,10 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
   8081: нужны Node.js 22+, Chrome и `lighthouse` в PATH; в smoke сборщик,
   `make-snapshot --lighthouse` и блок отчёта проверены фикстурами и фейковым
   `lighthouse`.
+- Юридическая проверка документов (пункт `pdn` слоя «Безопасность и данные»)
+  остаётся ручной: автоматика не оценивает содержание политик и согласий;
+  `admins` не получает `pass` без ручной проверки списка пользователей и
+  паролей; без нужных проверок `admins`/`tls`/`surface` остаются `manual`.
 
 Эти пункты — в `Что доделать.txt` с приоритетами; выдумывать «зелёный»
 результат вместо прогона запрещено.
@@ -24648,7 +25158,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (294 smoke, 87 отчёт);
+- число проверок совпадает с ожидаемым (301 smoke, 87 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -24678,7 +25188,7 @@ php -S 127.0.0.1:8000 -t <каталог-с-elv-audit.php>
 
 - [ ] `php -l` изменённых файлов — 0 ошибок.
 - [ ] `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — «Все проверки
-      прошли: 294».
+      прошли: 301».
 - [ ] `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт, зеркало,
       счётчики документов, набор `pack-web`).
 - [ ] Отчёт по эталонному снимку собирается: 87 проверок, 48/100.
@@ -24708,7 +25218,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 - команда завершилась с кодом 0;
 - в выводе нет новых `FAIL`;
-- число проверок совпадает с ожидаемым (294 smoke, 87 отчёт);
+- число проверок совпадает с ожидаемым (301 smoke, 87 отчёт);
 - проверка действительно выполнилась, а не была пропущена фильтром или
   отсутствием данных.
 
@@ -24724,7 +25234,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 ```text
 Изменено: tools/bitrix/make-report.php:959
-Проверено: php -l — 0, smoke — 294/294, gate — exit 0, отчёт — 87 проверок, 48/100
+Проверено: php -l — 0, smoke — 301/301, gate — exit 0, отчёт — 87 проверок, 48/100
 Не проверено: негативные сценарии spawn на Linux (таймаут, обрыв воркера, большой архив; базовый CI web-linux прогон 49811347083 success), стенд с магазином
 Следующий шаг: <одна строка>
 ```
@@ -24735,7 +25245,7 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 
 # История и планы: журнал, бэклог, changelog
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: CHANGELOG.md =====
 
@@ -24744,6 +25254,86 @@ PHP не в PATH: `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`.
 История изменений комплекта. Формат — Keep a Changelog; версия комплекта, а не
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
+
+## [0.8.6] — 2026-12-17
+
+Слой «Безопасность и данные» ручного чек-листа (`admins`, `tls`, `surface`)
+получает статусы из проверок отчёта вместо постоянного `manual`: без нужных
+фактов остаётся `manual`, `admins` никогда не `pass`, `pdn` остаётся ручным.
+В `snapshot-p0\new-report` ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`,
+2 `not_applicable` (`admins=warning`, `tls=not_applicable`, `surface=pass`,
+`pdn=manual`); проверки, оценка и находки не изменились (97, 6/100, 26). Эталон
+без данных — по-прежнему 87 проверок, 48/100, 15 доменов и 18 ручных пунктов.
+Дымовой тест — 301 проверок. В бэклоге остались только заблокированные P0-1 и
+P1-2.
+
+### Добавлено
+
+- `tools/bitrix/make-report.php` — `elv_report_manual_security_updates(?array $checks)`:
+  - `admins` требует все четыре проверки `security.otp_enabled`,
+    `security.otp_mandatory_using`, `security.otp_allow_recovery_codes`,
+    `security.admin_policy` с реальным статусом (иначе `manual`); проблемы среди
+    них и опциональных `security.users_2fa`/`db.admins_login` → `warning` с
+    причинами; при норме `info` с пометкой, что список пользователей и пароли
+    проверяются вручную; `admins` никогда не `pass`;
+  - `tls` требует `http.tls`, `http.redirect`, `http.headers` (иначе `manual`):
+    HTTP-only → `not_applicable` (заголовки `pass`) или `warning` (заголовки с
+    проблемами); HTTPS с `warning`/`critical` → тот же статус; HTTPS всё `pass`
+    с мягкими CSP/Referrer-Policy → `info`; иначе `pass`;
+  - `surface` требует `http.paths` в `pass`/`warning`/`critical` (иначе
+    `manual`) и смотрит `http.paths`, `robots.closes_admin`,
+    `htaccess.upload`, `htaccess.upload_php`, `upload.php_files`: `critical`
+    при любом `critical`, иначе `warning`; `pass` только когда все пять есть и
+    `pass`; при неполных данных без проблем — `manual`;
+  - `pdn` не меняется и остаётся `manual` — юридические документы проверяет
+    человек.
+- `tools/bitrix/tests/smoke.php` — 7 проверок слоя «Безопасность и данные»:
+  без данных все четыре пункта `manual`; HTTP-стенд; HTTPS в норме (`admins`
+  `info`, не `pass`); мягкие заголовки (`tls` `info`); ошибки HTTPS
+  (`tls=warning`, `surface=critical`); HTTP с плохими заголовками
+  (`tls=warning`); неполные данные (`admins`/`surface` остаются `manual`).
+
+### Изменено
+
+- `elv_report_manual_checklist(?array $server = null, ?array $runtime = null,
+  ?array $checks = null)` — обратно совместимая сигнатура; `elv_report_build()`
+  передаёт `$b->checks`; обновления безопасности применяются после серверных.
+  Новых находок нет: меняются только статусы и `why` пунктов, находки, оценка
+  и счётчики прежние.
+- `snapshot-p0\new-report\` пересобран: 97 проверок, 6/100, 26 находок
+  (17 `warning`, 9 `info`); ручной чек-лист — 9 «вручную», 5 `warning`, 2
+  `pass`, 2 `not_applicable`, 0 `not_checked` (`admins=warning`,
+  `tls=not_applicable`, `surface=pass`, `pdn=manual`); обновлены
+  `findings.json`, `report.html`, `report.doc`, `registry.*`, `report.pdf`,
+  `snapshot-p0\README.md` (`report-editor.html` не менялся).
+- `Что доделать.txt` (пункт добавлен и закрыт в том же заходе, в бэклоге
+  осталось 2: P0-1, P1-2), `Что сделано.txt`, `tools/bitrix/README.md`,
+  `README.md`, `ЧИТАЙ.md`, `AGENTS.md`, `project-context.md`,
+  `docs/Тест-план.md`, `templates/verify-checklist.md`,
+  `test/ai-chat/compact/01-context.txt`; снимки `test/ai-chat` и зеркало
+  обновлены.
+
+### Проверено
+
+- `php -l tools/bitrix/make-report.php tools/bitrix/tests/smoke.php` —
+  0 ошибок; smoke — 301/301, exit 0.
+- `snapshot-p0\new-report` пересобран: 97 проверок, 6/100, 26 находок,
+  покрытие 90/97 (`pass` 59, `warning` 20, `info` 11, `not_applicable` 4,
+  `no_data` 1, `not_checked` 2), ручной чек-лист 9/5/2/2.
+- Эталон без данных не изменился: 87 проверок, 48/100, 15 доменов, 16 находок,
+  18 ручных пунктов (`admins=warning`, `tls`/`surface`/`pdn` = `manual`), файлы
+  эталона на диске не перезаписывались.
+- `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт по эталону,
+  счётчики, `pack-web`, зеркало).
+
+### Не проверено
+
+- Живой HTTPS-сайт для `tls`/`surface`: стенд 8081 работает по HTTP; ветка
+  HTTPS проверена фикстурами smoke и CI `tls-live`.
+- Ручная проверка списка пользователей и паролей (`admins` намеренно не
+  `pass`) и юридическая проверка документов (`pdn` остаётся `manual`).
+- Негативные сценарии Linux-ветки `proc_open` (P0-1) и стенд с
+  `sale`/`catalog` (P1-2) — остаются открытыми.
 
 ## [0.8.5] — 2026-12-17
 
@@ -25555,7 +26145,8 @@ bitrix`): установка на сайт, веб-доступ, TLS в PHP 8, �
 
 # Что доделать — аудит сайтов на 1С-Битрикс
 
-Срез: 17.12.2026, после закрытия ручного чек-листа, негативных тестов
+Срез: 17.12.2026, после закрытия ручного чек-листа, автоматических статусов
+слоя «Безопасность и данные» (`admins`/`tls`/`surface`), негативных тестов
 P0-1, сравнения прогонов, реестра работ, констант `dbconn.php`, read-only SQL
 по базе, живого дерева вне снимка, версии PHP веб-процесса с возрастом ядра,
 внешнего контура, PDF отчёта, скрипта зеркала, переноса всех доменов проверок
@@ -25608,6 +26199,12 @@ web-run-external\`). Подробности — в `Что сделано.txt`.
 получают реальные статусы из `data/server.json` без записи в сайт/БД, без
 изменения настроек и без секретов; без доступа к серверу честный
 `not_checked` остаётся. Подробности — в `Что сделано.txt`.
+17.12.2026 добавлен и закрыт пункт — автоматические статусы слоя «Безопасность
+и данные» ручного чек-листа (`admins`/`tls`/`surface` по проверкам отчёта, без
+данных — `manual`, `pdn` остаётся вручную; `admins` никогда не `pass`):
+HTTP-стенд даёт `admins=warning`/`tls=not_applicable`/`surface=pass`/`pdn=manual`,
+7 новых проверок smoke (301), эталон — 87 проверок, 48/100, 18 ручных пунктов.
+Подробности — в `Что сделано.txt`.
 Всего 2 пунктов: P0 — 1, P1 — 1, P2 — 0.
 Закрытое — в `Что сделано.txt`. Формат пункта — `docs\AGENTS-workflow.md` §2.
 
@@ -25735,6 +26332,85 @@ smoke-фикстуры, таймаут и фейковый `lighthouse` в PATH.
 
 Журнал, свежее сверху. Формат: дата, что было, что сделано, чем проверено,
 что **не** проверено.
+
+---
+
+## 17.12.2026 — статусы слоя «Безопасность и данные» ручного чек-листа из проверок отчёта
+
+**Было:** ручной чек-лист из 18 пунктов держал слой «Безопасность и данные»
+(`admins`, `tls`, `surface`, `pdn`) целиком в `manual`, хотя факты для `admins`
+(2FA, политика, входы администраторов), `tls` (`http.tls`/`http.redirect`/
+`http.headers`) и `surface` (`http.paths`, `robots.closes_admin`,
+`.htaccess`/PHP в `upload/`) уже есть в проверках отчёта. Задача — добавить
+пункт в `Что доделать.txt` и сделать этапы автоматически.
+
+**Сделано:**
+
+- **`tools/bitrix/make-report.php`.** Добавлен
+  `elv_report_manual_security_updates(?array $checks)`;
+  `elv_report_manual_checklist(?array $server = null, ?array $runtime = null,
+  ?array $checks = null)` (сигнатура обратно совместима) применяет обновления
+  после серверных; `elv_report_build()` передаёт `$b->checks`.
+  - `admins`: нужны все четыре проверки `security.otp_enabled`,
+    `security.otp_mandatory_using`, `security.otp_allow_recovery_codes`,
+    `security.admin_policy` с реальным статусом (не
+    `no_data`/`not_checked`/`manual`/`not_applicable`/отсутствует), иначе
+    `manual`; `warning`/`critical` среди них и опциональных
+    `security.users_2fa`/`db.admins_login` → `warning` с причинами; при норме
+    `info` с пометкой, что полный список пользователей и пароли проверяются
+    вручную; `admins` никогда не `pass`.
+  - `tls`: нужны `http.tls`, `http.redirect`, `http.headers` с допустимым
+    статусом, иначе `manual`; HTTP-only (`tls` и `redirect` —
+    `not_applicable`) → `not_applicable` при `pass` заголовков и `warning` при
+    их проблемах; HTTPS с `warning`/`critical` → тот же статус; HTTPS всё
+    `pass`, но заголовки с мягкими замечаниями (значение начинается с «нет») →
+    `info`; иначе `pass`.
+  - `surface`: нужен `http.paths` со статусом `pass`/`warning`/`critical`,
+    иначе `manual`; учитываются `http.paths`, `robots.closes_admin`,
+    `htaccess.upload`, `htaccess.upload_php`, `upload.php_files`; `critical`
+    при любом `critical`, иначе `warning`; `pass` только когда все пять
+    проверок есть и `pass`; при неполных данных без проблем — `manual`.
+  - `pdn` не трогается — остаётся `manual` (юридические документы проверяет
+    человек). Новых находок нет: меняются только статусы и `why` пунктов,
+    находки/оценка/проверки/счётчики не меняются.
+- **Тесты.** `tools/bitrix/tests/smoke.php` — 7 новых проверок: без данных все
+  четыре пункта `manual` и 18 пунктов; HTTP-стенд (`admins=warning`,
+  `tls=not_applicable`, `surface=pass`, `pdn=manual`); HTTPS в норме
+  (`tls=pass`, `surface=pass`, `admins=info`, не `pass`); мягкие
+  CSP/Referrer (`tls=info`); ошибки HTTPS (`tls=warning`, `surface=critical`);
+  HTTP с плохими заголовками (`tls=warning`); неполные данные (`security`,
+  `upload`, `http.paths` `no_data` → `admins`/`surface` остаются `manual`).
+  **294 → 301 проверок**, exit 0.
+- **Отчёт `snapshot-p0\new-report\`.** Пересобран текущим `make-report.php`:
+  97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`), покрытие 90/97,
+  `pass` 59, `warning` 20, `info` 11, `not_applicable` 4, `no_data` 1,
+  `not_checked` 2; ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`,
+  2 `not_applicable`, 0 `not_checked` (`admins=warning`,
+  `tls=not_applicable`, `surface=pass`, `pdn=manual`). Пересобраны
+  `findings.json`, `registry.csv/md`, `report.html`, `report.doc`,
+  `report.pdf`; `report-editor.html` не менялся.
+- **Документация.** `snapshot-p0\README.md`, `Что доделать.txt` (пункт добавлен
+  и закрыт, осталось 2: P0-1, P1-2), `tools/bitrix/README.md`, `README.md`,
+  `ЧИТАЙ.md`, `AGENTS.md`, `project-context.md`, `docs/Тест-план.md`,
+  `templates/verify-checklist.md`, `CHANGELOG.md` (0.8.6),
+  `test/ai-chat/compact/01-context.txt`; снимки `test/ai-chat` и зеркало
+  обновлены.
+
+**Проверено:** `php -l tools/bitrix/make-report.php tools/bitrix/tests/smoke.php`
+— 0 ошибок; smoke — 301/301, exit 0; `make-report.php` по
+`snapshot-p0\new-report-source` — 97 проверок, 6/100, 26 находок, ручной
+чек-лист 9/5/2/2 (`admins=warning`, `tls=not_applicable`, `surface=pass`,
+`pdn=manual`); без данных эталонный отчёт — по-прежнему 87 проверок, 48/100,
+15 доменов, 16 находок, 18 ручных пунктов (`admins=warning`,
+`tls`/`surface`/`pdn` = `manual`), файлы эталона на диске не перезаписывались;
+`php scripts\mirror.php`; `scripts\gate.bat` — exit 0.
+
+**Не проверено:** живой HTTPS-сайт для `tls`/`surface` (ветка проверена
+фикстурами smoke и CI `tls-live`; стенд 8081 работает по HTTP); ручная проверка
+списка пользователей и паролей (`admins` намеренно не `pass`); юридическая
+проверка документов (`pdn` остаётся `manual`); негативные сценарии Linux-ветки
+`proc_open` (P0-1) и стенд с `sale`/`catalog` (P1-2) остаются открытыми.
+Изменения закоммичены и отправлены в `main` после проверки гейтом.
 
 ---
 
@@ -27594,7 +28270,7 @@ PHP (`C:\laragon\bin\php\php-8.3.30`).
 
 # Эталонный снимок: манифест, находки и реестр работ
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: snapshot-2026-12-15/bitrix-snapshot/manifest.json =====
 

@@ -4,6 +4,86 @@
 Битрикса. Версия пока документальная: отдельного релизного артефакта нет,
 поставка — копирование `tools\bitrix`.
 
+## [0.8.6] — 2026-12-17
+
+Слой «Безопасность и данные» ручного чек-листа (`admins`, `tls`, `surface`)
+получает статусы из проверок отчёта вместо постоянного `manual`: без нужных
+фактов остаётся `manual`, `admins` никогда не `pass`, `pdn` остаётся ручным.
+В `snapshot-p0\new-report` ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`,
+2 `not_applicable` (`admins=warning`, `tls=not_applicable`, `surface=pass`,
+`pdn=manual`); проверки, оценка и находки не изменились (97, 6/100, 26). Эталон
+без данных — по-прежнему 87 проверок, 48/100, 15 доменов и 18 ручных пунктов.
+Дымовой тест — 301 проверок. В бэклоге остались только заблокированные P0-1 и
+P1-2.
+
+### Добавлено
+
+- `tools/bitrix/make-report.php` — `elv_report_manual_security_updates(?array $checks)`:
+  - `admins` требует все четыре проверки `security.otp_enabled`,
+    `security.otp_mandatory_using`, `security.otp_allow_recovery_codes`,
+    `security.admin_policy` с реальным статусом (иначе `manual`); проблемы среди
+    них и опциональных `security.users_2fa`/`db.admins_login` → `warning` с
+    причинами; при норме `info` с пометкой, что список пользователей и пароли
+    проверяются вручную; `admins` никогда не `pass`;
+  - `tls` требует `http.tls`, `http.redirect`, `http.headers` (иначе `manual`):
+    HTTP-only → `not_applicable` (заголовки `pass`) или `warning` (заголовки с
+    проблемами); HTTPS с `warning`/`critical` → тот же статус; HTTPS всё `pass`
+    с мягкими CSP/Referrer-Policy → `info`; иначе `pass`;
+  - `surface` требует `http.paths` в `pass`/`warning`/`critical` (иначе
+    `manual`) и смотрит `http.paths`, `robots.closes_admin`,
+    `htaccess.upload`, `htaccess.upload_php`, `upload.php_files`: `critical`
+    при любом `critical`, иначе `warning`; `pass` только когда все пять есть и
+    `pass`; при неполных данных без проблем — `manual`;
+  - `pdn` не меняется и остаётся `manual` — юридические документы проверяет
+    человек.
+- `tools/bitrix/tests/smoke.php` — 7 проверок слоя «Безопасность и данные»:
+  без данных все четыре пункта `manual`; HTTP-стенд; HTTPS в норме (`admins`
+  `info`, не `pass`); мягкие заголовки (`tls` `info`); ошибки HTTPS
+  (`tls=warning`, `surface=critical`); HTTP с плохими заголовками
+  (`tls=warning`); неполные данные (`admins`/`surface` остаются `manual`).
+
+### Изменено
+
+- `elv_report_manual_checklist(?array $server = null, ?array $runtime = null,
+  ?array $checks = null)` — обратно совместимая сигнатура; `elv_report_build()`
+  передаёт `$b->checks`; обновления безопасности применяются после серверных.
+  Новых находок нет: меняются только статусы и `why` пунктов, находки, оценка
+  и счётчики прежние.
+- `snapshot-p0\new-report\` пересобран: 97 проверок, 6/100, 26 находок
+  (17 `warning`, 9 `info`); ручной чек-лист — 9 «вручную», 5 `warning`, 2
+  `pass`, 2 `not_applicable`, 0 `not_checked` (`admins=warning`,
+  `tls=not_applicable`, `surface=pass`, `pdn=manual`); обновлены
+  `findings.json`, `report.html`, `report.doc`, `registry.*`, `report.pdf`,
+  `snapshot-p0\README.md` (`report-editor.html` не менялся).
+- `Что доделать.txt` (пункт добавлен и закрыт в том же заходе, в бэклоге
+  осталось 2: P0-1, P1-2), `Что сделано.txt`, `tools/bitrix/README.md`,
+  `README.md`, `ЧИТАЙ.md`, `AGENTS.md`, `project-context.md`,
+  `docs/Тест-план.md`, `templates/verify-checklist.md`,
+  `test/ai-chat/compact/01-context.txt`; снимки `test/ai-chat` и зеркало
+  обновлены.
+
+### Проверено
+
+- `php -l tools/bitrix/make-report.php tools/bitrix/tests/smoke.php` —
+  0 ошибок; smoke — 301/301, exit 0.
+- `snapshot-p0\new-report` пересобран: 97 проверок, 6/100, 26 находок,
+  покрытие 90/97 (`pass` 59, `warning` 20, `info` 11, `not_applicable` 4,
+  `no_data` 1, `not_checked` 2), ручной чек-лист 9/5/2/2.
+- Эталон без данных не изменился: 87 проверок, 48/100, 15 доменов, 16 находок,
+  18 ручных пунктов (`admins=warning`, `tls`/`surface`/`pdn` = `manual`), файлы
+  эталона на диске не перезаписывались.
+- `scripts\gate.bat` — exit 0 (состав, `php -l`, smoke, отчёт по эталону,
+  счётчики, `pack-web`, зеркало).
+
+### Не проверено
+
+- Живой HTTPS-сайт для `tls`/`surface`: стенд 8081 работает по HTTP; ветка
+  HTTPS проверена фикстурами smoke и CI `tls-live`.
+- Ручная проверка списка пользователей и паролей (`admins` намеренно не
+  `pass`) и юридическая проверка документов (`pdn` остаётся `manual`).
+- Негативные сценарии Linux-ветки `proc_open` (P0-1) и стенд с
+  `sale`/`catalog` (P1-2) — остаются открытыми.
+
 ## [0.8.5] — 2026-12-17
 
 Закрыт P1 «Инфраструктура и сервер»: безопасный opt-in read-only сбор

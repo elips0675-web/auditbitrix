@@ -1,6 +1,6 @@
 # Контекст проекта: что это, как устроено, правила работы
 
-Срез: 17.12.2026. Коммит: `cc1c9c4`.
+Срез: 17.12.2026. Коммит: `31f2740`.
 
 ===== FILE: ЧИТАЙ.md =====
 
@@ -113,14 +113,20 @@ sitemap` — `pass`, `http.ttfb` — `warning` 2425 мс, `http.tls/redirect` �
 каталогов, cron, бэкапы; секретов нет); `snapshot-p0\new-report` пересобран:
 **97 проверок, 6/100, 26 находок** (17 `warning`, 9 `info`), `pass` 59,
 `no_data` 1 (`server.mysql_replica`), `not_checked` 2 (`integrations`, `load`),
-`not_applicable` 4; ручной чек-лист — 12 «вручную», 4 `warning`, 1 `pass`,
-1 `not_applicable`, 0 `not_checked`; `not_checked.server/db/backup` перешли из
+`not_applicable` 4; ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`,
+2 `not_applicable`, 0 `not_checked`; `not_checked.server/db/backup` перешли из
 `not_checked` в `warning`, `server.ssh` — `not_applicable` (sshd_config нет),
 `server.file/php_limits/mysql_status/cron_schedule` — `pass`,
 `server.files_ownership/cron_log/backups` — `warning`; `not_checked.integrations`
-и `not_checked.load` остались `not_checked`. Без `server.json` эталон
-по-прежнему даёт 87 проверок, 48/100, 15 доменов и 18 ручных пунктов, а
-битый/с секретами `server.json` отклоняется без падения отчёта.
+и `not_checked.load` остались `not_checked`. Слой «Безопасность и данные»
+получает статусы из проверок отчёта: на стенде 8081 `admins` — `warning`
+(2FA/политика/входы), `tls` — `not_applicable` (сайт по HTTP), `surface` —
+`pass` (служебные пути закрыты), `pdn` — `manual` (юридические документы).
+Без нужных проверок (`no_data`/отсутствуют) `admins`/`tls`/`surface` остаются
+`manual`, `admins` не становится `pass` без ручной проверки списка пользователей
+и паролей. Без `server.json` эталон по-прежнему даёт 87 проверок, 48/100,
+15 доменов и 18 ручных пунктов (`admins` — `warning`, `tls`/`surface`/`pdn` —
+`manual`), а битый/с секретами `server.json` отклоняется без падения отчёта.
 Сейчас открыто 2 пункта: 1×P0 (негативные сценарии Linux-ветки `proc_open` —
 таймаут, `kill -9 php-fpm`, большой архив) и 1×P1 (стенд с магазином
 `sale`/`catalog`).
@@ -139,7 +145,7 @@ sitemap` — `pass`, `http.ttfb` — `warning` 2425 мс, `http.tls/redirect` �
 87 проверок, 48/100, 0 критичных, 9 `warning`, 7 `info`, 16 находок,
 36 в норме, покрытие 54 из 87 (`no_data` 27, `not_checked` 5,
 `not_applicable` 1), 15 доменов (у 4 с `checked = 0` балл `null`),
-`ai_summary` заполнен. Дымовой тест — 294 проверок.
+`ai_summary` заполнен. Дымовой тест — 301 проверок.
 Карточка находки, реестр на 34 строки (16 находок + 18 ручных пунктов),
 сравнение «до/после» и ручной чек-лист (18 пунктов по четырём слоям) на
 месте; `report.html` — без JS, с блоком «Как получить полный отчёт»,
@@ -183,7 +189,9 @@ TTFB, статика, SEO, sitemap) снимается отдельным скр
 `external.json`; без него восемь проверок `http.*` дают `no_data`. Серверные
 факты снимает opt-in `check-server.php` в `data/server.json`; без файла
 проверок `server.*` нет, ручной чек-лист остаётся `not_checked`/`manual`,
-тест восстановления бэкапа — вручную. Подробнее —
+тест восстановления бэкапа — вручную. Статусы `admins`/`tls`/`surface` слоя
+«Безопасность и данные» выводятся из проверок отчёта (без данных — `manual`),
+`pdn` и проверка списка пользователей/паролей остаются ручными. Подробнее —
 `tools\bitrix\README.md`, раздел «Ограничения».
 
 ===== FILE: project-context.md =====
@@ -217,7 +225,7 @@ HTML-отчёт с оценкой и находками.
 | Расширения PHP | `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки |
 | Внешние утилиты | `tar` (основной путь), `mysqldump` (если доступен); `lighthouse` + Node.js 22+ + Chrome — необязательно, только для лабораторного замера скорости из CLI |
 | Пакетные менеджеры | нет: ни Composer, ни npm (для необязательного Lighthouse — `npm install -g lighthouse` вручную) |
-| Тесты | собственный дымовой тест на PHP, 294 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
+| Тесты | собственный дымовой тест на PHP, 301 проверок; живая проверка `report-editor.html` в Chrome/Edge по `file://` (`tests/editor-browser.mjs`, вне гейта) |
 | Веб | один файл `elv-audit.php`, HTML + inline CSS/JS |
 
 Зависимостей, которые надо ставить, нет: комплект копируется на сервер как
@@ -404,7 +412,7 @@ robots, `.htaccess`, агенты, события), строит отчёт с �
 | БД | MySQL 8.4 через API Битрикса; запросы только read-only |
 | Зависимости | нет Composer и npm; расширения PHP как у сайта: `mysqli`, `mbstring`, `json`; `phar` — запасной путь упаковки; необязательный Lighthouse — только CLI (`npm install -g lighthouse`, Node.js 22+ и Chrome), в веб-набор не входит |
 | Архив | системный `tar -czf`, запасной путь — `PharData` |
-| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 294 проверок без живого сайта |
+| Тесты | `php -d short_open_tag=1 tools\bitrix\tests\smoke.php` — 301 проверок без живого сайта |
 | Веб | одна страница `elv-audit.php` (HTML + inline CSS/JS), без фреймворка |
 
 ## 3. Команды
@@ -417,7 +425,7 @@ PHP не в PATH: в этом окружении —
 rem Полный гейт проекта: состав, php -l, дымовой тест, отчёт, счётчики документов, набор pack-web, сверка зеркала
 scripts\gate.bat
 
-rem Только дымовой тест (294 проверок, живой сайт не нужен)
+rem Только дымовой тест (301 проверок, живой сайт не нужен)
 php -d short_open_tag=1 tools\bitrix\tests\smoke.php
 
 rem Живая проверка report-editor.html в Chrome/Edge по file:// (Node.js 22+, в gate не входит)

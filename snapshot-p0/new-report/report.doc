@@ -164,7 +164,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 <header class="page-head">
 <p class="eyebrow">Снимок проекта · срез конфигурации и карта проекта</p>
 <h1>Срез конфигурации сайта на 1С-Битрикс</h1>
-<p class="lede">/var/www/html · сформировано 17.12.2026 13:03 UTC</p>
+<p class="lede">/var/www/html · сформировано 17.12.2026 14:03 UTC</p>
 <ul class="chips">
 <li>Ядро: 26.1200.0</li>
 <li>PHP: 8.3.36</li>
@@ -543,7 +543,7 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </dl></article>
 </section>
 <section id="manual"><h2>Ручной чек-лист</h2>
-<p class="formula">Пунктов: 18 (вручную — 12, нужен доступ к серверу — 0, норма — 1, внимание — 4, не применимо — 1). Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.</p>
+<p class="formula">Пунктов: 18 (вручную — 9, нужен доступ к серверу — 0, норма — 2, внимание — 5, не применимо — 2). Ручной чек-лист — то, что снимок не проверяет: сервер, обновления, сценарии, интеграции, права и ПДн. Пункт «вручную» проверяется в админке или браузере, «не проверялось» требует доступа к серверу. Отметку о выполнении ставит человек: отчёт её не выдумывает. Список прикладывается к акту.</p>
 <h3 class="layer">Инфраструктура и сервер <span>6</span></h3>
 <table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
 <tr><td>Вход по SSH: ключи, запрет пароля и root<div class="reason">sshd_config не найден: SSH-доступ на сервере не настроен</div></td><td>сервер: /etc/ssh/sshd_config, /var/log/auth.log, список ключей</td><td>вход по ключам, PasswordAuthentication и PermitRootLogin выключены</td><td class="st na">не применимо</td><td class="mark">☐</td></tr>
@@ -569,9 +569,9 @@ td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color
 </tbody></table>
 <h3 class="layer">Безопасность и данные <span>4</span></h3>
 <table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>
-<tr><td>Пользователи и права: лишние администраторы, 2FA, пароли<div class="reason">снимок видит галки 2FA и администраторов без входа, но не список всех пользователей и их пароли</div></td><td>админка: Пользователи, группы, политика паролей</td><td>администраторов по минимуму, 2FA у всех, пароли по политике</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
-<tr><td>TLS, HSTS и security-заголовки<div class="reason">заголовки отдаёт веб-сервер и CDN, а не файлы снимка</div></td><td>curl -I по сайту, SSL Labs, сканер заголовков</td><td>HTTPS без ошибок, HSTS, CSP, X-Frame-Options, Referrer-Policy</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
-<tr><td>Служебные пути по HTTP: админка, upload/, .git/<div class="reason">доступность путей проверяется запросом к живому сайту</div></td><td>curl по списку путей: /bitrix/admin/, /upload/, /.git/</td><td>админка закрыта, листинг и .git недоступны, PHP в upload/ не исполняется</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
+<tr><td>Пользователи и права: лишние администраторы, 2FA, пароли<div class="reason">автопроверка: Двухфакторная авторизация включена: N; Резервные коды 2FA разрешены: N; Политика группы администраторов задана: уровень: low; Администраторы входят в панель: активных администраторов: 1; без входа: 1; полный список пользователей и пароли проверьте вручную</div></td><td>админка: Пользователи, группы, политика паролей</td><td>администраторов по минимуму, 2FA у всех, пароли по политике</td><td class="st fail">внимание</td><td class="mark">☐</td></tr>
+<tr><td>TLS, HSTS и security-заголовки<div class="reason">автопроверка: сайт работает по HTTP — TLS и редирект на HTTPS не применимы; защитные заголовки: все на месте</div></td><td>curl -I по сайту, SSL Labs, сканер заголовков</td><td>HTTPS без ошибок, HSTS, CSP, X-Frame-Options, Referrer-Policy</td><td class="st na">не применимо</td><td class="mark">☐</td></tr>
+<tr><td>Служебные пути по HTTP: админка, upload/, .git/<div class="reason">автопроверка: служебные пути — проверено 12, открытых нет; админка в robots.txt — да; upload/.htaccess — да; PHP в upload — запрещён; PHP-файлов в upload — нет</div></td><td>curl по списку путей: /bitrix/admin/, /upload/, /.git/</td><td>админка закрыта, листинг и .git недоступны, PHP в upload/ не исполняется</td><td class="st ok">норма</td><td class="mark">☐</td></tr>
 <tr><td>Персональные данные: согласия, политика, сроки хранения<div class="reason">юридическая часть вне автоматики: нужен человек и документы</div></td><td>страницы сайта, формы, договор и политика обработки ПДн</td><td>согласие на обработку есть, политика опубликована, сроки заданы</td><td class="st skip">вручную</td><td class="mark">☐</td></tr>
 </tbody></table>
 </section>

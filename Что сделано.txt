@@ -5,6 +5,85 @@
 
 ---
 
+## 17.12.2026 — статусы слоя «Безопасность и данные» ручного чек-листа из проверок отчёта
+
+**Было:** ручной чек-лист из 18 пунктов держал слой «Безопасность и данные»
+(`admins`, `tls`, `surface`, `pdn`) целиком в `manual`, хотя факты для `admins`
+(2FA, политика, входы администраторов), `tls` (`http.tls`/`http.redirect`/
+`http.headers`) и `surface` (`http.paths`, `robots.closes_admin`,
+`.htaccess`/PHP в `upload/`) уже есть в проверках отчёта. Задача — добавить
+пункт в `Что доделать.txt` и сделать этапы автоматически.
+
+**Сделано:**
+
+- **`tools/bitrix/make-report.php`.** Добавлен
+  `elv_report_manual_security_updates(?array $checks)`;
+  `elv_report_manual_checklist(?array $server = null, ?array $runtime = null,
+  ?array $checks = null)` (сигнатура обратно совместима) применяет обновления
+  после серверных; `elv_report_build()` передаёт `$b->checks`.
+  - `admins`: нужны все четыре проверки `security.otp_enabled`,
+    `security.otp_mandatory_using`, `security.otp_allow_recovery_codes`,
+    `security.admin_policy` с реальным статусом (не
+    `no_data`/`not_checked`/`manual`/`not_applicable`/отсутствует), иначе
+    `manual`; `warning`/`critical` среди них и опциональных
+    `security.users_2fa`/`db.admins_login` → `warning` с причинами; при норме
+    `info` с пометкой, что полный список пользователей и пароли проверяются
+    вручную; `admins` никогда не `pass`.
+  - `tls`: нужны `http.tls`, `http.redirect`, `http.headers` с допустимым
+    статусом, иначе `manual`; HTTP-only (`tls` и `redirect` —
+    `not_applicable`) → `not_applicable` при `pass` заголовков и `warning` при
+    их проблемах; HTTPS с `warning`/`critical` → тот же статус; HTTPS всё
+    `pass`, но заголовки с мягкими замечаниями (значение начинается с «нет») →
+    `info`; иначе `pass`.
+  - `surface`: нужен `http.paths` со статусом `pass`/`warning`/`critical`,
+    иначе `manual`; учитываются `http.paths`, `robots.closes_admin`,
+    `htaccess.upload`, `htaccess.upload_php`, `upload.php_files`; `critical`
+    при любом `critical`, иначе `warning`; `pass` только когда все пять
+    проверок есть и `pass`; при неполных данных без проблем — `manual`.
+  - `pdn` не трогается — остаётся `manual` (юридические документы проверяет
+    человек). Новых находок нет: меняются только статусы и `why` пунктов,
+    находки/оценка/проверки/счётчики не меняются.
+- **Тесты.** `tools/bitrix/tests/smoke.php` — 7 новых проверок: без данных все
+  четыре пункта `manual` и 18 пунктов; HTTP-стенд (`admins=warning`,
+  `tls=not_applicable`, `surface=pass`, `pdn=manual`); HTTPS в норме
+  (`tls=pass`, `surface=pass`, `admins=info`, не `pass`); мягкие
+  CSP/Referrer (`tls=info`); ошибки HTTPS (`tls=warning`, `surface=critical`);
+  HTTP с плохими заголовками (`tls=warning`); неполные данные (`security`,
+  `upload`, `http.paths` `no_data` → `admins`/`surface` остаются `manual`).
+  **294 → 301 проверок**, exit 0.
+- **Отчёт `snapshot-p0\new-report\`.** Пересобран текущим `make-report.php`:
+  97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`), покрытие 90/97,
+  `pass` 59, `warning` 20, `info` 11, `not_applicable` 4, `no_data` 1,
+  `not_checked` 2; ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`,
+  2 `not_applicable`, 0 `not_checked` (`admins=warning`,
+  `tls=not_applicable`, `surface=pass`, `pdn=manual`). Пересобраны
+  `findings.json`, `registry.csv/md`, `report.html`, `report.doc`,
+  `report.pdf`; `report-editor.html` не менялся.
+- **Документация.** `snapshot-p0\README.md`, `Что доделать.txt` (пункт добавлен
+  и закрыт, осталось 2: P0-1, P1-2), `tools/bitrix/README.md`, `README.md`,
+  `ЧИТАЙ.md`, `AGENTS.md`, `project-context.md`, `docs/Тест-план.md`,
+  `templates/verify-checklist.md`, `CHANGELOG.md` (0.8.6),
+  `test/ai-chat/compact/01-context.txt`; снимки `test/ai-chat` и зеркало
+  обновлены.
+
+**Проверено:** `php -l tools/bitrix/make-report.php tools/bitrix/tests/smoke.php`
+— 0 ошибок; smoke — 301/301, exit 0; `make-report.php` по
+`snapshot-p0\new-report-source` — 97 проверок, 6/100, 26 находок, ручной
+чек-лист 9/5/2/2 (`admins=warning`, `tls=not_applicable`, `surface=pass`,
+`pdn=manual`); без данных эталонный отчёт — по-прежнему 87 проверок, 48/100,
+15 доменов, 16 находок, 18 ручных пунктов (`admins=warning`,
+`tls`/`surface`/`pdn` = `manual`), файлы эталона на диске не перезаписывались;
+`php scripts\mirror.php`; `scripts\gate.bat` — exit 0.
+
+**Не проверено:** живой HTTPS-сайт для `tls`/`surface` (ветка проверена
+фикстурами smoke и CI `tls-live`; стенд 8081 работает по HTTP); ручная проверка
+списка пользователей и паролей (`admins` намеренно не `pass`); юридическая
+проверка документов (`pdn` остаётся `manual`); негативные сценарии Linux-ветки
+`proc_open` (P0-1) и стенд с `sale`/`catalog` (P1-2) остаются открытыми.
+Изменения закоммичены и отправлены в `main` после проверки гейтом.
+
+---
+
 ## 17.12.2026 — закрыт P1 «Инфраструктура и сервер»: opt-in `check-server.php` и реальные статусы в отчёте
 
 **Было:** открыто 3 пункта (P0-1, P1-2 и P1 «Инфраструктура и сервер»).
