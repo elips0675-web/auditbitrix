@@ -10,7 +10,7 @@ declare(strict_types=1);
  *   php check-server.php --docroot=/var/www/html --out=/tmp/server.json
  *       [--web-php=/tmp/web-php.json]
  *       [--db-host=...] [--db-port=3306] [--db-name=...] [--db-user=...]
- *       [--db-password=...] [--db-settings=/var/www/html/bitrix/.settings.php]
+ *       [--db-settings=/var/www/html/bitrix/.settings.php]
  *       [--backup-path=/var/backups ...] [--backup-max-age=7]
  *       [--restore-verified[=YYYY-MM-DD]]
  *
@@ -241,6 +241,9 @@ function elv_server_php_web(?string $file): array
 
 /**
  * Соединение из bitrix/.settings.php в память (без вывода и без записи).
+ *
+ * Файл подключается через include: его PHP-код выполняется локально на сервере
+ * владельца (как это делает сам Битрикс), но результат в JSON/вывод не попадает.
  *
  * @return array{host:string,port:int,name:string,user:string,password:string}|null
  */
@@ -770,10 +773,11 @@ function elv_server_usage(): void
   --docroot=  DOCUMENT_ROOT сайта (обязательно; только чтение)
   --out=      файл результата JSON (обязательно; только вне DOCUMENT_ROOT)
   --web-php=  JSON веб-процесса (sapi, version, limits, opcache, display_errors)
-  --db-host= / --db-port= / --db-name= / --db-user= / --db-password=
+  --db-host= / --db-port= / --db-name= / --db-user=
               параметры MySQL (или переменные ELV_SERVER_DB_*);
-              можно взять из --db-settings=bitrix/.settings.php
+              пароль — только из ELV_SERVER_DB_PASSWORD или --db-settings=
   --db-settings=  файл .settings.php, откуда прочитать соединение в память
+                  (подключается через include: PHP-код файла выполняется)
   --backup-path=  путь к файлу/каталогу бэкапов (можно повторять)
   --backup-max-age=  максимальный возраст копии в днях (по умолчанию 7)
   --restore-verified[=YYYY-MM-DD]  отметка, что восстановление проверено вручную
@@ -806,7 +810,6 @@ function elv_server_collect(string $docroot, array $options): array
     $dbPort = $options['db_port'] ?? null;
     $dbName = $options['db_name'] ?? null;
     $dbUser = $options['db_user'] ?? null;
-    $dbPassword = $options['db_password'] ?? null;
     $env = static function (string $name): ?string {
         $value = getenv($name);
         return is_string($value) && $value !== '' ? $value : null;
@@ -815,7 +818,7 @@ function elv_server_collect(string $docroot, array $options): array
     $dbPort = $dbPort ?? $env('ELV_SERVER_DB_PORT');
     $dbName = $dbName ?? $env('ELV_SERVER_DB_NAME');
     $dbUser = $dbUser ?? $env('ELV_SERVER_DB_USER');
-    $dbPassword = $dbPassword ?? $env('ELV_SERVER_DB_PASSWORD');
+    $dbPassword = $env('ELV_SERVER_DB_PASSWORD');
     if ($dbHost !== null || $dbName !== null || $dbUser !== null) {
         if ($dbHost !== null && $dbName !== null && $dbUser !== null) {
             $creds = [
@@ -862,7 +865,6 @@ function elv_server_main(array $argv): int
         'db_port' => null,
         'db_name' => null,
         'db_user' => null,
-        'db_password' => null,
         'db_settings' => null,
         'backup_paths' => [],
         'backup_max_age' => 7,
@@ -907,9 +909,9 @@ function elv_server_main(array $argv): int
             $options['db_user'] = substr($arg, strlen('--db-user='));
             continue;
         }
-        if (str_starts_with($arg, '--db-password=')) {
-            $options['db_password'] = substr($arg, strlen('--db-password='));
-            continue;
+        if (str_starts_with($arg, '--db-password=') || $arg === '--db-password') {
+            fwrite(STDERR, "Пароль БД в аргументах не принимается (виден в ps): используйте ELV_SERVER_DB_PASSWORD или --db-settings=\n");
+            return 2;
         }
         if (str_starts_with($arg, '--db-settings=')) {
             $options['db_settings'] = substr($arg, strlen('--db-settings='));

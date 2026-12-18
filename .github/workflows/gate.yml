@@ -130,7 +130,7 @@ jobs:
 
           php -S 127.0.0.1:8099 -t "$SITE" >/tmp/php-server.log 2>&1 &
           SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          trap 'kill $SERVER_PID ${FATAL_PID:-} 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
             if curl -fsS -c /tmp/cookies.txt -b /tmp/cookies.txt http://127.0.0.1:8099/elv-audit.php >/tmp/page.html 2>/dev/null; then break; fi
             sleep 0.5
@@ -201,6 +201,94 @@ jobs:
             -o /tmp/report.html
           grep -q '<!doctype html>' /tmp/report.html
 
+          # Фатальная ошибка памяти в inline-режиме: shutdown-handler должен
+          # записать state=failed, а не оставить прогон «выполняется».
+          FATAL_ROOT=/tmp/elv-fatal
+          FATAL_SITE="$FATAL_ROOT/site"
+          rm -rf "$FATAL_ROOT"
+          rm -f /tmp/fatal-cookies.txt /tmp/fatal-login.html /tmp/fatal-page.html \
+            /tmp/fatal-page2.html /tmp/fatal-page3.html /tmp/fatal-post.html /tmp/fatal-server.log
+          mkdir -p "$FATAL_SITE/bitrix" "$FATAL_SITE/local/php_interface" "$FATAL_SITE/local/cache"
+          printf '<?php // main\n' > "$FATAL_SITE/index.php"
+          printf '<?php // init\n' > "$FATAL_SITE/local/php_interface/init.php"
+          printf '<?php // routes\n' > "$FATAL_SITE/urlrewrite.php"
+          printf '<?php // rights\n' > "$FATAL_SITE/.access.php"
+          php scripts/pack-web.php --out="$FATAL_SITE"
+          php -r '
+            $site = $argv[1];
+            $page = $site . "/elv-audit.php";
+            $src = file_get_contents($page);
+            $key = str_replace(
+                "const ELV_AUDIT_KEY = '\''CHANGE_ME'\'';",
+                "const ELV_AUDIT_KEY = '\''e2e-fatal-key-123456'\'';",
+                $src
+            );
+            if ($key === $src) { fwrite(STDERR, "не найден ключ CHANGE_ME\n"); exit(1); }
+            $inline = str_replace("    \$php = elv_audit_php_cli();", "    \$php = null;", $key);
+            if ($inline === $key) { fwrite(STDERR, "не найдена точка inline-подмены\n"); exit(1); }
+            file_put_contents($page, $inline);
+            $snap = $site . "/elv-audit/tools/make-snapshot.php";
+            $ssrc = file_get_contents($snap);
+            $needle = "<?php\n";
+            if (strpos($ssrc, $needle) !== 0) {
+                fwrite(STDERR, "make-snapshot.php не начинается с <?php\n");
+                exit(1);
+            }
+            $inject = "if (getenv(\"ELV_CI_FATAL\")) { \$GLOBALS[\"elv_ci_ballast\"] = str_repeat(\"x\", 64 * 1024 * 1024); }\n";
+            file_put_contents($snap, substr_replace($ssrc, $inject, 0, strlen($needle)));
+          ' "$FATAL_SITE"
+          grep -q "^const ELV_AUDIT_KEY = 'e2e-fatal-key-123456';" "$FATAL_SITE/elv-audit.php"
+          grep -q '\$php = null;' "$FATAL_SITE/elv-audit.php"
+          grep -q 'ELV_CI_FATAL' "$FATAL_SITE/elv-audit/tools/make-snapshot.php"
+
+          ELV_AUDIT_MEMORY_LIMIT=32M ELV_CI_FATAL=1 php -S 127.0.0.1:8098 -t "$FATAL_SITE" >/tmp/fatal-server.log 2>&1 &
+          FATAL_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fsS -c /tmp/fatal-cookies.txt -b /tmp/fatal-cookies.txt \
+              http://127.0.0.1:8098/elv-audit.php >/tmp/fatal-page.html 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          FTOKEN=$(grep -o 'name="token" value="[^"]*"' /tmp/fatal-page.html | head -n 1 | sed 's/.*value="//;s/"//')
+          if [ -z "$FTOKEN" ]; then
+            echo "FAIL: на странице входа фатального стенда нет CSRF-токена" >&2
+            head -c 2000 /tmp/fatal-page.html >&2 || true
+            exit 1
+          fi
+          curl -fsS -c /tmp/fatal-cookies.txt -b /tmp/fatal-cookies.txt \
+            -d "action=login" -d "token=$FTOKEN" --data-urlencode "key=e2e-fatal-key-123456" \
+            http://127.0.0.1:8098/elv-audit.php -o /tmp/fatal-login.html
+          curl -fsS -c /tmp/fatal-cookies.txt -b /tmp/fatal-cookies.txt \
+            http://127.0.0.1:8098/elv-audit.php -o /tmp/fatal-page2.html
+          FTOKEN2=$(grep -o 'name="token" value="[^"]*"' /tmp/fatal-page2.html | head -n 1 | sed 's/.*value="//;s/"//')
+          if [ -z "$FTOKEN2" ]; then
+            echo "FAIL: после входа на фатальном стенде нет CSRF-токена" >&2
+            head -c 2000 /tmp/fatal-page2.html >&2 || true
+            exit 1
+          fi
+          # POST без -f: при фатальной ошибке PHP возможен 500 или обрезанный ответ.
+          curl -sS --max-time 120 -c /tmp/fatal-cookies.txt -b /tmp/fatal-cookies.txt \
+            -d "do=snapshot" -d "token=$FTOKEN2" -d "skip_db=1" -d "skip_meta=1" -d "skip_runtime=1" \
+            http://127.0.0.1:8098/elv-audit.php -o /tmp/fatal-post.html || true
+          FRUN_DIR=$(find /tmp/elv-fatal/elv-audit-data/runs -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          test -n "$FRUN_DIR"
+          php -r '
+            $dir = $argv[1];
+            $meta = json_decode(file_get_contents($dir . "/meta.json"), true);
+            if (($meta["state"] ?? "") !== "failed"
+                || ($meta["error_type"] ?? "") !== "fatal"
+                || (int)($meta["code"] ?? 0) !== 500
+                || strpos((string)($meta["error"] ?? ""), "Allowed memory size") === false) {
+                fwrite(STDERR, "meta.json: " . json_encode($meta, JSON_UNESCAPED_UNICODE) . "\n");
+                exit(1);
+            }
+            echo "FATAL OK: state=failed, error_type=fatal, code=500\n";' "$FRUN_DIR"
+          curl -fsS -b /tmp/fatal-cookies.txt http://127.0.0.1:8098/elv-audit.php -o /tmp/fatal-page3.html
+          grep -q 'ошибка' /tmp/fatal-page3.html
+          if grep -q 'выполняется' /tmp/fatal-page3.html; then
+            echo "FAIL: после фатальной ошибки прогон показан как «выполняется»" >&2
+            exit 1
+          fi
+
       - name: Лог PHP-сервера при падении
         if: failure()
-        run: cat /tmp/php-server.log /tmp/snapshot.html 2>/dev/null || true
+        run: cat /tmp/php-server.log /tmp/snapshot.html /tmp/fatal-server.log /tmp/fatal-post.html /tmp/fatal-page3.html 2>/dev/null || true

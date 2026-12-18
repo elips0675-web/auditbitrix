@@ -160,6 +160,9 @@ function elv_snapshot_fail(string $message, int $code = 1): void
 function elv_snapshot_info(string $message): void
 {
     fwrite(STDOUT, $message . "\n");
+    if (function_exists('elv_audit_heartbeat_tick')) {
+        elv_audit_heartbeat_tick();
+    }
 }
 
 /**
@@ -593,9 +596,10 @@ function elv_snapshot_scan_secrets(string $staging): array
         'openai-key' => '/\bsk-[A-Za-z0-9_-]{20,}/',
         'generic-assignment' => '/(?i)\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["\']([^"\']{12,})["\']/',
     ];
-    // Плейсхолдер проверяется по значению целиком, а не подстрокой: иначе
-    // реальный пароль вида Prod-test-2026! считается заглушкой из-за слова test.
-    $placeholders = '/^(?:your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|todo|none|null|xxx|password|secret)(?:[_\-\s].*)?$/i';
+    // Заглушка — только точная форма из списка: реальные значения вида
+    // Test-Prod2026! или secret_9fA3kQ… не должны считаться заглушкой
+    // из-за слова test/secret в начале.
+    $placeholders = '/^(?:(?:your[_-]?[a-z0-9_-]*[_-]?here)|(?:[a-z0-9_-]+[_-]here)|changeme|change[-_]me|change[-_]?this|redacted|todo|none|null|test|mock|dummy|fake|sample|example(?:\.(?:com|org|net))?|placeholder|password|secret|x{3,})$/i';
     $isPlaceholder = static function (string $value) use ($placeholders): bool {
         $value = trim($value);
         if ($value === '') {
@@ -884,13 +888,19 @@ function elv_snapshot_main(array $argv): int
     $stats = ['files' => 0, 'bytes' => 0];
     $manifest = [
         'format' => 'elv-bitrix-snapshot/1',
+        'tools_version' => ELV_TOOLS_VERSION,
         'collected_at' => gmdate('c'),
         'docroot' => $docroot,
         'db_schema' => null,
         'counts' => [],
         'files' => 0,
         'code_bytes' => 0,
+        'privacy' => [
+            'ai_transfer_requires_consent' => true,
+            'note' => 'Снимок содержит код сайта, DDL и настройки. Передача снимка во внешние ИИ-сервисы допускается только с согласия заказчика.',
+        ],
     ];
+    $warnings[] = 'приватность: передача снимка (код, DDL, настройки) в ИИ-сервисы требует согласия заказчика';
 
     try {
         elv_snapshot_mkdir($payload . '/code');

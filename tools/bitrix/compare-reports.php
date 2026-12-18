@@ -241,19 +241,65 @@ function elv_compare_reports(array $before, array $after): array
         $delta[$key] = (int)($aSum[$key] ?? 0) - (int)($bSum[$key] ?? 0);
     }
 
+    // Три числа отчёта: оценка, пройдено из применимых, покрытие из всех.
+    $three = static function (array $sum, array $checksMap): array {
+        $coverage = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+        $total = (int)($sum['checks'] ?? count($checksMap));
+        $applicable = isset($sum['applicable'])
+            ? (int)$sum['applicable']
+            : max(0, $total - (int)($coverage['not_applicable'] ?? 0));
+        $passed = isset($sum['passed']) ? (int)$sum['passed'] : (int)($sum['checks_ok'] ?? 0);
+        $checked = isset($coverage['checked'])
+            ? (int)$coverage['checked']
+            : min($total, $passed + (int)($sum['critical'] ?? 0) + (int)($sum['warning'] ?? 0) + (int)($sum['info'] ?? 0));
+
+        return [
+            'score' => (int)($sum['score'] ?? 0),
+            'passed' => $passed,
+            'applicable' => $applicable,
+            'coverage_checked' => $checked,
+            'coverage_total' => $total,
+        ];
+    };
+    $beforeThree = $three($bSum, $beforeChecks);
+    $afterThree = $three($aSum, $afterChecks);
+    $toolsBefore = isset($before['tools_version']) ? (string)$before['tools_version'] : '';
+    $toolsAfter = isset($after['tools_version']) ? (string)$after['tools_version'] : '';
+    $comparable = $appeared === [] && $disappeared === [];
+    $comparability = [
+        'comparable' => $comparable,
+        'label' => $comparable ? 'набор проверок не изменился' : 'набор проверок изменился — дельта не сопоставима',
+        'appeared' => count($appeared),
+        'disappeared' => count($disappeared),
+        'checks_before' => count($beforeChecks),
+        'checks_after' => count($afterChecks),
+        'tools_version_before' => $toolsBefore,
+        'tools_version_after' => $toolsAfter,
+    ];
+
     return [
         'format' => ELV_COMPARE_FORMAT,
         'generated_at' => gmdate('c'),
+        'tools_version' => $toolsAfter !== '' ? $toolsAfter : $toolsBefore,
         'before' => [
             'collected_at' => $before['snapshot']['collected_at'] ?? null,
             'docroot' => $before['snapshot']['docroot'] ?? null,
+            'tools_version' => $toolsBefore,
             'summary' => $bSum,
+            'three' => $beforeThree,
         ],
         'after' => [
             'collected_at' => $after['snapshot']['collected_at'] ?? null,
             'docroot' => $after['snapshot']['docroot'] ?? null,
+            'tools_version' => $toolsAfter,
             'summary' => $aSum,
+            'three' => $afterThree,
         ],
+        'three' => [
+            'before' => $beforeThree,
+            'after' => $afterThree,
+        ],
+        'comparability' => $comparability,
         'delta' => $delta,
         'findings' => [
             'new' => $new,
@@ -289,6 +335,11 @@ function elv_compare_render_html(array $diff): string
     $domains = $diff['domains'];
     $scoreBefore = (int)($b['summary']['score'] ?? 0);
     $scoreAfter = (int)($a['summary']['score'] ?? 0);
+    $threeBefore = is_array($b['three'] ?? null) ? $b['three'] : [];
+    $threeAfter = is_array($a['three'] ?? null) ? $a['three'] : [];
+    $comparability = is_array($diff['comparability'] ?? null) ? $diff['comparability'] : [];
+    $comparable = ($comparability['comparable'] ?? true) === true;
+    $comparabilityLabel = (string)($comparability['label'] ?? '');
 
     $severityLabel = ['critical' => 'критично', 'warning' => 'внимание', 'info' => 'к сведению'];
     $statusLabel = ['pass' => 'норма', 'warning' => 'внимание', 'critical' => 'критично', 'info' => 'к сведению', 'not_applicable' => 'не применимо', 'no_data' => 'нет данных', 'not_checked' => 'не проверялось'];
@@ -329,11 +380,13 @@ function elv_compare_render_html(array $diff): string
 
     $css = <<<'CSS'
 :root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0;--crit:#b42318;--warn:#b54708;--ok:#1c7c46}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}.wrap{max-width:1060px;margin:0 auto;padding:32px 20px 56px}header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 28px}h1{margin:0 0 6px;font-size:28px;line-height:1.2}.lede{margin:0;color:var(--muted)}.score{display:flex;gap:22px;align-items:baseline;margin-top:18px}.score b{font-size:44px;line-height:1}.score small{color:var(--muted)}.delta{font-weight:600}.delta.up{color:var(--ok)}.delta.down{color:var(--crit)}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:18px 0 0}h2{margin:0 0 12px;font-size:19px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}code{font-size:13px}.empty{color:var(--muted);margin:0}.note{color:var(--muted);font-size:13px;margin:12px 0 0}@media print{body{background:#fff}.wrap{padding:0}section,header{border-color:#ccc;break-inside:avoid}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}.wrap{max-width:1060px;margin:0 auto;padding:32px 20px 56px}header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 28px}h1{margin:0 0 6px;font-size:28px;line-height:1.2}.lede{margin:0;color:var(--muted)}.score{display:flex;gap:22px;align-items:baseline;margin-top:18px}.score b{font-size:44px;line-height:1}.score small{color:var(--muted)}.delta{font-weight:600}.delta.up{color:var(--ok)}.delta.down{color:var(--crit)}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:18px 0 0}h2{margin:0 0 12px;font-size:19px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}code{font-size:13px}.empty{color:var(--muted);margin:0}.note{color:var(--muted);font-size:13px;margin:12px 0 0}.three{color:var(--muted);font-size:14px;margin:10px 0 0}.warn{background:#fff4e5;border:1px solid #f0c36d;border-radius:10px;padding:10px 12px;margin:12px 0 0}@media print{body{background:#fff}.wrap{padding:0}section,header{border-color:#ccc;break-inside:avoid}}
 CSS;
 
     $summaryTable = '<table><thead><tr><th>Показатель</th><th>До</th><th>После</th><th>Δ</th></tr></thead><tbody>'
         . '<tr><td>Оценка</td><td>' . $scoreBefore . '</td><td>' . $scoreAfter . '</td><td class="delta ' . ($d['score'] > 0 ? 'up' : ($d['score'] < 0 ? 'down' : '')) . '">' . $sign((int)$d['score']) . '</td></tr>'
+        . '<tr><td>Пройдено из применимых</td><td>' . (int)($threeBefore['passed'] ?? 0) . ' из ' . (int)($threeBefore['applicable'] ?? 0) . '</td><td>' . (int)($threeAfter['passed'] ?? 0) . ' из ' . (int)($threeAfter['applicable'] ?? 0) . '</td><td>' . $sign((int)($threeAfter['passed'] ?? 0) - (int)($threeBefore['passed'] ?? 0)) . '</td></tr>'
+        . '<tr><td>Покрытие</td><td>' . (int)($threeBefore['coverage_checked'] ?? 0) . ' из ' . (int)($threeBefore['coverage_total'] ?? 0) . '</td><td>' . (int)($threeAfter['coverage_checked'] ?? 0) . ' из ' . (int)($threeAfter['coverage_total'] ?? 0) . '</td><td>' . $sign((int)($threeAfter['coverage_checked'] ?? 0) - (int)($threeBefore['coverage_checked'] ?? 0)) . '</td></tr>'
         . '<tr><td>Проверок</td><td>' . (int)($b['summary']['checks'] ?? 0) . '</td><td>' . (int)($a['summary']['checks'] ?? 0) . '</td><td>' . $sign((int)$d['checks']) . '</td></tr>'
         . '<tr><td>В норме</td><td>' . (int)($b['summary']['checks_ok'] ?? 0) . '</td><td>' . (int)($a['summary']['checks_ok'] ?? 0) . '</td><td>' . $sign((int)$d['checks_ok']) . '</td></tr>'
         . '<tr><td>Критично</td><td>' . (int)($b['summary']['critical'] ?? 0) . '</td><td>' . (int)($a['summary']['critical'] ?? 0) . '</td><td>' . $sign((int)$d['critical']) . '</td></tr>'
@@ -349,8 +402,20 @@ CSS;
 
     $html = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сравнение отчётов — ' . $h((string)($a['docroot'] ?? 'сайт')) . '</title><style>' . $css . '</style></head><body><div class="wrap">';
     $html .= '<header><h1>Сравнение отчётов «до / после»</h1><p class="lede">' . $h((string)($a['docroot'] ?? '—')) . ' · до: ' . $h(elv_compare_date($b['collected_at'] ?? null)) . ' · после: ' . $h(elv_compare_date($a['collected_at'] ?? null)) . '</p>';
-    $html .= '<div class="score"><div><b>' . $scoreBefore . '</b> <small>/100 до</small></div><div><b>' . $scoreAfter . '</b> <small>/100 после</small></div><div class="delta ' . ($d['score'] > 0 ? 'up' : ($d['score'] < 0 ? 'down' : '')) . '">' . $sign((int)$d['score']) . ' балла</div></div></header>';
-    $html .= '<section><h2>Сводка</h2>' . $summaryTable . '<p class="note">Оценка берётся из отчётов; сравнение её не пересчитывает.</p></section>';
+    $html .= '<div class="score"><div><b>' . $scoreBefore . '</b> <small>/100 до</small></div><div><b>' . $scoreAfter . '</b> <small>/100 после</small></div><div class="delta ' . ($d['score'] > 0 ? 'up' : ($d['score'] < 0 ? 'down' : '')) . '">' . $sign((int)$d['score']) . ' балла</div></div>';
+    $html .= '<p class="three">До: пройдено ' . (int)($threeBefore['passed'] ?? 0) . ' из ' . (int)($threeBefore['applicable'] ?? 0)
+        . ' применимых, покрытие ' . (int)($threeBefore['coverage_checked'] ?? 0) . ' из ' . (int)($threeBefore['coverage_total'] ?? 0)
+        . ' · После: пройдено ' . (int)($threeAfter['passed'] ?? 0) . ' из ' . (int)($threeAfter['applicable'] ?? 0)
+        . ' применимых, покрытие ' . (int)($threeAfter['coverage_checked'] ?? 0) . ' из ' . (int)($threeAfter['coverage_total'] ?? 0)
+        . '. Оценка по найденному, не рейтинг сайта.</p>';
+    if (!$comparable) {
+        $html .= '<p class="warn"><strong>' . $h($comparabilityLabel) . '</strong>: появилось проверок — '
+            . (int)($comparability['appeared'] ?? 0) . ', исчезло — ' . (int)($comparability['disappeared'] ?? 0)
+            . ' (до ' . (int)($comparability['checks_before'] ?? 0) . ', после ' . (int)($comparability['checks_after'] ?? 0) . ').</p>';
+    }
+    $html .= '</header>';
+    $html .= '<section><h2>Сводка</h2>' . $summaryTable . '<p class="note">Оценка берётся из отчётов; сравнение её не пересчитывает. '
+        . ($comparabilityLabel !== '' ? $h($comparabilityLabel) . '.' : '') . '</p></section>';
     $html .= '<section><h2>Новые находки</h2>' . $newSection . '</section>';
     $html .= '<section><h2>Закрытые находки</h2>' . $closedSection . '</section>';
     $html .= $changedSection;

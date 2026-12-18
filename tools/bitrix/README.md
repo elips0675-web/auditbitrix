@@ -1,11 +1,11 @@
 ---
 status: проверено
 owner: команда Info
-updated: 2026-12-17
+updated: 2026-12-18
 tags: инструменты, снимки, 1с-битрикс, ии-разбор
 review_due: 2027-06-30
 artifact: `tools/bitrix/export-meta.php`, `tools/bitrix/export-runtime.php`, `tools/bitrix/make-snapshot.php`, `tools/bitrix/make-report.php`, `tools/bitrix/compare-reports.php`, `tools/bitrix/check-external.php`, `tools/bitrix/check-lighthouse.php`, `tools/bitrix/check-server.php`, `tools/bitrix/make-pdf.php`, `tools/bitrix/report/providers.php`, `tools/bitrix/report/checks-*.php`, `tools/bitrix/snapshot-report.bat`, `tools/bitrix/elv-audit.php`, `tools/bitrix/tests/smoke.php`
-proof: прогоны на стенде 04 (`D:\bitrix doker`, Битрикс 26.150.0, PHP 8.3.36, MySQL 8.4) 14–15.12.2026; `check-secrets` на распакованном архиве — 0 находок; отчёт по эталонному снимку 15.12.2026 текущими инструментами — проверок 87, 48/100, 36 в норме (покрытие 54 из 87, `no_data` 27, `not_checked` 5, `not_applicable` 1), 16 находок (9 `warning`, 7 `info`); 15.12.2026 после рецензии — фикстуры robots и фильтров снимка, веб-вход/блокировка/«прерван» на локальном стенде; негативные тесты P0-1 на стенде 8081 (`bitrix-new`) — пять условий подтверждены; константы `dbconn.php` — `BX_FILE_PERMISSIONS` = 0644; размеры БД, очередь `b_event`, администраторы без входа и `SHOW VARIABLES` читаются только `SELECT`/чтением; живое дерево — служебные пути, `eval`/`base64_decode`/`gzinflate` в `local/`, размер `init.php`, права 777, дампы в корне, размеры кеша и свободное место; процесс сбора (SAPI, версия PHP), веб-настройки PHP (OPcache, display_errors, сессии), хеши ключевых файлов ядра и дата сборки ядра `SM_VERSION_DATE`; сравнение снимков P0 (`clean62`↔`myisam`, `debug62`↔`clean62`), реестр на 35 строк и `ai_summary`; 16.12.2026 — внешний контур на стенде 8081: `http.headers` и `http.paths` — `pass` (12 путей, `.settings.php` отдаёт 200 с пустым телом), `http.ttfb` — `warning`, TLS и редирект — `not_applicable` для HTTP; 16.12.2026 — исправления по внешним оценкам (14 пунктов), живой TLS-тест и Linux-прогон веб-страницы в CI (прогон `49811347083` — success); 17.12.2026 — доработки оценок отчёта (пункты 3–14): безопасная рекомендация `htaccess.bitrix`, порядок 2FA, `score = null` без проверок, сводка по статусам, `effect` по находке, `crontab = null` → `no_data`, блок «Как получить полный отчёт», `--statuses` в HTML, `--web-php`, `report.doc` и 6 CSV, якоря/формула/sticky TOC, `report-editor.html`; 17.12.2026 — Lighthouse (пункты 3–4): сборщик `check-lighthouse.php` с медианой, таймаутом и понятными ошибками, `--lighthouse` в `make-snapshot.php` (`data/lighthouse.json`), провайдер `report/checks-lighthouse.php` и отдельный блок «Скорость (лабораторный замер)» в отчёте (пороги LCP/CLS/TBT, desktop TBT справочно, битый JSON не валит отчёт, 87 проверок и 48/100 без изменений); 294 проверок smoke (живой прогон Lighthouse на Windows не выполнялся — `lighthouse` в PATH отсутствует, проверен фейковый `lighthouse` в smoke); 17.12.2026 — `report-editor.html`: ключ черновика `storeKey` по снимку и набору находок вместо id первой находки, импорт `statuses.json` и `editor-draft.json`, экспорт черновика с комментариями, копирование находки в JSON, живая проверка в Chrome по `file://` (`tests/editor-browser.mjs`, 15 проверок; в gate не входит); 17.12.2026 — закрыты P1-3, P1-4, P2-5: `snapshot-p0\new-report` пересобран с живого стенда 8081 (`88` проверок, `21/100`, `no_data` `0`), в `new-report-source\data\external.json` — HTTP-контур (12 путей, TTFB 2425 мс, `http.tls/http.redirect` = `not_applicable`), `elv-audit.php` безопасно прикладывает `external.json` или URL из белого списка `ELV_AUDIT_EXTERNAL_URLS` (чужой URL и битый файл отклоняются), живой веб-прогон на 8081 — `runner: spawn`, `88` проверок, `21/100`, `no_data` `0` (`snapshot-full-2026-12-17\web-run-external\`); 17.12.2026 — закрыт P1 по инфраструктуре и серверу: opt-in read-only сборщик `check-server.php` (`elv-bitrix-server/1`, только CLI, `--out` вне `DOCUMENT_ROOT`, без секретов и приватных ключей) собирает PHP-лимиты веб-процесса, `SHOW GLOBAL STATUS`/`SHOW REPLICA STATUS`, права/umask, cron, флаги SSH и свежесть бэкапов; на стенде 8081 `snapshot-p0\new-report` пересобран с `data/server.json` — 97 проверок, 6/100, 26 находок (17 `warning`, 9 `info`), 9 серверных проверок получили реальные статусы (`server.ssh` — `not_applicable`, `server.backups` — `warning`, восстановление не подтверждалось вручную), ручной чек-лист — 9 «вручную», 5 `warning`, 2 `pass`, 2 `not_applicable`, 0 `not_checked` (слой «Безопасность и данные»: `admins`/`tls`/`surface` — по проверкам отчёта, `pdn` — вручную); 17.12.2026 — автоматические статусы ручного чек-листа слоя «Безопасность и данные» по фактам проверок (`admins`, `tls`, `surface`), `pdn` остаётся `manual`, 7 новых проверок smoke (294 → 301); 17.12.2026 — частичная автоматика ручного чек-листа «Ядро и код»/«Интеграции»: `update`/`mail`/`load` по `core.age`/`db.event_queue`/`http.ttfb`, `1c`/`payments` по `shop.*` (проблемы — `warning`/`critical`, чистые частичные факты — `info` не `pass`, без данных — `manual`, без магазина `1c`/`payments` — `not_applicable`, `scenarios`/`links`/`services`/`pdn` не трогаются), `snapshot-p0\new-report` — ручной чек-лист 4 «вручную», 6 `warning`, 2 `pass`, 2 `info`, 4 `not_applicable` (97 проверок, 6/100, 26 находок не изменились), 7 новых проверок smoke (301 → 308)
+proof: прогоны на стенде 04 14–15.12.2026 и CI (прогон 49811347083 — success) — подробности по датам в CHANGELOG.md; отчёт по эталонному снимку — проверок 87, 48/100, 16 находок, 18 ручных пунктов; smoke — 325 проверок со снимком и 316 + 1 пропуск без него; редактор статусов — 23/23 сценария, 0 ошибок консоли; приватность: передача снимка в ИИ-сервисы — только с согласия заказчика.
 ---
 # Снимок сайта на 1С-Битрикс для ИИ-разбора
 
@@ -115,8 +115,13 @@ elv-audit/tools/report/checks-*.php    ← все 17 файлов checks-*.php �
   сброс cookie его не обнуляет). Два часа без запросов — снова вход. Путь к
   корню сайта скрыт до входа.
 - Одновременно выполняется только один прогон (`run.lock`): второй не забивает
-  диск и не нагружает БД. Если PHP-FPM убил запрос, прогон старше двух часов
-  помечается «прерван», а не висит «выполняется» вечно.
+  диск и не нагружает БД. Во время сборки в `meta.json` раз в 5 секунд
+  обновляется `heartbeat`; прогон без обновлений дольше 15 минут (900 секунд)
+  считается оборванным и показывается как ошибка, а не как «выполняется» вечно.
+  Фатальная ошибка PHP (`memory_limit` и т. п.) перехватывается shutdown-handler:
+  в `meta.json` пишутся `state=failed`, `error_type=fatal`, `code=500` и текст
+  ошибки, на странице — плашка «ошибка». Лимит памяти веб-прогона задаётся
+  переменной `ELV_AUDIT_MEMORY_LIMIT` (по умолчанию `512M`).
 - Если хостинг разрешает `proc_open`, инструменты запускаются отдельным
   процессом PHP CLI, как в командной строке. Если запрещает (и на Windows, где
   `stream_select` не работает с каналами `proc_open`) — вызываются внутри
@@ -137,6 +142,11 @@ elv-audit/tools/report/checks-*.php    ← все 17 файлов checks-*.php �
 - Отключить проверку секретов из веб-формы нельзя: снимок с найденными
   паролями не должен уехать в браузер. На стенде `make-snapshot.php
   --no-secret-check` остаётся доступен из командной строки.
+- Приватность: снимок содержит код сайта, DDL и настройки. В `manifest.json`
+  пишется `privacy.ai_transfer_requires_consent = true` и предупреждение
+  `приватность: передача снимка (код, DDL, настройки) в ИИ-сервисы требует
+  согласия заказчика`; на странице перед кнопкой — та же памятка («Приватность:
+  передавать снимок во внешние ИИ-сервисы можно только с согласия заказчика»).
 - Внешний контур в веб-режиме: на странице есть выбор источника — готовый
   `external.json` (положите файл в `elv-audit-data/`, он проверяется по формату
   `elv-bitrix-external/1`) или URL только из белого списка константы
@@ -355,6 +365,11 @@ PHP-путь — утечкой только при ответе не-HTML, на
 `Referrer-Policy` — «мягкие» заголовки (`info`), `warning` остаётся для HSTS,
 `nosniff` и защиты от фреймов. TLS разбирается и для объекта
 `OpenSSLCertificate` в PHP 8; при отказе разбора причина пишется в `reason`.
+Если запрос не получил HTTP-кода (код `0` — обрыв соединения, таймаут, отказ
+TLS), проверка получает `no_data` с причиной из `paths.unreachable`, а не
+ложное «чисто». Флаг `--insecure` отключает проверку TLS-цепочки (самоподписанный
+стенд): в фактах пишется `insecure: true`, а `http.tls` при непроверенной цепочке
+даёт `warning` («сертификат не прошёл проверку»), не `pass`.
 
 ## Сервер (`data/server.json`) — opt-in, только чтение
 
@@ -377,8 +392,8 @@ php /tmp/bitrix-tools/check-server.php --docroot=/var/www/html \
 | `--docroot=` | корень сайта, обязателен; только чтение |
 | `--out=` | файл JSON, обязателен; внутри `DOCUMENT_ROOT` запрещён (код 3) |
 | `--web-php=` | JSON веб-процесса (`sapi`, `version`, `limits`, `opcache`, `display_errors`) из `elv-audit.php`/`export-runtime.php`; без него веб-лимиты не проверяются и `server.php_limits` честно даёт `info`/`no_data` |
-| `--db-host=`, `--db-port=`, `--db-name=`, `--db-user=`, `--db-password=` | параметры MySQL; также берутся из переменных `ELV_SERVER_DB_*`; пароль в JSON и сообщения об ошибках не попадает |
-| `--db-settings=` | `.settings.php`, откуда прочитать соединение в память; по умолчанию `$docroot/bitrix/.settings.php` |
+| `--db-host=`, `--db-port=`, `--db-name=`, `--db-user=` | параметры MySQL; также берутся из переменных `ELV_SERVER_DB_*`; пароль — только из `ELV_SERVER_DB_PASSWORD` или `--db-settings=` (аргумент `--db-password=` отклоняется с кодом 2, чтобы не светить пароль в `ps`); пароль в JSON и сообщения об ошибках не попадает |
+| `--db-settings=` | `.settings.php`, откуда прочитать соединение в память; файл подключается через `include` (PHP-код выполняется локально на сервере владельца, как в Битриксе), результат в JSON не попадает; по умолчанию `$docroot/bitrix/.settings.php` |
 | `--backup-path=` | путь к файлу или каталогу бэкапов, можно повторять; проверяются только `stat`/mtime (до 2000 файлов в каталоге), содержимое не читается |
 | `--backup-max-age=` | максимальный возраст свежей копии в днях, 1–3650 (по умолчанию 7) |
 | `--restore-verified[=YYYY-MM-DD]` | отметка, что восстановление проверено человеком; без неё `server.backups` не может стать `pass` |
@@ -540,6 +555,38 @@ php /tmp/bitrix-tools/make-report.php --snapshot=/tmp/bitrix-snapshot
   формул; ссылки в подвале относительные и появляются только на
   существующие файлы (`report.doc`, `findings.json`, `tasks/summary.csv`,
   `report-editor.html`, `report.pdf` — если он есть).
+
+Дополнительно 18.12.2026:
+
+- сводка и сравнение: в шапке `#hero` — оценка, «Пройдено N из M применимых»,
+  «Покрытие M из K», пометка «Оценка по найденному, не рейтинг сайта.» и
+  `hero-top3`; в `#exec-summary` те же числа и формула; в
+  `compare-reports.php`/`comparison.json` — `three.before`/`three.after`
+  (оценка, пройдено/применимых, покрытие) и `comparability` (`comparable`,
+  `label` «набор проверок изменился — дельта не сопоставима» / «набор
+  проверок не изменился», число новых и пропавших проверок, версии
+  инструментов), целочисленная `delta.score`, в HTML — класс `warn`;
+- визуальный слой, печать и доступность: плавная прокрутка с уважением
+  `prefers-reduced-motion`, `:hover`, `:target`, фиксированная кнопка
+  «Наверх» (`.to-top` → `#top`), мобильные медиа-запросы, сортировка доменов
+  по штрафу и подписи, `tabular-nums`, штриховка `no_data`/`not_checked`
+  (различимы не только цветом), `break-inside: avoid` у карточек и
+  `.full-report`, в печати `details.group > *` раскрываются, а `nav.toc`
+  остаётся списком (без `display:none`); ячейки статусов — с `aria-label`
+  («Статус проверки: …», «Статус пункта: …»), все заголовки таблиц —
+  `<th scope="col">`;
+- `report-editor.html`: ручной чек-лист редактируется (таблица `#manual-tbl`:
+  статус, комментарий, прогресс «Заполнено N из M»), фильтры и сортировка
+  находок, массовая установка статуса видимым строкам («Применено к видимым:
+  N»), копирование ссылки («Ссылка скопирована»), пометка несохранённых
+  строк `.dirty`, выгрузка `editor-statuses.csv` (UTF-8 BOM, заголовок
+  `section;id;severity;domain;title;effort;status;comment`, CRLF), черновик
+  `{statuses, comments, manual}`; `report.html` по-прежнему read-only;
+- `tools/bitrix/tests/baseline.json` — эталон `elv-bitrix-baseline/1`:
+  версия инструментов, число smoke, отчёт `87/48/16` и ключевые подписи
+  (легенда, формула, итог, приватность). Гейт сверяет с ним документы,
+  отчёт и пропуски smoke: без эталонного снимка Lighthouse-блок пропускает
+  9 проверок, вывод — «316 (пропущено: 1)», с ним — 325 и 0 пропусков.
 
 У каждой находки в `findings.json` и в HTML есть карточка для ручной работы:
 
@@ -865,11 +912,14 @@ node tools/bitrix/tests/editor-browser.mjs
 `file://` в headless Chrome/Edge через DevTools Protocol (Node.js 22+, без npm):
 выбор статуса, комментарий, `localStorage`, перезагрузка, скачивание
 `statuses.json` и `editor-draft.json`, импорт обеих карт, копирование находки
-и команды, сброс и консоль без ошибок. В `scripts\gate.bat` не входит: нужен
-установленный браузер (путь можно задать через `ELV_CHROME`, PHP — через
-`ELV_PHP`).
+и команды, ручной чек-лист (статус, прогресс «Заполнено N из M», пометка
+`.dirty`), фильтры и сортировка, массовое применение к видимым строкам,
+копирование ссылки, выгрузка `editor-statuses.csv`, сброс и консоль без
+ошибок. В `scripts\gate.bat` не входит: нужен установленный браузер (путь
+можно задать через `ELV_CHROME`, PHP — через `ELV_PHP`). 18.12.2026 — 23/23
+сценария, 0 ошибок консоли.
 
-308 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
+325 проверок smoke: пять фикстур robots (BadBot, `Disallow: /` для `*`, `Allow: /`,
 правила без `User-agent`, Yandex), сохранение
 `local/.../lib/cache/Class.php` и отбрасывание `local/cache`, `local/tmp`,
 `.env`, `upload/`, `elv-audit.php`, `elv-audit/`; PHP-файлы в `upload/` по
@@ -948,7 +998,7 @@ CRLF, Markdown с двумя разделами, разбор `--statuses` из 
 серверный opt-in сбор 17.12.2026 — `check-server.php` закрыт от веба 404,
 коды выхода/аргументы, запись только вне `DOCUMENT_ROOT`, валидный
 `server.json` без секретов, `--web-php` (веб-лимиты и разбор без утечек),
-`.settings.php` в память без вывода пароля, скан запрещённых ключей и
+`.settings.php` в память через `include` (PHP-код файла выполняется; без вывода пароля), `--db-password=` отклоняется, скан запрещённых ключей и
 приватных ключей (разрешены флаги SSH и сообщение MySQL
 `(using password: YES|NO)`), вычистка cron-строк, отсутствие `server.json` не
 меняет эталон (87 проверок, 48/100, 18 ручных пунктов), битый/чужой/неполный и
@@ -974,7 +1024,28 @@ Vitals, полнота обмена, тестовая оплата); `no_data` �
 неполный чистый набор `payments` (нет доставки) остаётся `manual`;
 `scenarios`/`links`/`services`/`pdn` не меняются; в отчёте с чистыми фактами —
 `update`/`mail`/`load` = `info`, `1c`/`payments` = `not_applicable` (без
-магазина), остальные `manual`.
+магазина), остальные `manual`; 18.12.2026 (пункты 3–15 бэклога): внешний
+контур — код 0 → `no_data` (`paths.unreachable`) и `--insecure` (`insecure:
+true`, TLS — `warning`); строгие заглушки сканера секретов; легенда `info` =
+«замечание, штраф −1»; граница `elv_report_effort_class()`; `check-server.php`
+отклоняет `--db-password` (код 2), справка про `ELV_SERVER_DB_PASSWORD`,
+`--db-settings=` и `include`; версия `0.8.8` в `findings.json`, `manifest.json`,
+HTML и `CHANGELOG.md`; без эталонного снимка Lighthouse-блок пропускает 9
+проверок («316 (пропущено: 1)», код 0), с ним — 325 и 0 пропусков; в отчёте —
+`#hero` с тремя числами, `hero-top3`, примечание, `#exec-summary`,
+`href="#top"` и `Версия инструментов: 0.8.8`; в сравнении — `three`,
+`comparability` («набор проверок изменился — дельта не сопоставима» /
+«набор проверок не изменился»), целые `delta.score` и `class="warn"`;
+редактор — `#manual-tbl`, «Заполнено N из M», «Применено к видимым: N»,
+«Ссылка скопирована», `.dirty`, `editor-statuses.csv` (BOM, заголовок
+`section;id;severity;domain;title;effort;status;comment`, CRLF), черновик
+`{statuses, comments, manual}`, read-only `report.html`; визуальный слой и
+печать — плавная прокрутка/`prefers-reduced-motion`, `.to-top`/`#top`,
+`nav.toc` без `display:none` в печати, `details.group > *`, `break-inside`,
+`th scope="col"`, `aria-label` статусов, штриховка `no_data`/`not_checked`,
+сортировка доменов; приватность — `manifest.privacy`
+(`ai_transfer_requires_consent: true`), предупреждение сборки и памятка на
+странице.
 Код выхода `0` — всё прошло.
 
 ## Проверка в CI
@@ -990,10 +1061,17 @@ Vitals, полнота обмена, тестовая оплата); `no_data` �
   404 на прямой вызов каждого инструмента, вход по ключу с CSRF, снимок с
   `skip_db/skip_meta/skip_runtime`, проверка `meta.state=done`,
   `meta.runner=spawn` (ветка `proc_open`) и `findings.json`, скачивание
-  `report.html` после входа.
+  `report.html` после входа. Дополнительно (18.12.2026) — отдельный стенд на
+  порту 8098 с принудительным `inline`-запуском и фатальной ошибкой памяти
+  (`ELV_AUDIT_MEMORY_LIMIT=32M`, инъекция 64 МБ в копию `make-snapshot.php`):
+  после POST `do=snapshot` в `meta.json` должны быть `state=failed`,
+  `error_type=fatal`, `code=500` и текст `Allowed memory size`, а страница
+  содержит «ошибка», но не «выполняется».
 
 Прогон CI на GitHub `49811347083` (16.12.2026) — success по всем задачам:
 матрица PHP 8.0/8.1/8.3/8.4, `tls-live` и `web-linux` (`meta.runner=spawn`).
+Этот прогон был **до** добавления сценария фатальной ошибки памяти: новый
+сценарий на GitHub ещё не запускался.
 
 ## Ограничения
 

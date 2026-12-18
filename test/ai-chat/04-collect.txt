@@ -1,6 +1,6 @@
 # Сбор снимка: оркестратор, метаданные, настройки и серверный сбор
 
-Срез: 17.12.2026. Коммит: `12379c4`.
+Срез: 17.12.2026. Коммит: `dc79dab`.
 
 ===== FILE: tools/bitrix/make-snapshot.php =====
 
@@ -166,6 +166,9 @@ function elv_snapshot_fail(string $message, int $code = 1): void
 function elv_snapshot_info(string $message): void
 {
     fwrite(STDOUT, $message . "\n");
+    if (function_exists('elv_audit_heartbeat_tick')) {
+        elv_audit_heartbeat_tick();
+    }
 }
 
 /**
@@ -599,9 +602,10 @@ function elv_snapshot_scan_secrets(string $staging): array
         'openai-key' => '/\bsk-[A-Za-z0-9_-]{20,}/',
         'generic-assignment' => '/(?i)\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["\']([^"\']{12,})["\']/',
     ];
-    // Плейсхолдер проверяется по значению целиком, а не подстрокой: иначе
-    // реальный пароль вида Prod-test-2026! считается заглушкой из-за слова test.
-    $placeholders = '/^(?:your|example|sample|test|mock|dummy|fake|placeholder|changeme|change-me|redacted|todo|none|null|xxx|password|secret)(?:[_\-\s].*)?$/i';
+    // Заглушка — только точная форма из списка: реальные значения вида
+    // Test-Prod2026! или secret_9fA3kQ… не должны считаться заглушкой
+    // из-за слова test/secret в начале.
+    $placeholders = '/^(?:(?:your[_-]?[a-z0-9_-]*[_-]?here)|(?:[a-z0-9_-]+[_-]here)|changeme|change[-_]me|change[-_]?this|redacted|todo|none|null|test|mock|dummy|fake|sample|example(?:\.(?:com|org|net))?|placeholder|password|secret|x{3,})$/i';
     $isPlaceholder = static function (string $value) use ($placeholders): bool {
         $value = trim($value);
         if ($value === '') {
@@ -890,13 +894,19 @@ function elv_snapshot_main(array $argv): int
     $stats = ['files' => 0, 'bytes' => 0];
     $manifest = [
         'format' => 'elv-bitrix-snapshot/1',
+        'tools_version' => ELV_TOOLS_VERSION,
         'collected_at' => gmdate('c'),
         'docroot' => $docroot,
         'db_schema' => null,
         'counts' => [],
         'files' => 0,
         'code_bytes' => 0,
+        'privacy' => [
+            'ai_transfer_requires_consent' => true,
+            'note' => 'Снимок содержит код сайта, DDL и настройки. Передача снимка во внешние ИИ-сервисы допускается только с согласия заказчика.',
+        ],
     ];
+    $warnings[] = 'приватность: передача снимка (код, DDL, настройки) в ИИ-сервисы требует согласия заказчика';
 
     try {
         elv_snapshot_mkdir($payload . '/code');
@@ -3770,7 +3780,7 @@ declare(strict_types=1);
  *   php check-server.php --docroot=/var/www/html --out=/tmp/server.json
  *       [--web-php=/tmp/web-php.json]
  *       [--db-host=...] [--db-port=3306] [--db-name=...] [--db-user=...]
- *       [--db-password=...] [--db-settings=/var/www/html/bitrix/.settings.php]
+ *       [--db-settings=/var/www/html/bitrix/.settings.php]
  *       [--backup-path=/var/backups ...] [--backup-max-age=7]
  *       [--restore-verified[=YYYY-MM-DD]]
  *
@@ -4001,6 +4011,9 @@ function elv_server_php_web(?string $file): array
 
 /**
  * Соединение из bitrix/.settings.php в память (без вывода и без записи).
+ *
+ * Файл подключается через include: его PHP-код выполняется локально на сервере
+ * владельца (как это делает сам Битрикс), но результат в JSON/вывод не попадает.
  *
  * @return array{host:string,port:int,name:string,user:string,password:string}|null
  */
@@ -4530,10 +4543,11 @@ function elv_server_usage(): void
   --docroot=  DOCUMENT_ROOT сайта (обязательно; только чтение)
   --out=      файл результата JSON (обязательно; только вне DOCUMENT_ROOT)
   --web-php=  JSON веб-процесса (sapi, version, limits, opcache, display_errors)
-  --db-host= / --db-port= / --db-name= / --db-user= / --db-password=
+  --db-host= / --db-port= / --db-name= / --db-user=
               параметры MySQL (или переменные ELV_SERVER_DB_*);
-              можно взять из --db-settings=bitrix/.settings.php
+              пароль — только из ELV_SERVER_DB_PASSWORD или --db-settings=
   --db-settings=  файл .settings.php, откуда прочитать соединение в память
+                  (подключается через include: PHP-код файла выполняется)
   --backup-path=  путь к файлу/каталогу бэкапов (можно повторять)
   --backup-max-age=  максимальный возраст копии в днях (по умолчанию 7)
   --restore-verified[=YYYY-MM-DD]  отметка, что восстановление проверено вручную
@@ -4566,7 +4580,6 @@ function elv_server_collect(string $docroot, array $options): array
     $dbPort = $options['db_port'] ?? null;
     $dbName = $options['db_name'] ?? null;
     $dbUser = $options['db_user'] ?? null;
-    $dbPassword = $options['db_password'] ?? null;
     $env = static function (string $name): ?string {
         $value = getenv($name);
         return is_string($value) && $value !== '' ? $value : null;
@@ -4575,7 +4588,7 @@ function elv_server_collect(string $docroot, array $options): array
     $dbPort = $dbPort ?? $env('ELV_SERVER_DB_PORT');
     $dbName = $dbName ?? $env('ELV_SERVER_DB_NAME');
     $dbUser = $dbUser ?? $env('ELV_SERVER_DB_USER');
-    $dbPassword = $dbPassword ?? $env('ELV_SERVER_DB_PASSWORD');
+    $dbPassword = $env('ELV_SERVER_DB_PASSWORD');
     if ($dbHost !== null || $dbName !== null || $dbUser !== null) {
         if ($dbHost !== null && $dbName !== null && $dbUser !== null) {
             $creds = [
@@ -4622,7 +4635,6 @@ function elv_server_main(array $argv): int
         'db_port' => null,
         'db_name' => null,
         'db_user' => null,
-        'db_password' => null,
         'db_settings' => null,
         'backup_paths' => [],
         'backup_max_age' => 7,
@@ -4667,9 +4679,9 @@ function elv_server_main(array $argv): int
             $options['db_user'] = substr($arg, strlen('--db-user='));
             continue;
         }
-        if (str_starts_with($arg, '--db-password=')) {
-            $options['db_password'] = substr($arg, strlen('--db-password='));
-            continue;
+        if (str_starts_with($arg, '--db-password=') || $arg === '--db-password') {
+            fwrite(STDERR, "Пароль БД в аргументах не принимается (виден в ps): используйте ELV_SERVER_DB_PASSWORD или --db-settings=\n");
+            return 2;
         }
         if (str_starts_with($arg, '--db-settings=')) {
             $options['db_settings'] = substr($arg, strlen('--db-settings='));

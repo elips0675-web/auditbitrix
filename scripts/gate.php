@@ -125,6 +125,7 @@ $required = [
     'tools/bitrix/make-pdf.php',
     'tools/bitrix/report/providers.php',
     'tools/bitrix/tests/smoke.php',
+    'tools/bitrix/tests/baseline.json',
     'scripts/gate.php',
     'scripts/gate.bat',
     'scripts/mirror.php',
@@ -157,8 +158,10 @@ foreach ($phpFiles as $file) {
 $smoke = gate_path($root, 'tools/bitrix/tests/smoke.php');
 $smokeOut = gate_run([PHP_BINARY, '-d', 'short_open_tag=1', $smoke], $code);
 $smokeChecks = 0;
-if (preg_match('/Все проверки прошли:\s*(\d+)/u', $smokeOut, $m)) {
+$smokeSkipped = 0;
+if (preg_match('/Все проверки прошли:\s*(\d+)(?:\s*\(пропущено:\s*(\d+)\))?/u', $smokeOut, $m)) {
     $smokeChecks = (int) $m[1];
+    $smokeSkipped = isset($m[2]) ? (int) $m[2] : 0;
 }
 gate_check(
     'smoke: код выхода 0',
@@ -171,7 +174,85 @@ gate_check(
     'проверок не найдено в выводе'
 );
 
-// 3a. Счётчики в документах: один источник — вывод smoke, отчёт и бэклог.
+// 3a. Эталон: версия, счётчики smoke/отчёта и метки — один источник для
+// документов и гейта. Без эталонного снимка Lighthouse-блок пропускается
+// (9 проверок, в выводе «пропущено: 1»), поэтому baseline сверяется с учётом
+// пропуска, а проверки отчёта не падают.
+$baselineFile = gate_path($root, 'tools/bitrix/tests/baseline.json');
+$baseline = json_decode((string) @file_get_contents($baselineFile), true);
+$baselineArr = is_array($baseline) ? $baseline : [];
+$baselineReport = is_array($baselineArr['report'] ?? null) ? $baselineArr['report'] : [];
+$baselineLabels = is_array($baselineArr['labels'] ?? null) ? $baselineArr['labels'] : [];
+$baselineSmoke = (int) ($baselineArr['smoke_checks'] ?? 0);
+$baselineVersion = is_string($baselineArr['tools_version'] ?? null) ? $baselineArr['tools_version'] : '';
+$reportSource = (string) @file_get_contents(gate_path($root, 'tools/bitrix/make-report.php'));
+$snapSource = (string) @file_get_contents(gate_path($root, 'tools/bitrix/make-snapshot.php'));
+$webSource = (string) @file_get_contents(gate_path($root, 'tools/bitrix/elv-audit.php'));
+$changelog = (string) @file_get_contents(gate_path($root, 'CHANGELOG.md'));
+$reportVersion = preg_match("/const\s+ELV_TOOLS_VERSION\s*=\s*'([^']+)'/", $reportSource, $vm) === 1
+    ? $vm[1]
+    : '';
+$changelogVersion = preg_match('/^##\s*\[([0-9A-Za-z._-]+)\]/mu', $changelog, $cm) === 1 ? $cm[1] : '';
+
+$baselineStructOk = ($baselineArr['format'] ?? '') === 'elv-bitrix-baseline/1'
+    && $baselineVersion !== ''
+    && is_int($baselineArr['smoke_checks'] ?? null) && $baselineSmoke > 0
+    && is_int($baselineReport['checks'] ?? null) && (int) $baselineReport['checks'] > 0
+    && is_int($baselineReport['score'] ?? null) && (int) $baselineReport['score'] >= 0
+    && is_int($baselineReport['findings'] ?? null) && (int) $baselineReport['findings'] >= 0
+    && is_string($baselineLabels['legend_info'] ?? null) && $baselineLabels['legend_info'] !== ''
+    && is_string($baselineLabels['formula'] ?? null) && $baselineLabels['formula'] !== ''
+    && is_string($baselineLabels['hero_note'] ?? null) && $baselineLabels['hero_note'] !== ''
+    && is_string($baselineLabels['privacy_warning'] ?? null) && $baselineLabels['privacy_warning'] !== '';
+gate_check(
+    'baseline: структура elv-bitrix-baseline/1',
+    $baselineStructOk,
+    is_file($baselineFile) ? 'tools/bitrix/tests/baseline.json неполон' : 'файла нет'
+);
+
+$versionOk = $baselineVersion !== ''
+    && $baselineVersion === $reportVersion
+    && $baselineVersion === $changelogVersion;
+gate_check(
+    'baseline: версия инструментов — ' . $baselineVersion,
+    $versionOk,
+    'make-report ' . ($reportVersion !== '' ? $reportVersion : '—')
+        . ', CHANGELOG ' . ($changelogVersion !== '' ? $changelogVersion : '—')
+);
+
+$refSnapshot = gate_path($root, 'snapshot-2026-12-15/bitrix-snapshot');
+$hasRefSnapshot = is_dir($refSnapshot);
+$expectedSkipped = $hasRefSnapshot ? 0 : 1;
+gate_check(
+    'smoke: пропуски — ' . $smokeSkipped . ' (ожидается ' . $expectedSkipped . ')',
+    $smokeSkipped === $expectedSkipped,
+    $hasRefSnapshot
+        ? 'эталонный снимок есть — пропусков быть не должно'
+        : 'эталонного снимка нет — пропущен Lighthouse-блок (1)'
+);
+$smokeReconcileOk = $baselineSmoke > 0
+    && ($smokeChecks + 9 * $smokeSkipped) === $baselineSmoke;
+gate_check(
+    'baseline: smoke ' . $smokeChecks . ' + 9×' . $smokeSkipped . ' = ' . $baselineSmoke,
+    $smokeReconcileOk,
+    'вывод smoke ' . $smokeChecks . ' (пропущено ' . $smokeSkipped . ') не сходится с baseline'
+);
+
+$labelsOk = $baselineStructOk
+    && str_contains($reportSource, (string) $baselineLabels['legend_info'])
+    && str_contains($reportSource, (string) $baselineLabels['formula'])
+    && str_contains($reportSource, (string) $baselineLabels['hero_note'])
+    && str_contains($snapSource, (string) $baselineLabels['privacy_warning'])
+    && str_contains($snapSource, "'ai_transfer_requires_consent' => true")
+    && str_contains($webSource, 'Передавать его во внешние ИИ-сервисы можно только с согласия заказчика.');
+gate_check(
+    'baseline: метки легенды, формулы, итога и приватности',
+    $labelsOk,
+    'подписи baseline не найдены в make-report.php/make-snapshot.php/elv-audit.php'
+);
+
+// 3b. Счётчики в документах: один источник — вывод smoke, отчёт и бэклог.
+$docSmoke = $baselineSmoke > 0 ? $baselineSmoke : $smokeChecks;
 $docReadme = (string) @file_get_contents(gate_path($root, 'tools/bitrix/README.md'));
 $docPlan = (string) @file_get_contents(gate_path($root, 'docs/Тест-план.md'));
 $docContext = (string) @file_get_contents(gate_path($root, 'project-context.md'));
@@ -180,19 +261,19 @@ $docCompact = (string) @file_get_contents(gate_path($root, 'test/ai-chat/compact
 $docTodo = (string) @file_get_contents(gate_path($root, 'Что доделать.txt'));
 
 gate_check(
-    'счётчики: README — smoke ' . $smokeChecks,
-    $smokeChecks > 0 && str_contains($docReadme, $smokeChecks . ' проверок smoke'),
-    'в tools/bitrix/README.md нет «' . $smokeChecks . ' проверок smoke»'
+    'счётчики: README — smoke ' . $docSmoke,
+    $docSmoke > 0 && str_contains($docReadme, $docSmoke . ' проверок smoke'),
+    'в tools/bitrix/README.md нет «' . $docSmoke . ' проверок smoke»'
 );
 gate_check(
-    'счётчики: тест-план — smoke ' . $smokeChecks,
-    $smokeChecks > 0 && preg_match('/\|\s*' . $smokeChecks . '\s+проверок\s*\|/u', $docPlan) === 1,
-    'в docs/Тест-план.md нет строки «| ' . $smokeChecks . ' проверок |»'
+    'счётчики: тест-план — smoke ' . $docSmoke,
+    $docSmoke > 0 && preg_match('/\|\s*' . $docSmoke . '\s+проверок\s*\|/u', $docPlan) === 1,
+    'в docs/Тест-план.md нет строки «| ' . $docSmoke . ' проверок |»'
 );
 gate_check(
-    'счётчики: project-context — smoke ' . $smokeChecks,
-    $smokeChecks > 0 && str_contains($docContext, $smokeChecks . ' проверок'),
-    'в project-context.md нет «' . $smokeChecks . ' проверок»'
+    'счётчики: project-context — smoke ' . $docSmoke,
+    $docSmoke > 0 && str_contains($docContext, $docSmoke . ' проверок'),
+    'в project-context.md нет «' . $docSmoke . ' проверок»'
 );
 
 $todoTotal = preg_match_all('/^\d+\.\s+\S/mu', $docTodo);
@@ -260,7 +341,8 @@ $reportScore = 0;
 if ($options['report']) {
     $snapshot = gate_path($root, 'snapshot-2026-12-15/bitrix-snapshot');
     if (!is_dir($snapshot)) {
-        gate_check('отчёт: эталонный снимок', false, 'каталога нет: ' . $snapshot);
+        echo 'INFO отчёт: эталонный снимок не найден — проверки отчёта пропущены: '
+            . $snapshot . PHP_EOL;
     } else {
         $tmp = rtrim(sys_get_temp_dir(), '/\\') . '/elv-gate-' . bin2hex(random_bytes(4));
         @mkdir($tmp, 0777, true);
@@ -295,6 +377,26 @@ if ($options['report']) {
             $htmlText = is_file($html) ? (string) file_get_contents($html) : '';
             $findingTotal = is_array($data['findings'] ?? null) ? count($data['findings']) : 0;
             gate_check(
+                'baseline: отчёт — проверок ' . $reportChecks . ', оценка ' . $reportScore
+                    . ', находок ' . $findingTotal,
+                is_array($data)
+                    && $reportChecks === (int) ($baselineReport['checks'] ?? -1)
+                    && $reportScore === (int) ($baselineReport['score'] ?? -1)
+                    && $findingTotal === (int) ($baselineReport['findings'] ?? -1),
+                'baseline: ' . (int) ($baselineReport['checks'] ?? 0) . '/'
+                    . (int) ($baselineReport['score'] ?? 0) . '/'
+                    . (int) ($baselineReport['findings'] ?? 0)
+            );
+            gate_check(
+                'отчёт: версия инструментов — ' . $baselineVersion,
+                $baselineVersion !== ''
+                    && is_array($data)
+                    && (string) ($data['tools_version'] ?? '') === $baselineVersion
+                    && str_contains($htmlText, 'Версия инструментов: ' . $baselineVersion)
+                    && str_contains($htmlText, 'href="#top"'),
+                'findings/json или report.html без версии/ссылки «Наверх»'
+            );
+            gate_check(
                 'отчёт: без JS и внешних стилей',
                 $htmlText !== ''
                     && preg_match('/<\s*(script|link)\b/i', $htmlText) === 0
@@ -313,10 +415,10 @@ if ($options['report']) {
             gate_check(
                 'отчёт: no_data и not_checked — свои классы, не «норма»',
                 $checksSection !== ''
-                    && str_contains($checksSection, '<td class="st nodata">нет данных</td>')
-                    && str_contains($checksSection, '<td class="st notchk">не проверялось</td>')
+                    && str_contains($checksSection, '<td class="st nodata" aria-label="Статус проверки: нет данных">нет данных</td>')
+                    && str_contains($checksSection, '<td class="st notchk" aria-label="Статус проверки: не проверялось">не проверялось</td>')
                     && !str_contains($checksSection, 'st skip')
-                    && preg_match('/<td class="st ok">(?:нет данных|не проверялось)/u', $checksSection) === 0,
+                    && preg_match('/<td class="st ok"[^>]*>(?:нет данных|не проверялось)/u', $checksSection) === 0,
                 'nodata ' . substr_count($checksSection, 'class="st nodata"')
                     . ', notchk ' . substr_count($checksSection, 'class="st notchk"')
             );

@@ -1,6 +1,6 @@
 # Аудит сайтов на 1С-Битрикс — компактный срез для AI-анализа
 
-Срез: 17.12.2026. Коммит: `12379c4`.
+Срез: 18.12.2026. Коммит: `12379c4`.
 Репозиторий: https://github.com/elips0675-web/auditbitrix
 
 Это компактная версия снимка `test/ai-chat`: те же исходники в пяти файлах для
@@ -75,7 +75,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 | `01-context.txt` | этот обзор: факты, состояние, ограничения, вопросы |
 | `02-report.txt` | `make-report.php` (оркестратор отчёта), `report/providers.php` и все 17 файлов `checks-*.php` (домены проверок, серверные факты `server.*`, ручной чек-лист и провайдер блока Lighthouse без собственных проверок) |
 | `03-snapshot-external.txt` | `make-snapshot.php` (оркестратор снимка), `export-meta.php` (метаданные), `check-external.php` (TLS, редирект, заголовки, служебные пути, TTFB, статика, SEO, sitemap), `check-server.php` (opt-in read-only сбор сервера), `check-lighthouse.php` (лабораторный замер Lighthouse) |
-| `04-tests-gate.txt` | `tests/smoke.php` (308 проверок), `scripts/gate.php` (счётчики документов, `pack-web`, отчёт и его визуальный слой), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml`; живая проверка редактора `tests/editor-browser.mjs` (Chrome/Edge по `file://`, вне гейта) |
+| `04-tests-gate.txt` | `tests/smoke.php` (325 проверок; без эталонного снимка 316 + пропуск Lighthouse-блока), `scripts/gate.php` (эталон `tests/baseline.json`, счётчики документов, `pack-web`, отчёт и его визуальный слой), `scripts/mirror.php` (зеркало + SHA-256), `.github/workflows/gate.yml` (включая сценарий фатальной ошибки памяти в `web-linux`); живая проверка редактора `tests/editor-browser.mjs` (Chrome/Edge по `file://`, вне гейта) |
 | `05-docs-plans.txt` | `tools/bitrix/README.md`, `docs/Тест-план.md`, `Что доделать.txt`, `CHANGELOG.md` |
 
 В компакт не входят (есть в полном снимке):
@@ -92,7 +92,7 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   (1447 файлов) и живой полный снимок стенда 8081 `snapshot-full-2026-12-17\`:
   код Битрикса, DDL на 300 КБ, `runtime.json`, архивы.
 
-## Состояние на 17.12.2026 (факты)
+## Состояние на 18.12.2026 (факты)
 
 - Эталонный снимок стенда 04 на диске: **73 проверки, 47/100, 0 критичных**
   (файлы не перезаписывались — пересборка только с подтверждением владельца).
@@ -228,12 +228,43 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
 - Зеркало: `tools\bitrix` повторяется в `D:\info-main\00-Общее\tools\bitrix`,
   32 файла, гейт сверяет SHA-256; обратной синхронизации нет.
 - CI: `.github/workflows/gate.yml` — матрица PHP 8.0/8.1/8.3/8.4 (`php -l`,
-  smoke 308, гейт с `--no-mirror`: проверки зеркала пропускаются), задачи `tls-live`
+  smoke 325, гейт с `--no-mirror`: проверки зеркала пропускаются), задачи `tls-live`
   (живой TLS на `openssl s_server`, самоподписанный сертификат на 5 дней) и
   `web-linux` (Ubuntu, `pack-web.php`, `php -S`, 404 на прямой вызов
   инструментов, вход с CSRF, снимок с skip-флагами, `meta.state=done`,
   `meta.runner=spawn`, скачивание отчёта). Прогон `49811347083` по коммиту
   `b9054e2` — success по всем job, включая `tls-live` и `web-linux`.
+  Сценарий фатальной ошибки памяти (отдельный стенд 8098, `ELV_AUDIT_MEMORY_LIMIT=32M`,
+  `state=failed`/`error_type=fatal`/`code=500`) добавлен 18.12.2026 и на GitHub
+  ещё **не** запускался.
+- 18.12.2026 закрыты пункты 3–15 бэклога, версия инструментов `0.8.8`
+  (`manifest.json`, `findings.json`, подвал HTML, `CHANGELOG.md`): внешний
+  контур — код 0 → `no_data` (`paths.unreachable`), `--insecure` → `insecure:
+  true` и TLS `warning`; строгие заглушки сканера секретов; легенда `info` =
+  «замечание, штраф −1»; граница `elv_report_effort_class()`; `check-server.php`
+  отклоняет `--db-password` (код 2), справка про `ELV_SERVER_DB_PASSWORD`,
+  `--db-settings=` и `include`; `tests/baseline.json` — эталон (версия,
+  smoke 325, отчёт `87/48/16`, подписи), без эталонного снимка Lighthouse-блок
+  пропускает 9 проверок (`316 (пропущено: 1)`, код 0); веб-прогон —
+  `heartbeat` раз в 5 с (15 мин без обновлений → ошибка), shutdown-handler
+  фатальной ошибки (`state=failed`, `error_type=fatal`, `code=500`,
+  `ELV_AUDIT_MEMORY_LIMIT` по умолчанию `512M`); отчёт — `#hero` с тремя
+  числами, `hero-top3`, `#exec-summary`, `#top`/`.to-top`; сравнение — `three`,
+  `comparability` («набор проверок изменился — дельта не сопоставима» /
+  «набор проверок не изменился»), целые `delta.score`, `class="warn"`;
+  редактор — ручной чек-лист `#manual-tbl`, прогресс «Заполнено N из M»,
+  фильтры/сортировка, массовое применение «Применено к видимым: N»,
+  копирование ссылки, `.dirty`, `editor-statuses.csv` (BOM, заголовок
+  `section;id;severity;domain;title;effort;status;comment`, CRLF), черновик
+  `{statuses, comments, manual}`; печать и доступность — `nav.toc` не
+  `display:none`, `details.group > *`, `break-inside: avoid`, `th scope="col"`,
+  `aria-label` статусов, штриховка `no_data`/`not_checked`, сортировка доменов;
+  приватность — `manifest.privacy.ai_transfer_requires_consent = true`,
+  предупреждение сборки, памятка «Приватность:» на `elv-audit.php`.
+  Проверено: smoke 325 (со снимком) и `316 (пропущено: 1)` (без него),
+  `editor-browser.mjs` 23/23, гейт exit 0. Не проверено: новый сценарий
+  фатальной ошибки памяти на GitHub; живые стенды и живой Битрикс не
+  перепроверялись; согласие заказчика на передачу снимка — организационное.
 
 Проверки доменов вынесены в `tools\bitrix\report\`: реестр `providers.php`
 загружает файл, проверяет формат описания (обязательные поля, уникальный `id`,
@@ -292,8 +323,9 @@ bitrix-snapshot.tar.gz ─► make-report.php ─► report.html + data/findings
   страницу об истёкшей пробной лицензии — живые прогоны идут на 8081 (P-16).
 - **Гейт.** После правки — `php -l`, копирование изменённых инструментов в
   зеркало `php scripts\mirror.php`, перед закрытием пункта — `scripts\gate.bat`
-  с кодом 0 (сверяет smoke 308, отчёт 87 проверок / 48/100, пункты бэклога,
-  счётчики документов, `pack-web`, `ai_summary`).
+  с кодом 0 (сверяет эталон `tests/baseline.json`: версию `ELV_TOOLS_VERSION`,
+  smoke 325 и пропуски, отчёт 87 проверок / 48/100, подписи, а также пункты
+  бэклога, счётчики документов, `pack-web`, `ai_summary`).
 
 ## Ограничения и чувствительные места
 

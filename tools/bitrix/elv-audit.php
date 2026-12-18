@@ -392,6 +392,7 @@ function elv_audit_spawn(string $php, string $script, array $args, string $cwd):
     $deadline = time() + 3600;
     $exitCode = null;
     while (true) {
+        elv_audit_heartbeat_tick();
         $read = [$pipes[1], $pipes[2]];
         $write = null;
         $except = null;
@@ -493,6 +494,106 @@ function elv_audit_run_tool(string $script, array $args, string $cwd, ?string &$
     return elv_audit_inline($script, $args);
 }
 
+/**
+ * Отметка времени последней активности прогона в meta.json.
+ * Нужна, чтобы отличить живой долгий прогон от оборванного воркера FPM.
+ */
+function elv_audit_meta_touch(string $runPath, array $extra = []): bool
+{
+    $metaFile = rtrim($runPath, '/\\') . '/meta.json';
+    if (!is_file($metaFile)) {
+        return false;
+    }
+    $meta = elv_audit_json($metaFile);
+    if ($meta === null) {
+        return false;
+    }
+    $meta['heartbeat'] = date('c');
+    foreach ($extra as $key => $value) {
+        $meta[$key] = $value;
+    }
+    elv_audit_write_json($metaFile, $meta);
+
+    return true;
+}
+
+/**
+ * Heartbeat во время сборки: пишется не чаще раза в 5 секунд.
+ * Без аргумента берёт активный прогон, зарегистрированный для shutdown.
+ */
+function elv_audit_heartbeat_tick(string $runPath = '', bool $force = false): bool
+{
+    static $lastAt = 0.0;
+    if ($runPath === '') {
+        $runPath = isset($GLOBALS['elv_audit_active_run']) && is_string($GLOBALS['elv_audit_active_run'])
+            ? $GLOBALS['elv_audit_active_run']
+            : '';
+    }
+    if ($runPath === '' || !is_dir($runPath)) {
+        return false;
+    }
+    $now = microtime(true);
+    if (!$force && $lastAt > 0.0 && ($now - $lastAt) < 5.0) {
+        return false;
+    }
+    $lastAt = $now;
+
+    return elv_audit_meta_touch($runPath);
+}
+
+/**
+ * Фатальная ошибка PHP (memory_limit и т. п.) не ловится try/catch:
+ * shutdown-handler дописывает meta.json, чтобы прогон не висел «выполняется».
+ */
+function elv_audit_record_fatal(string $runPath, ?array $error = null): bool
+{
+    $metaFile = rtrim($runPath, '/\\') . '/meta.json';
+    if (!is_file($metaFile)) {
+        return false;
+    }
+    $meta = elv_audit_json($metaFile);
+    if ($meta === null || (string)($meta['state'] ?? '') !== 'running') {
+        return false;
+    }
+    $error = $error ?? error_get_last();
+    $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR];
+    if (!is_array($error) || !in_array((int)($error['type'] ?? 0), $fatalTypes, true)) {
+        return false;
+    }
+    $meta['state'] = 'failed';
+    $meta['code'] = 500;
+    $meta['finished'] = date('c');
+    $meta['error'] = (string)($error['message'] ?? 'фатальная ошибка PHP');
+    $meta['error_file'] = (string)($error['file'] ?? '');
+    $meta['error_line'] = (int)($error['line'] ?? 0);
+    $meta['error_type'] = 'fatal';
+    elv_audit_write_json($runPath . '/meta.json', $meta);
+
+    return true;
+}
+
+function elv_audit_shutdown_handler(): void
+{
+    $runPath = isset($GLOBALS['elv_audit_active_run']) && is_string($GLOBALS['elv_audit_active_run'])
+        ? $GLOBALS['elv_audit_active_run']
+        : '';
+    if ($runPath !== '') {
+        elv_audit_record_fatal($runPath, error_get_last());
+    }
+}
+
+/**
+ * Запоминает активный прогон и один раз вешает shutdown-handler.
+ */
+function elv_audit_register_shutdown(string $runPath): void
+{
+    $GLOBALS['elv_audit_active_run'] = $runPath;
+    if (empty($GLOBALS['elv_audit_shutdown_registered'])) {
+        $GLOBALS['elv_audit_shutdown_registered'] = true;
+        register_shutdown_function('elv_audit_shutdown_handler');
+    }
+}
+
 /** @return array<int,array<string,mixed>> */
 function elv_audit_runs(string $runsDir): array
 {
@@ -515,8 +616,13 @@ function elv_audit_runs(string $runsDir): array
             : (isset($meta['summary']['score']) ? (int)$meta['summary']['score'] : null);
         $state = (string)($meta['state'] ?? '');
         $metaTime = is_file($path . '/meta.json') ? (int)@filemtime($path . '/meta.json') : 0;
-        // FPM мог убить запрос: прогон навсегда оставался «выполняется».
-        if ($state === 'running' && $metaTime > 0 && $metaTime < time() - 7200) {
+        $heartbeat = isset($meta['heartbeat']) ? strtotime((string)$meta['heartbeat']) : false;
+        if ($heartbeat === false) {
+            $heartbeat = $metaTime;
+        }
+        // FPM мог убить запрос: без heartbeat дольше 15 минут прогон
+        // считается прерванным, а не бесконечно «выполняется».
+        if ($state === 'running' && $heartbeat > 0 && $heartbeat < time() - 900) {
             $state = 'stale';
         }
         // Размер каталога считается один раз и хранится в meta.json:
@@ -993,7 +1099,11 @@ if ($action !== null) {
 if ($action !== null) {
     $kind = $action['kind'];
     @set_time_limit(0);
-    @ini_set('memory_limit', '512M');
+    $memoryLimit = getenv('ELV_AUDIT_MEMORY_LIMIT');
+    if (!is_string($memoryLimit) || trim($memoryLimit) === '') {
+        $memoryLimit = '512M';
+    }
+    @ini_set('memory_limit', trim($memoryLimit));
     ignore_user_abort(true);
     @session_write_close();
 
@@ -1048,6 +1158,7 @@ if ($action !== null) {
 
     if ($action !== null) {
         elv_audit_write_json($runPath . '/meta.json', $meta);
+        elv_audit_register_shutdown($runPath);
         $runName = basename($runPath);
 
         while (ob_get_level() > 0) {
@@ -1290,6 +1401,7 @@ elv_audit_head('Снимок и отчёт — Elv Kit');
                     <p class="muted">Внешний контур не настроен: добавьте адрес в <code>ELV_AUDIT_EXTERNAL_URLS</code> или положите готовый <code><?= elv_audit_h(ELV_AUDIT_EXTERNAL_FILE) ?></code> в папку результатов.</p>
                 <?php endif; ?>
                 <p class="muted">Если в коде найдутся секреты, снимок не упакуется: сборка секретов из веба не отключается. На стенде — запустите <code>make-snapshot.php --no-secret-check</code> в CLI.</p>
+                <p class="muted"><strong>Приватность:</strong> снимок содержит код сайта, DDL и настройки. Передавать его во внешние ИИ-сервисы можно только с согласия заказчика.</p>
                 <p><button type="submit">Сделать снимок</button></p>
                 <p class="muted">Большой сайт собирается минутами. Не закрывайте вкладку до конца журнала.</p>
             </form>

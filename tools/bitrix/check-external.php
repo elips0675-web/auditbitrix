@@ -206,13 +206,14 @@ function elv_external_read_file(string $path): array
  * Редиректы не выполняются: нужен код служебного пути, а не конечной страницы.
  * Тело читается не больше $options['max_bytes'] (по умолчанию 2 КБ).
  *
- * @param array{timeout?:int,max_bytes?:int,no_body?:bool} $options
+ * @param array{timeout?:int,max_bytes?:int,no_body?:bool,insecure?:bool} $options
  * @return array{url:string,status:int,headers:array<string,string>,body:string,bytes:int,ttfb_ms:?int,error:?string,truncated:bool}
  */
 function elv_external_http(string $url, array $options = []): array
 {
     $timeout = max(1, (int)($options['timeout'] ?? 10));
     $maxBytes = max(0, (int)($options['max_bytes'] ?? 2048));
+    $insecure = !empty($options['insecure']);
     $result = [
         'url' => $url,
         'status' => 0,
@@ -240,8 +241,8 @@ function elv_external_http(string $url, array $options = []): array
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
             CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_SSL_VERIFYPEER => !$insecure,
+            CURLOPT_SSL_VERIFYHOST => $insecure ? 0 : 2,
             CURLOPT_USERAGENT => ELV_EXTERNAL_UA,
             CURLOPT_HTTPHEADER => [
                 'Accept: */*',
@@ -341,8 +342,8 @@ function elv_external_http(string $url, array $options = []): array
                 . "Connection: close\r\n",
         ],
         'ssl' => [
-            'verify_peer' => true,
-            'verify_peer_name' => true,
+            'verify_peer' => !$insecure,
+            'verify_peer_name' => !$insecure,
         ],
     ]);
     $started = microtime(true);
@@ -520,11 +521,14 @@ function elv_external_tls(string $host, int $port = 443, int $timeout = 8): arra
  * @param array{path:string,type:string} $probe
  * @param array{status:int,body:string,bytes:int,headers:array<string,string>} $response
  * @param array{status:int,body:string} $baseline
- * @return string exposed|executes|listing|blocked|redirect|soft_404|open|unknown
+ * @return string exposed|executes|listing|blocked|redirect|soft_404|open|neutral|unreachable|unknown
  */
 function elv_external_path_verdict(array $probe, array $response, array $baseline): string
 {
     $status = (int)$response['status'];
+    if ($status === 0) {
+        return 'unreachable';
+    }
     $body = (string)$response['body'];
     $type = (string)$probe['type'];
     $baselineStatus = (int)$baseline['status'];
@@ -604,7 +608,7 @@ function elv_external_path_verdict(array $probe, array $response, array $baselin
 /**
  * Сбор внешнего слоя по URL.
  *
- * @param array{timeout?:int,samples?:int} $options
+ * @param array{timeout?:int,samples?:int,insecure?:bool} $options
  * @return array<string,mixed>
  */
 function elv_external_collect(string $url, array $options = []): array
@@ -615,6 +619,7 @@ function elv_external_collect(string $url, array $options = []): array
     }
     $timeout = max(1, (int)($options['timeout'] ?? 10));
     $samples = max(1, min(5, (int)($options['samples'] ?? 3)));
+    $insecure = !empty($options['insecure']);
     $base = $parsed['url'];
 
     $facts = [
@@ -624,10 +629,11 @@ function elv_external_collect(string $url, array $options = []): array
         'scheme' => $parsed['scheme'],
         'host' => $parsed['host'],
         'port' => $parsed['port'],
+        'insecure' => $insecure,
         'tls' => ['attempted' => false, 'ok' => false, 'error' => null, 'protocol' => null],
-        'redirect' => ['attempted' => false, 'http_status' => 0, 'location' => null, 'https_ok' => false],
-        'headers' => ['attempted' => false, 'status' => 0, 'values' => [], 'missing' => []],
-        'paths' => ['checked' => 0, 'items' => [], 'exposed' => [], 'baseline' => null, 'inconclusive' => false],
+        'redirect' => ['attempted' => false, 'http_status' => 0, 'location' => null, 'https_ok' => false, 'error' => null],
+        'headers' => ['attempted' => false, 'status' => 0, 'values' => [], 'missing' => [], 'error' => null],
+        'paths' => ['checked' => 0, 'items' => [], 'exposed' => [], 'baseline' => null, 'inconclusive' => false, 'unreachable' => false],
         'ttfb' => ['samples' => [], 'median_ms' => null, 'p90_ms' => null],
         'static' => ['attempted' => false],
         'seo' => ['attempted' => false],
@@ -647,13 +653,14 @@ function elv_external_collect(string $url, array $options = []): array
     if ($parsed['scheme'] === 'https') {
         $httpUrl = 'http://' . $parsed['host']
             . ($parsed['port'] !== 443 ? ':' . $parsed['port'] : '') . '/';
-        $redirectResponse = elv_external_http($httpUrl, ['timeout' => $timeout, 'max_bytes' => 512]);
+        $redirectResponse = elv_external_http($httpUrl, ['timeout' => $timeout, 'max_bytes' => 512, 'insecure' => $insecure]);
         $location = (string)($redirectResponse['headers']['location'] ?? '');
         $facts['redirect'] = [
             'attempted' => true,
             'http_status' => (int)$redirectResponse['status'],
             'location' => $location !== '' ? $location : null,
             'https_ok' => str_starts_with(strtolower($location), 'https://'),
+            'error' => $redirectResponse['error'] ?? null,
         ];
         if (($redirectResponse['error'] ?? null) !== null) {
             $facts['errors'][] = 'redirect: ' . (string)$redirectResponse['error'];
@@ -666,7 +673,7 @@ function elv_external_collect(string $url, array $options = []): array
     $connectMs = [];
     $first = null;
     for ($i = 0; $i < $samples; $i++) {
-        $response = elv_external_http($base, ['timeout' => $timeout, 'max_bytes' => 262144]);
+        $response = elv_external_http($base, ['timeout' => $timeout, 'max_bytes' => 262144, 'insecure' => $insecure]);
         if ($first === null) {
             $first = $response;
         }
@@ -687,6 +694,7 @@ function elv_external_collect(string $url, array $options = []): array
             'status' => (int)$first['status'],
             'values' => $headers,
             'missing' => elv_external_missing_headers($headers, $parsed['scheme']),
+            'error' => $first['error'] ?? null,
         ];
     }
     if ($samplesMs !== []) {
@@ -718,17 +726,19 @@ function elv_external_collect(string $url, array $options = []): array
     $origin = $parsed['scheme'] . '://' . $parsed['host']
         . ($parsed['port'] === $defaultPort ? '' : ':' . $parsed['port']);
     $probePath = '/elv-audit-probe-' . bin2hex(random_bytes(6)) . '/';
-    $baseline = elv_external_http($origin . $probePath, ['timeout' => $timeout, 'max_bytes' => 1024]);
+    $baseline = elv_external_http($origin . $probePath, ['timeout' => $timeout, 'max_bytes' => 1024, 'insecure' => $insecure]);
     $facts['paths']['baseline'] = [
         'path' => $probePath,
         'status' => (int)$baseline['status'],
         'bytes' => (int)$baseline['bytes'],
+        'error' => $baseline['error'] ?? null,
     ];
+    $facts['paths']['unreachable'] = (int)$baseline['status'] === 0;
     $facts['paths']['inconclusive'] = (int)$baseline['status'] === 200;
 
-    if (!$facts['paths']['inconclusive']) {
+    if (!$facts['paths']['inconclusive'] && !$facts['paths']['unreachable']) {
         foreach (ELV_EXTERNAL_PATHS as $probe) {
-            $response = elv_external_http($origin . $probe['path'], ['timeout' => $timeout, 'max_bytes' => 2048]);
+            $response = elv_external_http($origin . $probe['path'], ['timeout' => $timeout, 'max_bytes' => 2048, 'insecure' => $insecure]);
             $verdict = elv_external_path_verdict($probe, $response, $baseline);
             $item = [
                 'path' => $probe['path'],
@@ -765,6 +775,7 @@ function elv_external_collect(string $url, array $options = []): array
                 'timeout' => $timeout,
                 'max_bytes' => 1024,
                 'accept_encoding' => 'gzip, deflate, br',
+                'insecure' => $insecure,
             ]);
             $assetHeaders = is_array($assetResponse['headers'] ?? null) ? $assetResponse['headers'] : [];
             $facts['static'] = array_merge([
@@ -789,7 +800,7 @@ function elv_external_collect(string $url, array $options = []): array
     }
 
     $sitemapUrl = $origin . '/sitemap.xml';
-    $sitemapResponse = elv_external_http($sitemapUrl, ['timeout' => $timeout, 'max_bytes' => 262144]);
+    $sitemapResponse = elv_external_http($sitemapUrl, ['timeout' => $timeout, 'max_bytes' => 262144, 'insecure' => $insecure]);
     $sitemapBody = (string)($sitemapResponse['body'] ?? '');
     $facts['sitemap'] = [
         'attempted' => true,
@@ -1250,6 +1261,21 @@ function elv_external_checks(?array $facts): array
             'no_data',
             'проверка перенаправления не запускалась'
         );
+    } elseif ((int)($redirect['http_status'] ?? 0) === 0) {
+        $redirectError = (string)($redirect['error'] ?? '');
+        $add(
+            $checks,
+            'http.redirect',
+            'HTTP перенаправляется на HTTPS',
+            'нет данных: HTTP-запрос не выполнен'
+                . ($redirectError !== '' ? ' (' . $redirectError . ')' : ''),
+            false,
+            'info',
+            null,
+            'no_data',
+            'сайт недоступен по HTTP на этом хосте/порту: запрос вернул код 0'
+                . ($redirectError !== '' ? ' — ' . $redirectError : '')
+        );
     } else {
         $httpStatus = (int)($redirect['http_status'] ?? 0);
         $location = (string)($redirect['location'] ?? '');
@@ -1279,6 +1305,21 @@ function elv_external_checks(?array $facts): array
             null,
             'no_data',
             'запрос к корню сайта не выполнен'
+        );
+    } elseif ((int)($headers['status'] ?? 0) <= 0) {
+        $headersError = (string)($headers['error'] ?? '');
+        $add(
+            $checks,
+            'http.headers',
+            'Защитные заголовки на месте',
+            'нет данных: сайт недоступен'
+                . ($headersError !== '' ? ' (' . $headersError . ')' : ''),
+            false,
+            'info',
+            null,
+            'no_data',
+            'главная страница не ответила: код 0'
+                . ($headersError !== '' ? ' — ' . $headersError : '')
         );
     } else {
         $missing = is_array($headers['missing'] ?? null) ? $headers['missing'] : [];
@@ -1329,9 +1370,42 @@ function elv_external_checks(?array $facts): array
             'коды служебных путей недостоверны: '
                 . (string)($baseline['path'] ?? '/') . ' → ' . (int)($baseline['status'] ?? 0)
         );
+    } elseif (!empty($paths['unreachable'])) {
+        $baseline = is_array($paths['baseline'] ?? null) ? $paths['baseline'] : [];
+        $baselineError = (string)($baseline['error'] ?? '');
+        $add(
+            $checks,
+            'http.paths',
+            'Служебные пути закрыты',
+            'нет данных: сайт недоступен'
+                . ($baselineError !== '' ? ' (' . $baselineError . ')' : ''),
+            false,
+            'info',
+            null,
+            'no_data',
+            'служебные пути не проверялись: базовый запрос вернул код 0'
+                . ($baselineError !== '' ? ' — ' . $baselineError : '')
+        );
     } else {
         $items = is_array($paths['items'] ?? null) ? $paths['items'] : [];
         $exposed = is_array($paths['exposed'] ?? null) ? $paths['exposed'] : [];
+        $zeroStatuses = count(array_filter(
+            $items,
+            static fn($item): bool => (int)($item['status'] ?? 0) === 0
+        ));
+        if ($items !== [] && $zeroStatuses * 2 > count($items)) {
+            $add(
+                $checks,
+                'http.paths',
+                'Служебные пути закрыты',
+                'нет данных: большинство путей вернули код 0 (сайт недоступен или запросы блокируются)',
+                false,
+                'info',
+                null,
+                'no_data',
+                'код 0 у ' . $zeroStatuses . ' из ' . count($items) . ' служебных путей'
+            );
+        } else {
         $critical = [];
         $warning = [];
         foreach ($exposed as $item) {
@@ -1381,6 +1455,7 @@ function elv_external_checks(?array $facts): array
                 'recheck' => 'curl -sI ' . (string)($facts['url'] ?? '') . '.git/HEAD',
             ];
             $add($checks, 'http.paths', 'Служебные пути закрыты', $value, $ok, $severity, $finding);
+        }
         }
     }
 
@@ -1619,13 +1694,15 @@ function elv_external_usage(): void
 
   php check-external.php --url=https://example.com/ [--out=/tmp/external.json]
                         [--findings=/tmp/external-findings.json]
-                        [--timeout=10] [--samples=3]
+                        [--timeout=10] [--samples=3] [--insecure]
 
   --url=        адрес сайта (http:// или https://), обязателен
   --out=        файл с фактами (elv-bitrix-external/1); без него — stdout
   --findings=   файл с проверками и находками в формате отчёта
   --timeout=    таймаут одного запроса в секундах (по умолчанию 10)
   --samples=    сколько раз замерять TTFB, 1–5 (по умолчанию 3)
+  --insecure    не проверять TLS-сертификат (только для стендов с самоподписанным
+                сертификатом; в facts.json ставится insecure=true)
 
 Только чтение: GET-запросы без авторизации, тела ответов не сохраняются.
 Файл data/external.json рядом со снимком make-report.php подхватывает сам.
@@ -1645,10 +1722,15 @@ function elv_external_cli(array $argv): int
     $findingsOut = null;
     $timeout = 10;
     $samples = 3;
+    $insecure = false;
     foreach (array_slice($argv, 1) as $arg) {
         if ($arg === '--help' || $arg === '-h') {
             elv_external_usage();
             return 0;
+        }
+        if ($arg === '--insecure') {
+            $insecure = true;
+            continue;
         }
         if (str_starts_with($arg, '--url=')) {
             $url = substr($arg, strlen('--url='));
@@ -1678,7 +1760,7 @@ function elv_external_cli(array $argv): int
         return 2;
     }
     try {
-        $facts = elv_external_collect($url, ['timeout' => $timeout, 'samples' => $samples]);
+        $facts = elv_external_collect($url, ['timeout' => $timeout, 'samples' => $samples, 'insecure' => $insecure]);
     } catch (Throwable $e) {
         fwrite(STDERR, 'Ошибка: ' . $e->getMessage() . "\n");
         return 1;

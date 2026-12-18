@@ -1,6 +1,6 @@
 # Сравнение прогонов и дымовой тест
 
-Срез: 17.12.2026. Коммит: `12379c4`.
+Срез: 17.12.2026. Коммит: `dc79dab`.
 
 ===== FILE: tools/bitrix/compare-reports.php =====
 
@@ -247,19 +247,65 @@ function elv_compare_reports(array $before, array $after): array
         $delta[$key] = (int)($aSum[$key] ?? 0) - (int)($bSum[$key] ?? 0);
     }
 
+    // Три числа отчёта: оценка, пройдено из применимых, покрытие из всех.
+    $three = static function (array $sum, array $checksMap): array {
+        $coverage = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+        $total = (int)($sum['checks'] ?? count($checksMap));
+        $applicable = isset($sum['applicable'])
+            ? (int)$sum['applicable']
+            : max(0, $total - (int)($coverage['not_applicable'] ?? 0));
+        $passed = isset($sum['passed']) ? (int)$sum['passed'] : (int)($sum['checks_ok'] ?? 0);
+        $checked = isset($coverage['checked'])
+            ? (int)$coverage['checked']
+            : min($total, $passed + (int)($sum['critical'] ?? 0) + (int)($sum['warning'] ?? 0) + (int)($sum['info'] ?? 0));
+
+        return [
+            'score' => (int)($sum['score'] ?? 0),
+            'passed' => $passed,
+            'applicable' => $applicable,
+            'coverage_checked' => $checked,
+            'coverage_total' => $total,
+        ];
+    };
+    $beforeThree = $three($bSum, $beforeChecks);
+    $afterThree = $three($aSum, $afterChecks);
+    $toolsBefore = isset($before['tools_version']) ? (string)$before['tools_version'] : '';
+    $toolsAfter = isset($after['tools_version']) ? (string)$after['tools_version'] : '';
+    $comparable = $appeared === [] && $disappeared === [];
+    $comparability = [
+        'comparable' => $comparable,
+        'label' => $comparable ? 'набор проверок не изменился' : 'набор проверок изменился — дельта не сопоставима',
+        'appeared' => count($appeared),
+        'disappeared' => count($disappeared),
+        'checks_before' => count($beforeChecks),
+        'checks_after' => count($afterChecks),
+        'tools_version_before' => $toolsBefore,
+        'tools_version_after' => $toolsAfter,
+    ];
+
     return [
         'format' => ELV_COMPARE_FORMAT,
         'generated_at' => gmdate('c'),
+        'tools_version' => $toolsAfter !== '' ? $toolsAfter : $toolsBefore,
         'before' => [
             'collected_at' => $before['snapshot']['collected_at'] ?? null,
             'docroot' => $before['snapshot']['docroot'] ?? null,
+            'tools_version' => $toolsBefore,
             'summary' => $bSum,
+            'three' => $beforeThree,
         ],
         'after' => [
             'collected_at' => $after['snapshot']['collected_at'] ?? null,
             'docroot' => $after['snapshot']['docroot'] ?? null,
+            'tools_version' => $toolsAfter,
             'summary' => $aSum,
+            'three' => $afterThree,
         ],
+        'three' => [
+            'before' => $beforeThree,
+            'after' => $afterThree,
+        ],
+        'comparability' => $comparability,
         'delta' => $delta,
         'findings' => [
             'new' => $new,
@@ -295,6 +341,11 @@ function elv_compare_render_html(array $diff): string
     $domains = $diff['domains'];
     $scoreBefore = (int)($b['summary']['score'] ?? 0);
     $scoreAfter = (int)($a['summary']['score'] ?? 0);
+    $threeBefore = is_array($b['three'] ?? null) ? $b['three'] : [];
+    $threeAfter = is_array($a['three'] ?? null) ? $a['three'] : [];
+    $comparability = is_array($diff['comparability'] ?? null) ? $diff['comparability'] : [];
+    $comparable = ($comparability['comparable'] ?? true) === true;
+    $comparabilityLabel = (string)($comparability['label'] ?? '');
 
     $severityLabel = ['critical' => 'критично', 'warning' => 'внимание', 'info' => 'к сведению'];
     $statusLabel = ['pass' => 'норма', 'warning' => 'внимание', 'critical' => 'критично', 'info' => 'к сведению', 'not_applicable' => 'не применимо', 'no_data' => 'нет данных', 'not_checked' => 'не проверялось'];
@@ -335,11 +386,13 @@ function elv_compare_render_html(array $diff): string
 
     $css = <<<'CSS'
 :root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0;--crit:#b42318;--warn:#b54708;--ok:#1c7c46}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}.wrap{max-width:1060px;margin:0 auto;padding:32px 20px 56px}header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 28px}h1{margin:0 0 6px;font-size:28px;line-height:1.2}.lede{margin:0;color:var(--muted)}.score{display:flex;gap:22px;align-items:baseline;margin-top:18px}.score b{font-size:44px;line-height:1}.score small{color:var(--muted)}.delta{font-weight:600}.delta.up{color:var(--ok)}.delta.down{color:var(--crit)}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:18px 0 0}h2{margin:0 0 12px;font-size:19px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}code{font-size:13px}.empty{color:var(--muted);margin:0}.note{color:var(--muted);font-size:13px;margin:12px 0 0}@media print{body{background:#fff}.wrap{padding:0}section,header{border-color:#ccc;break-inside:avoid}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}.wrap{max-width:1060px;margin:0 auto;padding:32px 20px 56px}header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 28px}h1{margin:0 0 6px;font-size:28px;line-height:1.2}.lede{margin:0;color:var(--muted)}.score{display:flex;gap:22px;align-items:baseline;margin-top:18px}.score b{font-size:44px;line-height:1}.score small{color:var(--muted)}.delta{font-weight:600}.delta.up{color:var(--ok)}.delta.down{color:var(--crit)}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:18px 0 0}h2{margin:0 0 12px;font-size:19px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}code{font-size:13px}.empty{color:var(--muted);margin:0}.note{color:var(--muted);font-size:13px;margin:12px 0 0}.three{color:var(--muted);font-size:14px;margin:10px 0 0}.warn{background:#fff4e5;border:1px solid #f0c36d;border-radius:10px;padding:10px 12px;margin:12px 0 0}@media print{body{background:#fff}.wrap{padding:0}section,header{border-color:#ccc;break-inside:avoid}}
 CSS;
 
     $summaryTable = '<table><thead><tr><th>Показатель</th><th>До</th><th>После</th><th>Δ</th></tr></thead><tbody>'
         . '<tr><td>Оценка</td><td>' . $scoreBefore . '</td><td>' . $scoreAfter . '</td><td class="delta ' . ($d['score'] > 0 ? 'up' : ($d['score'] < 0 ? 'down' : '')) . '">' . $sign((int)$d['score']) . '</td></tr>'
+        . '<tr><td>Пройдено из применимых</td><td>' . (int)($threeBefore['passed'] ?? 0) . ' из ' . (int)($threeBefore['applicable'] ?? 0) . '</td><td>' . (int)($threeAfter['passed'] ?? 0) . ' из ' . (int)($threeAfter['applicable'] ?? 0) . '</td><td>' . $sign((int)($threeAfter['passed'] ?? 0) - (int)($threeBefore['passed'] ?? 0)) . '</td></tr>'
+        . '<tr><td>Покрытие</td><td>' . (int)($threeBefore['coverage_checked'] ?? 0) . ' из ' . (int)($threeBefore['coverage_total'] ?? 0) . '</td><td>' . (int)($threeAfter['coverage_checked'] ?? 0) . ' из ' . (int)($threeAfter['coverage_total'] ?? 0) . '</td><td>' . $sign((int)($threeAfter['coverage_checked'] ?? 0) - (int)($threeBefore['coverage_checked'] ?? 0)) . '</td></tr>'
         . '<tr><td>Проверок</td><td>' . (int)($b['summary']['checks'] ?? 0) . '</td><td>' . (int)($a['summary']['checks'] ?? 0) . '</td><td>' . $sign((int)$d['checks']) . '</td></tr>'
         . '<tr><td>В норме</td><td>' . (int)($b['summary']['checks_ok'] ?? 0) . '</td><td>' . (int)($a['summary']['checks_ok'] ?? 0) . '</td><td>' . $sign((int)$d['checks_ok']) . '</td></tr>'
         . '<tr><td>Критично</td><td>' . (int)($b['summary']['critical'] ?? 0) . '</td><td>' . (int)($a['summary']['critical'] ?? 0) . '</td><td>' . $sign((int)$d['critical']) . '</td></tr>'
@@ -355,8 +408,20 @@ CSS;
 
     $html = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сравнение отчётов — ' . $h((string)($a['docroot'] ?? 'сайт')) . '</title><style>' . $css . '</style></head><body><div class="wrap">';
     $html .= '<header><h1>Сравнение отчётов «до / после»</h1><p class="lede">' . $h((string)($a['docroot'] ?? '—')) . ' · до: ' . $h(elv_compare_date($b['collected_at'] ?? null)) . ' · после: ' . $h(elv_compare_date($a['collected_at'] ?? null)) . '</p>';
-    $html .= '<div class="score"><div><b>' . $scoreBefore . '</b> <small>/100 до</small></div><div><b>' . $scoreAfter . '</b> <small>/100 после</small></div><div class="delta ' . ($d['score'] > 0 ? 'up' : ($d['score'] < 0 ? 'down' : '')) . '">' . $sign((int)$d['score']) . ' балла</div></div></header>';
-    $html .= '<section><h2>Сводка</h2>' . $summaryTable . '<p class="note">Оценка берётся из отчётов; сравнение её не пересчитывает.</p></section>';
+    $html .= '<div class="score"><div><b>' . $scoreBefore . '</b> <small>/100 до</small></div><div><b>' . $scoreAfter . '</b> <small>/100 после</small></div><div class="delta ' . ($d['score'] > 0 ? 'up' : ($d['score'] < 0 ? 'down' : '')) . '">' . $sign((int)$d['score']) . ' балла</div></div>';
+    $html .= '<p class="three">До: пройдено ' . (int)($threeBefore['passed'] ?? 0) . ' из ' . (int)($threeBefore['applicable'] ?? 0)
+        . ' применимых, покрытие ' . (int)($threeBefore['coverage_checked'] ?? 0) . ' из ' . (int)($threeBefore['coverage_total'] ?? 0)
+        . ' · После: пройдено ' . (int)($threeAfter['passed'] ?? 0) . ' из ' . (int)($threeAfter['applicable'] ?? 0)
+        . ' применимых, покрытие ' . (int)($threeAfter['coverage_checked'] ?? 0) . ' из ' . (int)($threeAfter['coverage_total'] ?? 0)
+        . '. Оценка по найденному, не рейтинг сайта.</p>';
+    if (!$comparable) {
+        $html .= '<p class="warn"><strong>' . $h($comparabilityLabel) . '</strong>: появилось проверок — '
+            . (int)($comparability['appeared'] ?? 0) . ', исчезло — ' . (int)($comparability['disappeared'] ?? 0)
+            . ' (до ' . (int)($comparability['checks_before'] ?? 0) . ', после ' . (int)($comparability['checks_after'] ?? 0) . ').</p>';
+    }
+    $html .= '</header>';
+    $html .= '<section><h2>Сводка</h2>' . $summaryTable . '<p class="note">Оценка берётся из отчётов; сравнение её не пересчитывает. '
+        . ($comparabilityLabel !== '' ? $h($comparabilityLabel) . '.' : '') . '</p></section>';
     $html .= '<section><h2>Новые находки</h2>' . $newSection . '</section>';
     $html .= '<section><h2>Закрытые находки</h2>' . $closedSection . '</section>';
     $html .= $changedSection;
@@ -498,6 +563,7 @@ require_once __DIR__ . '/../elv-audit.php';
 
 $fail = 0;
 $total = 0;
+$skipped = 0;
 
 function smoke_check(string $label, bool $ok, string $detail = ''): void
 {
@@ -507,6 +573,13 @@ function smoke_check(string $label, bool $ok, string $detail = ''): void
         $fail++;
     }
     echo ($ok ? 'OK   ' : 'FAIL ') . $label . ($detail !== '' ? ' — ' . $detail : '') . PHP_EOL;
+}
+
+function smoke_skip(string $label, string $reason = ''): void
+{
+    global $skipped;
+    $skipped++;
+    echo 'SKIP ' . $label . ($reason !== '' ? ' — ' . $reason : '') . PHP_EOL;
 }
 
 function smoke_rm(string $dir): void
@@ -2219,10 +2292,10 @@ $checksSection = preg_match('/<section id="checks">.*?<\/section>/s', $snapshotH
 smoke_check(
     'отчёт-вид: no_data и not_checked — свои классы, не «норма»',
     $checksSection !== ''
-        && str_contains($checksSection, '<td class="st nodata">нет данных</td>')
-        && str_contains($checksSection, '<td class="st notchk">не проверялось</td>')
+        && str_contains($checksSection, '<td class="st nodata" aria-label="Статус проверки: нет данных">нет данных</td>')
+        && str_contains($checksSection, '<td class="st notchk" aria-label="Статус проверки: не проверялось">не проверялось</td>')
         && !str_contains($checksSection, 'st skip')
-        && preg_match('/<td class="st ok">(?:нет данных|не проверялось)/u', $checksSection) === 0,
+        && preg_match('/<td class="st ok"[^>]*>(?:нет данных|не проверялось)/u', $checksSection) === 0,
     'nodata ' . substr_count($checksSection, 'class="st nodata"')
         . ', notchk ' . substr_count($checksSection, 'class="st notchk"')
 );
@@ -2759,8 +2832,8 @@ $domPassSum = array_sum(array_map(
 ));
 smoke_check(
     'п.6 таблица доменов: колонки «Проверено» и «В норме» раздельно',
-    str_contains($polishHtml, '<th>Проверено</th><th>В норме</th>')
-        && substr_count($polishHtml, '<th>В норме</th>') === 1
+    str_contains($polishHtml, '<th scope="col">Проверено</th><th scope="col">В норме</th>')
+        && substr_count($polishHtml, '<th scope="col">В норме</th>') === 1
         && $domPassSum === (int)($cov6['pass'] ?? -1)
         && $domPassSum === (int)($polishReport['summary']['checks_ok'] ?? -1),
     'pass по доменам ' . $domPassSum
@@ -3751,10 +3824,9 @@ putenv('ELV_LIGHTHOUSE_BIN=' . (is_string($lhOldBin) ? $lhOldBin : ''));
 
 // 10.4. Отчёт на копии эталонного снимка: без файла, mobile, desktop, ошибки.
 $lhRefSource = dirname(__DIR__, 3) . '/snapshot-2026-12-15/bitrix-snapshot';
-$lhSnapCopy = $root . '/lh-report-snapshot';
 if (is_dir($lhRefSource)) {
+    $lhSnapCopy = $root . '/lh-report-snapshot';
     smoke_copy_tree($lhRefSource, $lhSnapCopy);
-}
 $lhReportOut = $root . '/lh-report-out';
 @mkdir($lhReportOut, 0777, true);
 $lhProviderChecks = elv_report_provider_checks('lighthouse', $providerCtx);
@@ -4005,6 +4077,10 @@ smoke_check(
     $lhCompareClean,
     json_encode($lhDiff['delta'] ?? null, JSON_UNESCAPED_UNICODE)
 );
+
+} else {
+    smoke_skip('Lighthouse: блок отчёта по эталонному снимку', 'нет каталога snapshot-2026-12-15/bitrix-snapshot');
+}
 
 // 11. P1-3: серверный opt-in сбор (check-server.php) и данные в отчёте.
 $srvSource = (string)file_get_contents(__DIR__ . '/../check-server.php');
@@ -4500,9 +4576,9 @@ $srvManualSection = preg_match('/<section id="manual">.*?<\/section>/s', $srvVal
 smoke_check(
     'сервер: HTML — статусы ручного чек-листа и сводка с реальными статусами',
     $srvManualSection !== ''
-        && str_contains($srvManualSection, '<td class="st na">не применимо</td>')
-        && str_contains($srvManualSection, '<td class="st fail">внимание</td>')
-        && str_contains($srvManualSection, '<td class="st ok">норма</td>')
+        && str_contains($srvManualSection, '<td class="st na" aria-label="Статус пункта: не применимо">не применимо</td>')
+        && str_contains($srvManualSection, '<td class="st fail" aria-label="Статус пункта: внимание">внимание</td>')
+        && str_contains($srvManualSection, '<td class="st ok" aria-label="Статус пункта: норма">норма</td>')
         && !str_contains($srvManualSection, 'st notchk')
         && str_contains($srvManualSection, 'вручную — 10')
         && str_contains($srvManualSection, 'не применимо — 3')
@@ -5239,9 +5315,454 @@ smoke_check(
     json_encode($coreBadReportStatuses, JSON_UNESCAPED_UNICODE)
 );
 
+// 23. Закрытие пунктов 3–15 бэклога 0.8.8.
+// 23.0. Пункт 3: http_code = 0 — no_data без находки, --insecure только явным флагом.
+$zeroFacts = $badFacts;
+$zeroFacts['redirect'] = [
+    'attempted' => true, 'http_status' => 0, 'location' => null,
+    'https_ok' => false, 'error' => 'timeout',
+];
+$zeroFacts['headers'] = [
+    'attempted' => true, 'status' => 0, 'values' => [], 'missing' => [], 'error' => 'timeout',
+];
+$zeroFacts['paths'] = [
+    'checked' => 2,
+    'items' => [
+        ['path' => '/.git/HEAD', 'type' => 'vcs', 'status' => 0, 'bytes' => 0, 'verdict' => 'unknown', 'error' => 'timeout'],
+        ['path' => '/.env', 'type' => 'secret', 'status' => 0, 'bytes' => 0, 'verdict' => 'unknown', 'error' => 'timeout'],
+    ],
+    'exposed' => [],
+    'baseline' => ['path' => '/probe/', 'status' => 0, 'bytes' => 0, 'error' => 'timeout'],
+    'inconclusive' => false,
+];
+$zeroById = [];
+foreach (elv_external_checks($zeroFacts) as $zeroCheck) {
+    $zeroById[(string)$zeroCheck['id']] = $zeroCheck;
+}
+$zeroStatusesOk = true;
+foreach (['http.redirect', 'http.headers', 'http.paths'] as $zeroId) {
+    $zeroCheck = $zeroById[$zeroId] ?? [];
+    if (($zeroCheck['status'] ?? '') !== 'no_data'
+        || ($zeroCheck['ok'] ?? true) !== false
+        || !array_key_exists('finding', $zeroCheck)
+        || $zeroCheck['finding'] !== null) {
+        $zeroStatusesOk = false;
+    }
+}
+$extSource3 = (string)file_get_contents(__DIR__ . '/../check-external.php');
+smoke_check(
+    'п.3 внешний слой: код 0 — no_data без находки, не «чисто»; --insecure только явным флагом',
+    $zeroStatusesOk
+        && str_contains((string)($zeroById['http.redirect']['reason'] ?? ''), 'запрос вернул код 0')
+        && str_contains((string)($zeroById['http.headers']['reason'] ?? ''), 'главная страница не ответила: код 0')
+        && str_contains((string)($zeroById['http.paths']['reason'] ?? ''), 'код 0 у 2 из 2 служебных путей')
+        && str_contains($extSource3, '--insecure')
+        && str_contains($extSource3, '$insecure = true;')
+        && str_contains($extSource3, '\'insecure\' => $insecure')
+        && str_contains($extSource3, 'CURLOPT_SSL_VERIFYPEER => !$insecure')
+        && str_contains($extSource3, '\'verify_peer\' => !$insecure')
+        && str_contains($extSource3, 'самоподписанным'),
+    json_encode(array_map(
+        static fn(array $z): string => (string)($z['status'] ?? '') . '/' . (is_array($z['finding'] ?? null) ? 'finding' : 'null'),
+        $zeroById
+    ), JSON_UNESCAPED_UNICODE)
+);
+
+// 23.1. Пункт 4: строгая проверка заглушек в сканере секретов.
+$secretDir15 = $root . '/secret-scan-strict';
+@mkdir($secretDir15, 0777, true);
+file_put_contents(
+    $secretDir15 . '/config.php',
+    "<?php\n\$password = 'Test-Prod2026!';\n\$auth_token = 'secret_9fA3kQ7mNp2';\n"
+);
+$secretStrict = elv_snapshot_scan_secrets($secretDir15);
+$secretLines = array_map(static fn(array $f): int => (int)($f['line'] ?? 0), $secretStrict);
+$placeholderDir4 = $root . '/secret-scan-placeholders';
+@mkdir($placeholderDir4, 0777, true);
+file_put_contents(
+    $placeholderDir4 . '/config.php',
+    "<?php\n\$a = 'your_api_key_here';\n\$b = 'xxxxxxxxxxxx';\n\$c = 'placeholder_here';\n"
+        . "\$d = 'mock_auth_token_here';\n\$e = 'changeme';\n"
+);
+smoke_check(
+    'п.4 сканер секретов: Test-Prod2026! и secret_9fA3kQ… — две находки, заглушки пропущены',
+    count($secretStrict) === 2
+        && $secretLines === [2, 3]
+        && ($secretStrict[0]['rule'] ?? '') === 'generic-assignment'
+        && ($secretStrict[1]['rule'] ?? '') === 'generic-assignment'
+        && elv_snapshot_scan_secrets($placeholderDir4) === [],
+    json_encode($secretStrict, JSON_UNESCAPED_UNICODE)
+);
+
+// 23.2. Пункт 5: легенда info — штраф −1, формула оценки та же.
+$legend5 = elv_report_render_legend();
+smoke_check(
+    'п.5 легенда: info — штраф −1, не «без штрафа»; формула оценки явная',
+    str_contains($legend5, 'замечание, штраф −1')
+        && !str_contains($legend5, 'без штрафа')
+        && str_contains($polishHtml, '100 − 15×критично − 5×внимание − 1×к сведению')
+);
+
+// 23.3. Пункт 6: граница «1–2 ч» в elv_report_effort_class().
+smoke_check(
+    'п.6 трудозатраты: 1–2 ч — mid, 10–12 ч — big, 0,5 ч — quick',
+    elv_report_effort_class('1 ч')[0] === 'mid'
+        && elv_report_effort_class('2 ч')[0] === 'mid'
+        && elv_report_effort_class('≈1–2 ч')[0] === 'mid'
+        && elv_report_effort_class('10 ч')[0] === 'big'
+        && elv_report_effort_class('12 ч')[0] === 'big'
+        && elv_report_effort_class('≈12 ч администратора')[0] === 'big'
+        && elv_report_effort_class('0,5 ч')[0] === 'quick'
+);
+
+// 23.4. Пункт 7: check-server.php не принимает пароль БД в argv.
+$srvPassOut7 = $root . '/server-out/bad-pass.json';
+$srvPass7 = elv_server_main([
+    'check-server.php',
+    '--docroot=' . $srvSite,
+    '--out=' . $srvPassOut7,
+    '--db-password=SmokeSecret123',
+]);
+$srvHelp7 = elv_snapshot_run([PHP_BINARY, '-d', 'short_open_tag=1', __DIR__ . '/../check-server.php', '--help']);
+$srvSource7 = (string)file_get_contents(__DIR__ . '/../check-server.php');
+$srvHelpOut7 = (string)($srvHelp7['stdout'] ?? '');
+smoke_check(
+    'п.7 сервер: --db-password отклоняется (код 2), справка про ELV_SERVER_DB_PASSWORD и include',
+    $srvPass7 === 2
+        && !is_file($srvPassOut7)
+        && (int)($srvHelp7['code'] ?? -1) === 0
+        && str_contains($srvHelpOut7, 'ELV_SERVER_DB_PASSWORD')
+        && str_contains($srvHelpOut7, '--db-settings=')
+        && str_contains($srvHelpOut7, 'include')
+        && !str_contains($srvHelpOut7, '--db-password')
+        && str_contains($srvSource7, 'Пароль БД в аргументах не принимается')
+        && str_contains($srvSource7, 'include'),
+    'код ' . $srvPass7 . ', help ' . (int)($srvHelp7['code'] ?? -1)
+);
+
+// 23.5. Пункт 8: единая версия инструментов в отчёте, manifest.json, findings.json, CHANGELOG.
+$changelog8 = (string)file_get_contents(dirname(__DIR__, 3) . '/CHANGELOG.md');
+$changelogTop8 = preg_match('/^## \[([^\]]+)\]/m', $changelog8, $changelogM8) === 1 ? $changelogM8[1] : '';
+$reportSource8 = (string)file_get_contents(__DIR__ . '/../make-report.php');
+smoke_check(
+    'п.8 версия инструментов: 0.8.8 в отчёте, findings.json, manifest.json, подвале и CHANGELOG',
+    ELV_TOOLS_VERSION === '0.8.8'
+        && ($manifest['tools_version'] ?? '') === ELV_TOOLS_VERSION
+        && ($findings['tools_version'] ?? '') === ELV_TOOLS_VERSION
+        && ($polishReport['tools_version'] ?? '') === ELV_TOOLS_VERSION
+        && str_contains($polishHtml, 'Версия инструментов: 0.8.8')
+        && str_contains($polishHtml, '<a href="#top">Наверх</a>')
+        && str_contains($exportHtml12, 'Версия инструментов: 0.8.8')
+        && str_contains($exportHtml12, '<a href="#top">Наверх</a>')
+        && str_contains($reportSource8, "const ELV_TOOLS_VERSION = '0.8.8';")
+        && $changelogTop8 === '0.8.8',
+    $changelogTop8 . ' / ' . ELV_TOOLS_VERSION
+);
+
+// 23.6. Пункт 9: tests/baseline.json — эталонные счётчики и подписи.
+$baselinePath9 = __DIR__ . '/baseline.json';
+$baseline9 = is_file($baselinePath9)
+    ? json_decode((string)file_get_contents($baselinePath9), true)
+    : null;
+smoke_check(
+    'п.9 baseline.json: формат, версия, счётчики smoke/отчёта и подписи',
+    is_array($baseline9)
+        && ($baseline9['format'] ?? '') === 'elv-bitrix-baseline/1'
+        && ($baseline9['tools_version'] ?? '') === ELV_TOOLS_VERSION
+        && (int)($baseline9['smoke_checks'] ?? 0) > 0
+        && (int)($baseline9['report']['checks'] ?? 0) === 87
+        && (int)($baseline9['report']['score'] ?? 0) === 48
+        && (int)($baseline9['report']['findings'] ?? 0) === 16
+        && ($baseline9['labels']['legend_info'] ?? '') === 'замечание, штраф −1'
+        && ($baseline9['labels']['formula'] ?? '') === '100 − 15×критично − 5×внимание − 1×к сведению'
+        && ($baseline9['labels']['hero_note'] ?? '') === 'Оценка по найденному, не рейтинг сайта.'
+        && ($baseline9['labels']['privacy_warning'] ?? '') === 'приватность: передача снимка (код, DDL, настройки) в ИИ-сервисы требует согласия заказчика'
+        && str_contains($legend5, (string)($baseline9['labels']['legend_info'] ?? ''))
+        && str_contains($polishHtml, (string)($baseline9['labels']['formula'] ?? ''))
+        && str_contains($polishHtml, (string)($baseline9['labels']['hero_note'] ?? ''))
+        && in_array((string)($baseline9['labels']['privacy_warning'] ?? ''), (array)($manifest['warnings'] ?? []), true),
+    is_array($baseline9) ? json_encode($baseline9['report'] ?? [], JSON_UNESCAPED_UNICODE) : 'нет файла'
+);
+
+// 23.7. Пункт 10: пропуск блока Lighthouse без эталонного снимка не валит smoke.
+$smokeSource10 = (string)file_get_contents(__FILE__);
+smoke_check(
+    'п.10 smoke: без эталонного снимка блок Lighthouse пропускается, код выхода 0',
+    str_contains($smokeSource10, 'if (is_dir($lhRefSource)) {')
+        && str_contains($smokeSource10, 'нет каталога snapshot-2026-12-15/bitrix-snapshot')
+        && str_contains($smokeSource10, '(пропущено: ')
+        && str_contains($smokeSource10, 'exit($fail === 0 ? 0 : 1)')
+        && ($skipped === 0 || $skipped === 1),
+    'пропущено: ' . $skipped
+);
+
+// 23.8. Пункт 11: heartbeat, shutdown-handler и stale-прогоны.
+$runsRoot11 = $root . '/audit-runs';
+$run11 = $runsRoot11 . '/2026-12-18_10-00-00';
+@mkdir($run11, 0777, true);
+file_put_contents($run11 . '/meta.json', json_encode([
+    'state' => 'running',
+    'started' => '2026-12-18T10:00:00+00:00',
+], JSON_UNESCAPED_UNICODE));
+$touch11 = elv_audit_meta_touch($run11);
+$heartbeat11 = elv_audit_heartbeat_tick($run11, true);
+$fatal11 = elv_audit_record_fatal($run11, [
+    'type' => E_ERROR, 'message' => 'boom', 'file' => 'x.php', 'line' => 7,
+]);
+$fatalAgain11 = elv_audit_record_fatal($run11, [
+    'type' => E_ERROR, 'message' => 'again', 'file' => 'x.php', 'line' => 8,
+]);
+$meta11 = json_decode((string)file_get_contents($run11 . '/meta.json'), true);
+$runWarn11 = $runsRoot11 . '/2026-12-18_10-05-00';
+@mkdir($runWarn11, 0777, true);
+file_put_contents($runWarn11 . '/meta.json', json_encode(['state' => 'running'], JSON_UNESCAPED_UNICODE));
+$warnResult11 = elv_audit_record_fatal($runWarn11, [
+    'type' => E_WARNING, 'message' => 'warn', 'file' => 'x.php', 'line' => 2,
+]);
+$warnMeta11 = json_decode((string)file_get_contents($runWarn11 . '/meta.json'), true);
+$runOld11 = $runsRoot11 . '/2026-12-18_09-00-00';
+@mkdir($runOld11, 0777, true);
+file_put_contents($runOld11 . '/meta.json', json_encode([
+    'state' => 'running',
+    'heartbeat' => date('c', time() - 2000),
+], JSON_UNESCAPED_UNICODE));
+$runsByName11 = [];
+foreach (elv_audit_runs($runsRoot11) as $runRow11) {
+    $runsByName11[(string)$runRow11['name']] = $runRow11;
+}
+$auditSource11 = (string)file_get_contents(__DIR__ . '/../elv-audit.php');
+smoke_check(
+    'п.11 прогон: heartbeat и shutdown-handler переводят running в failed/stale',
+    $touch11 && $heartbeat11 && $fatal11 && !$fatalAgain11 && !$warnResult11
+        && ($meta11['state'] ?? '') === 'failed'
+        && (int)($meta11['code'] ?? 0) === 500
+        && ($meta11['error_type'] ?? '') === 'fatal'
+        && ($meta11['error'] ?? '') === 'boom'
+        && ($meta11['error_file'] ?? '') === 'x.php'
+        && (int)($meta11['error_line'] ?? 0) === 7
+        && !empty($meta11['heartbeat'])
+        && ($warnMeta11['state'] ?? '') === 'running'
+        && ($runsByName11['2026-12-18_09-00-00']['state'] ?? '') === 'stale'
+        && str_contains($auditSource11, 'register_shutdown_function')
+        && str_contains($auditSource11, 'ELV_AUDIT_MEMORY_LIMIT'),
+    json_encode([
+        'meta' => $meta11['state'] ?? '',
+        'warn' => $warnMeta11['state'] ?? '',
+        'old' => $runsByName11['2026-12-18_09-00-00']['state'] ?? '',
+    ], JSON_UNESCAPED_UNICODE)
+);
+
+// 23.9. Пункт 12: hero и резюме для печати; три числа и сопоставимость сравнения.
+$sum12 = $polishReport['summary'];
+$cov12 = is_array($sum12['coverage'] ?? null) ? $sum12['coverage'] : [];
+$heroTotal12 = (int)($cov12['total'] ?? $sum12['checks']);
+$heroChecked12 = (int)($cov12['checked'] ?? 0);
+$heroApplicable12 = (int)($sum12['applicable'] ?? max(0, $heroTotal12 - (int)($cov12['not_applicable'] ?? 0)));
+$heroPassed12 = (int)($sum12['passed'] ?? $sum12['checks_ok']);
+smoke_check(
+    'п.12 отчёт: hero — пройдено из применимых, покрытие из всех, топ-3 и оговорка',
+    str_contains($polishHtml, '<section class="hero" id="hero">')
+        && str_contains($polishHtml, 'Пройдено ' . $heroPassed12 . ' из ' . $heroApplicable12 . ' применимых')
+        && str_contains($polishHtml, 'Покрытие ' . $heroChecked12 . ' из ' . $heroTotal12)
+        && str_contains($polishHtml, 'Оценка по найденному, не рейтинг сайта.')
+        && ($polishReport['findings'] === [] || str_contains($polishHtml, 'class="hero-top3"'))
+        && str_contains($polishHtml, '<section id="exec-summary" class="exec-summary">')
+        && str_contains($polishHtml, 'Версия инструментов: ' . ELV_TOOLS_VERSION)
+        && str_contains($polishHtml, '.exec-summary{break-after:page}'),
+    'пройдено ' . $heroPassed12 . ' из ' . $heroApplicable12 . ', покрытие ' . $heroChecked12 . ' из ' . $heroTotal12
+);
+$cmpBeforeThree12 = $cmp['three']['before'] ?? [];
+$cmpAfterThree12 = $cmp['three']['after'] ?? [];
+smoke_check(
+    'п.12 сравнение: три числа до/после, целая дельта и несопоставимость при смене проверок',
+    is_array($cmpBeforeThree12) && is_array($cmpAfterThree12)
+        && ($cmpBeforeThree12['score'] ?? null) === 40
+        && ($cmpBeforeThree12['passed'] ?? null) === 5
+        && ($cmpBeforeThree12['applicable'] ?? null) === 10
+        && ($cmpBeforeThree12['coverage_checked'] ?? null) === 9
+        && ($cmpBeforeThree12['coverage_total'] ?? null) === 10
+        && ($cmpAfterThree12['passed'] ?? null) === 6
+        && ($cmpAfterThree12['applicable'] ?? null) === 11
+        && ($cmpAfterThree12['coverage_checked'] ?? null) === 10
+        && ($cmpAfterThree12['coverage_total'] ?? null) === 11
+        && ($cmp['before']['three'] ?? null) === $cmpBeforeThree12
+        && ($cmp['after']['three'] ?? null) === $cmpAfterThree12
+        && is_int($cmp['delta']['score'] ?? null)
+        && ($cmp['delta']['score'] ?? null) === 15
+        && ($cmp['comparability']['comparable'] ?? true) === false
+        && ($cmp['comparability']['label'] ?? '') === 'набор проверок изменился — дельта не сопоставима'
+        && str_contains($cmpHtml, 'class="warn"')
+        && str_contains($cmpHtml, 'набор проверок изменился — дельта не сопоставима')
+        && str_contains($cmpHtml, 'До: пройдено 5 из 10 применимых, покрытие 9 из 10')
+        && str_contains($cmpHtml, 'После: пройдено 6 из 11 применимых, покрытие 10 из 11'),
+    json_encode([$cmpBeforeThree12, $cmpAfterThree12], JSON_UNESCAPED_UNICODE)
+);
+$selfHtml12 = elv_compare_render_html($self);
+smoke_check(
+    'п.12 сравнение: без изменений набора проверок дельта сопоставима',
+    ($self['comparability']['comparable'] ?? false) === true
+        && ($self['comparability']['label'] ?? '') === 'набор проверок не изменился'
+        && str_contains($selfHtml12, 'набор проверок не изменился')
+        && !str_contains($selfHtml12, 'class="warn"')
+);
+
+// 23.10. Пункт 13: ручной чек-лист в редакторе, фильтры, массовое действие, CSV.
+$editor13IdsOk = str_contains($editor14, 'id="manual-tbl"')
+    && str_contains($editor14, 'id="filter-domain"')
+    && str_contains($editor14, 'id="filter-severity"')
+    && str_contains($editor14, 'id="filter-effort"')
+    && str_contains($editor14, 'id="filter-status"')
+    && str_contains($editor14, 'id="sort-by"')
+    && str_contains($editor14, 'id="bulk-status"')
+    && str_contains($editor14, 'id="bulk-apply"')
+    && str_contains($editor14, 'id="progress"')
+    && str_contains($editor14, 'id="copy-link"')
+    && str_contains($editor14, 'id="export-csv"')
+    && str_contains($editor14, "downloadFile('editor-statuses.csv'")
+    && str_contains($editor14, 'location.href')
+    && str_contains($editor14, 'manual: manualState')
+    && str_contains($editor14, 'DATA.manualStatuses')
+    && str_contains($editor14, 'function allowedManualStatus')
+    && str_contains($editor14, 'function effectiveManualStatus')
+    && str_contains($editor14, "'Заполнено '")
+    && str_contains($editor14, "setAttribute('data-manual-row'")
+    && str_contains($editor14, "setAttribute('data-manual-id'")
+    && str_contains($editor14, "lines.join('\\r\\n')")
+    && str_contains($editor14, "'\\uFEFF'");
+$editorManual13 = is_array($editorData14['manual'] ?? null) ? $editorData14['manual'] : [];
+$manualReportItems13 = is_array($polishReport['manual']['items'] ?? null) ? $polishReport['manual']['items'] : [];
+$manualData13Ok = $editorManual13 !== [] && count($editorManual13) === count($manualReportItems13);
+foreach ($editorManual13 as $manualRow13) {
+    if (!is_array($manualRow13)
+        || (string)($manualRow13['id'] ?? '') === ''
+        || (string)($manualRow13['layer'] ?? '') === ''
+        || (string)($manualRow13['layerLabel'] ?? '') === ''
+        || (string)($manualRow13['item'] ?? '') === ''
+        || (string)($manualRow13['where'] ?? '') === ''
+        || (string)($manualRow13['expect'] ?? '') === ''
+        || (string)($manualRow13['why'] ?? '') === ''
+        || (string)($manualRow13['status'] ?? '') === '') {
+        $manualData13Ok = false;
+    }
+}
+smoke_check(
+    'п.13 редактор: ручной чек-лист, фильтры, сортировка, массовое действие, прогресс и CSV',
+    $editor13IdsOk && $manualData13Ok
+        && ($editorData14['manualStatuses'] ?? null) === elv_report_manual_status_labels()
+        && ($editorData14['manualStatusKeys'] ?? null) === elv_report_manual_statuses()
+        && ($editorData14['manualStatuses']['manual'] ?? '') === 'вручную'
+        && ($editorData14['manualStatuses']['not_checked'] ?? '') === 'не проверялось'
+        && ($editorData14['statuses'] ?? null) === $statusMap10,
+    'ручных пунктов ' . count($editorManual13)
+);
+$manualId13 = (string)($editorManual13[0]['id'] ?? '');
+$manualOverrideHtml13 = $manualId13 !== ''
+    ? elv_report_render_html($polishReport, [$manualId13 => 'pass'])
+    : '';
+smoke_check(
+    'п.13 ручной чек-лист: статус из --statuses доходит до report.html',
+    $manualId13 !== ''
+        && str_contains($manualOverrideHtml13, 'aria-label="Статус пункта: норма">норма</td>')
+        && elv_report_render_html($polishReport, $statusMap10) !== ''
+);
+
+// 23.11. Пункт 14: визуальный слой, печать, доступность, порядок доменов.
+$thTags14 = [];
+$thCount14 = preg_match_all('/<th\b[^>]*>/', $polishHtml, $thTags14);
+$thScoped14 = 0;
+foreach ($thTags14[0] ?? [] as $thTag14) {
+    if (str_contains($thTag14, 'scope="col"')) {
+        $thScoped14++;
+    }
+}
+$domainPenalty14 = static function (array $row14): int {
+    $penalty14 = 0;
+    foreach (ELV_REPORT_PENALTY as $sev14 => $weight14) {
+        $penalty14 += (int)($row14[$sev14] ?? 0) * (int)$weight14;
+    }
+    return $penalty14;
+};
+$domainRows14 = is_array($polishReport['domains'] ?? null) ? $polishReport['domains'] : [];
+$domainSorted14 = $domainRows14 !== [];
+$prevPenalty14 = PHP_INT_MAX;
+$prevLabel14 = '';
+foreach ($domainRows14 as $row14) {
+    $penalty14 = $domainPenalty14($row14);
+    if ($penalty14 > $prevPenalty14) {
+        $domainSorted14 = false;
+    } elseif ($penalty14 === $prevPenalty14 && strcmp((string)$row14['label'], $prevLabel14) < 0) {
+        $domainSorted14 = false;
+    }
+    $prevPenalty14 = $penalty14;
+    $prevLabel14 = (string)$row14['label'];
+}
+$domPos14 = strpos($polishHtml, '<h3>По доменам</h3>');
+$domTable14 = '';
+if ($domPos14 !== false) {
+    $domEnd14 = strpos($polishHtml, '</table>', $domPos14);
+    if ($domEnd14 !== false) {
+        $domTable14 = substr($polishHtml, $domPos14, $domEnd14 - $domPos14);
+    }
+}
+$domainHtmlOrder14 = $domTable14 !== '';
+$prevPos14 = -1;
+foreach ($domainRows14 as $row14) {
+    $pos14 = strpos($domTable14, elv_report_h((string)$row14['label']), $prevPos14 + 1);
+    if ($pos14 === false) {
+        $domainHtmlOrder14 = false;
+        break;
+    }
+    $prevPos14 = $pos14;
+}
+smoke_check(
+    'п.14 отчёт: плавная прокрутка, hover/:target, мобильный и печатный CSS, доступность таблиц',
+    str_contains($polishHtml, 'scroll-behavior:smooth')
+        && str_contains($polishHtml, 'prefers-reduced-motion:reduce')
+        && str_contains($polishHtml, ':hover')
+        && str_contains($polishHtml, ':target')
+        && str_contains($polishHtml, 'id="top"')
+        && str_contains($polishHtml, 'class="to-top"')
+        && str_contains($polishHtml, '@media (max-width:720px)')
+        && str_contains($polishHtml, 'font-variant-numeric:tabular-nums')
+        && str_contains($polishHtml, 'td.st.nodata{')
+        && str_contains($polishHtml, 'td.st.notchk{')
+        && str_contains($polishHtml, 'repeating-linear-gradient(135deg,#f3f6fa')
+        && str_contains($polishHtml, 'radial-gradient(#cbd5df')
+        && str_contains($polishHtml, 'break-inside:avoid')
+        && str_contains($polishHtml, '.full-report{break-inside:avoid}')
+        && str_contains($polishHtml, 'details.group>*{display:block}')
+        && str_contains($polishHtml, 'aria-label="Статус проверки:')
+        && str_contains($polishHtml, 'aria-label="Статус пункта:')
+        && $thCount14 > 0 && $thScoped14 === $thCount14,
+    'th ' . $thScoped14 . ' из ' . $thCount14
+);
+smoke_check(
+    'п.14 отчёт: домены отсортированы по штрафу (больше — раньше), в данных и HTML',
+    $domainSorted14 && $domainHtmlOrder14,
+    'доменов ' . count($domainRows14)
+);
+
+// 23.12. Пункт 15: согласие заказчика на передачу снимка в ИИ-сервисы.
+$auditSource15 = (string)file_get_contents(__DIR__ . '/../elv-audit.php');
+$snapSource15 = (string)file_get_contents(__DIR__ . '/../make-snapshot.php');
+smoke_check(
+    'п.15 приватность: manifest.json, предупреждение сборщика и веб-форма требуют согласия на ИИ',
+    is_array($manifest['privacy'] ?? null)
+        && ($manifest['privacy']['ai_transfer_requires_consent'] ?? false) === true
+        && str_contains((string)($manifest['privacy']['note'] ?? ''), 'ИИ')
+        && str_contains((string)($manifest['privacy']['note'] ?? ''), 'согласия')
+        && in_array('приватность: передача снимка (код, DDL, настройки) в ИИ-сервисы требует согласия заказчика', (array)($manifest['warnings'] ?? []), true)
+        && str_contains($auditSource15, 'Приватность:')
+        && str_contains($auditSource15, 'Передавать его во внешние ИИ-сервисы можно только с согласия заказчика')
+        && str_contains($snapSource15, 'приватность: передача снимка (код, DDL, настройки) в ИИ-сервисы требует согласия заказчика')
+        && str_contains($snapSource15, "'ai_transfer_requires_consent' => true"),
+    'privacy=' . var_export($manifest['privacy']['ai_transfer_requires_consent'] ?? null, true)
+);
+
 smoke_rm($root);
 
-echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total) . PHP_EOL;
+echo PHP_EOL . ($fail === 0 ? 'Все проверки прошли: ' . $total : 'Провалов: ' . $fail . ' из ' . $total)
+    . ($skipped > 0 ? ' (пропущено: ' . $skipped . ')' : '') . PHP_EOL;
 exit($fail === 0 ? 0 : 1);
 
 ===== FILE: tools/bitrix/tests/editor-browser.mjs =====
@@ -5664,7 +6185,7 @@ async function main() {
     const badNote = await waitFor('document.getElementById("io-note").textContent === "Не удалось прочитать JSON" || document.getElementById("io-note").textContent.indexOf("Не удалось прочитать JSON") === 0 ? document.getElementById("io-note").textContent : ""');
     check('битый JSON при импорте не меняет черновик и объясняет ошибку', badNote.startsWith('Не удалось прочитать JSON'), String(badNote));
 
-    await evaluate('document.querySelector("#tbl button[data-copy]").click()');
+    await evaluate(`(function(){var b=document.querySelector('#tbl button[data-copy="' + ${JSON.stringify(firstId)} + '"]');if(b){b.click();}})()`);
     const copyNote = await waitFor('(document.getElementById("io-note").textContent || "").indexOf("скопирована в буфер") !== -1 ? document.getElementById("io-note").textContent : ""');
     let clipboardFinding = '';
     try {
@@ -5690,6 +6211,166 @@ async function main() {
         clipboardCommand === '' ? 'буфер не читается, проверена обратная связь' : 'буфер содержит команду'
     );
 
+    const findingsList = Array.isArray(data.findings) ? data.findings : [];
+    const manual = Array.isArray(data.manual) ? data.manual : [];
+    const mFirst = manual[0] || null;
+    const byIdData = {};
+    findingsList.forEach((f) => { byIdData[f.id] = f; });
+    async function visibleFindingIds() {
+        return evaluate('Array.from(document.querySelectorAll("#tbl tbody tr[data-row-id]")).filter(function(tr){return tr.style.display !== "none";}).map(function(tr){return tr.getAttribute("data-row-id");})', { userGesture: false });
+    }
+
+    const manualTarget = mFirst ? (mFirst.status === 'pass' ? 'not_checked' : 'pass') : '';
+    if (mFirst) {
+        await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst.id)} + '"]');s.value=${JSON.stringify(manualTarget)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    }
+    const manualAfter = await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst ? mFirst.id : '')} + '"]');var row=s?s.closest('tr'):null;return {exists:!!s,value:s?s.value:'',dirty:!!(row&&row.classList.contains('dirty')),progress:(document.getElementById('progress')||{}).textContent||''};})()`, { userGesture: false });
+    const previewManual = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    const draftManual = JSON.parse(await evaluate(`localStorage.getItem(${JSON.stringify(data.storeKey)}) || 'null'`, { userGesture: false }));
+    check(
+        'ручной чек-лист: статус меняет предпросмотр, прогресс, dirty и черновик',
+        !!mFirst && manual.length > 0
+            && (await evaluate('document.querySelectorAll("#manual-tbl tbody tr").length', { userGesture: false })) === manual.length
+            && (await evaluate('document.querySelectorAll("#manual-tbl select[data-manual-id]").length', { userGesture: false })) === manual.length
+            && manualAfter.exists && manualAfter.value === manualTarget
+            && manualAfter.dirty
+            && manualAfter.progress === `Заполнено 1 из ${manual.length}`
+            && previewManual[mFirst.id] === manualTarget
+            && draftManual && draftManual.manual && draftManual.manual[mFirst.id] === manualTarget,
+        manualAfter.progress
+    );
+
+    const manualReload = cdp.once('Page.loadEventFired', sessionId, 15000);
+    await cdp.send('Page.reload', {}, sessionId);
+    await manualReload;
+    await waitFor('document.readyState === "complete" && !!document.querySelector("#tbl tbody tr") && !!document.querySelector("#manual-tbl tbody tr")');
+    const manualAfterReload = await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst ? mFirst.id : '')} + '"]');return {value:s?s.value:'',progress:(document.getElementById('progress')||{}).textContent||''};})()`, { userGesture: false });
+    check(
+        'после перезагрузки статус ручного пункта и прогресс восстанавливаются',
+        !!mFirst && manualAfterReload.value === manualTarget
+            && manualAfterReload.progress === `Заполнено 1 из ${manual.length}`
+    );
+
+    let filterKey = '';
+    let filterValue = '';
+    for (const key of ['domain', 'severity', 'effortClass']) {
+        const counts = {};
+        findingsList.forEach((f) => {
+            const v = String(f[key] ?? '');
+            counts[v] = (counts[v] || 0) + 1;
+        });
+        const candidate = Object.keys(counts).find((v) => counts[v] > 0 && counts[v] < findingsList.length);
+        if (candidate !== undefined) {
+            filterKey = key;
+            filterValue = candidate;
+            break;
+        }
+    }
+    const filterSelectId = filterKey === 'domain' ? 'filter-domain' : (filterKey === 'severity' ? 'filter-severity' : 'filter-effort');
+    if (filterKey) {
+        await evaluate(`(function(){var s=document.getElementById(${JSON.stringify(filterSelectId)});s.value=${JSON.stringify(filterValue)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    }
+    const expectedFiltered = (filterKey ? findingsList.filter((f) => String(f[filterKey] ?? '') === filterValue) : findingsList).map((f) => f.id).sort();
+    const actualFiltered = (await visibleFindingIds()).slice().sort();
+    check(
+        'фильтр по домену/критичности/трудозатратам скрывает несовпадающие находки',
+        findingsList.length > 0 && JSON.stringify(actualFiltered) === JSON.stringify(expectedFiltered),
+        filterKey ? `${filterKey}=${filterValue}: ${actualFiltered.length} из ${findingsList.length}` : 'все находки совпадают'
+    );
+
+    await evaluate('(function(){["filter-domain","filter-severity","filter-effort","filter-status"].forEach(function(id){var s=document.getElementById(id);if(s){s.value="";s.dispatchEvent(new Event("change",{bubbles:true}));}});})()');
+    const sevRank = { critical: 0, warning: 1, info: 2 };
+    const effortRank = { quick: 0, mid: 1, big: 2 };
+    await evaluate('(function(){var s=document.getElementById("sort-by");s.value="effort";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    const effortOrder = (await visibleFindingIds()).map((id) => effortRank[byIdData[id] ? byIdData[id].effortClass : ''] ?? 9);
+    let effortSorted = effortOrder.length > 0;
+    for (let i = 1; i < effortOrder.length; i++) {
+        if (effortOrder[i] < effortOrder[i - 1]) {
+            effortSorted = false;
+        }
+    }
+    await evaluate('(function(){var s=document.getElementById("sort-by");s.value="severity";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    const severityOrder = (await visibleFindingIds()).map((id) => sevRank[byIdData[id] ? byIdData[id].severity : ''] ?? 9);
+    let severitySorted = severityOrder.length > 0;
+    for (let i = 1; i < severityOrder.length; i++) {
+        if (severityOrder[i] < severityOrder[i - 1]) {
+            severitySorted = false;
+        }
+    }
+    check(
+        'сортировка по трудозатратам и критичности меняет порядок строк',
+        effortSorted && severitySorted,
+        'effort: ' + effortOrder.join('') + ', severity: ' + severityOrder.join('')
+    );
+
+    const previewBeforeBulk = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    await evaluate('(function(){var s=document.getElementById("filter-status");s.value="fixed";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    const visibleBeforeBulk = await visibleFindingIds();
+    const expectedFixed = findingsList.filter((f) => previewBeforeBulk[f.id] === 'fixed').map((f) => f.id).sort();
+    const visibleFixed = visibleBeforeBulk.slice().sort();
+    const bulkVisibleCount = visibleBeforeBulk.length;
+    await evaluate('(function(){var s=document.getElementById("bulk-status");s.value="accepted";document.getElementById("bulk-apply").click();})()');
+    const bulkNote = await waitFor('document.getElementById("io-note").textContent === "Применено находок: ' + bulkVisibleCount + '" ? document.getElementById("io-note").textContent : ""');
+    const previewAfterBulk = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    const visibleSet = new Set(visibleBeforeBulk);
+    let bulkOnlyVisible = visibleBeforeBulk.length > 0;
+    let bulkHiddenOk = true;
+    Object.keys(byIdData).forEach((id) => {
+        if (visibleSet.has(id)) {
+            if (previewAfterBulk[id] !== 'accepted') {
+                bulkOnlyVisible = false;
+            }
+        } else if (previewAfterBulk[id] !== previewBeforeBulk[id]) {
+            bulkHiddenOk = false;
+        }
+    });
+    const bulkDirty = await evaluate(`(function(){var tr=document.querySelector('#tbl tbody tr[data-row-id="' + ${JSON.stringify(visibleBeforeBulk[0] || '')} + '"]');return !!(tr && tr.classList.contains('dirty'));})()`, { userGesture: false });
+    check(
+        'фильтр по статусу и массовое действие меняют только видимые находки',
+        JSON.stringify(visibleFixed) === JSON.stringify(expectedFixed)
+            && bulkVisibleCount > 0 && bulkVisibleCount < findingsList.length
+            && bulkNote === 'Применено находок: ' + bulkVisibleCount
+            && bulkOnlyVisible && bulkHiddenOk && bulkDirty,
+        'видимых ' + bulkVisibleCount + ' из ' + findingsList.length
+    );
+
+    await evaluate('(function(){["filter-domain","filter-severity","filter-effort","filter-status"].forEach(function(id){var s=document.getElementById(id);if(s){s.value="";s.dispatchEvent(new Event("change",{bubbles:true}));}});})()');
+    await evaluate('document.getElementById("copy-link").click()');
+    const linkNote = await waitFor('document.getElementById("io-note").textContent === "Ссылка скопирована" ? document.getElementById("io-note").textContent : ""');
+    check('копирование ссылки на редактор: обратная связь', linkNote === 'Ссылка скопирована', String(linkNote));
+
+    const csvPath = path.join(dlDir, 'editor-statuses.csv');
+    await evaluate('document.getElementById("export-csv").click()');
+    const csvDownloaded = await waitForFile(csvPath);
+    let csvBuf = Buffer.alloc(0);
+    let csvText = '';
+    try {
+        csvBuf = fs.readFileSync(csvPath);
+        csvText = csvBuf.toString('utf8');
+    } catch (e) {}
+    const csvBody = csvText.replace(/^\uFEFF/, '');
+    const csvLines = csvBody.split('\r\n');
+    const csvHeader = 'section;id;severity;domain;title;effort;status;comment';
+    const csvNote = await waitFor('(document.getElementById("io-note").textContent || "").indexOf("CSV сохранён") === 0 ? document.getElementById("io-note").textContent : ""');
+    const finalPreview = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    const manualLine = csvLines.find((line) => line.startsWith('manual;' + (mFirst ? mFirst.id : '') + ';')) || '';
+    const findingLine = csvLines.find((line) => line.startsWith('finding;' + firstId + ';')) || '';
+    const csvBom = csvBuf.length >= 3 && csvBuf[0] === 0xEF && csvBuf[1] === 0xBB && csvBuf[2] === 0xBF;
+    const manualStatusExpected = mFirst ? finalPreview[mFirst.id] : '';
+    const csvManualOk = !!mFirst && manualLine !== '' && manualLine.endsWith(';' + manualStatusExpected + ';');
+    const csvFindingOk = findingLine !== ''
+        && findingLine.startsWith('finding;' + firstId + ';')
+        && findingLine.endsWith(';' + finalPreview[firstId] + ';' + comment);
+    check(
+        'скачивание CSV: BOM, CRLF, заголовок, находки и ручные пункты',
+        csvDownloaded && csvBuf.length > 3 && csvBom && csvText.includes('\r\n')
+            && csvLines[0] === csvHeader
+            && csvLines.length === findingsList.length + manual.length + 2
+            && csvFindingOk && csvManualOk
+            && csvNote === 'CSV сохранён: editor-statuses.csv',
+        'строк ' + csvLines.length + ', note ' + csvNote
+    );
+
     const resetReload = cdp.once('Page.loadEventFired', sessionId, 15000);
     await evaluate('document.getElementById("reset").click()');
     await resetReload;
@@ -5700,6 +6381,12 @@ async function main() {
     check(
         'сброс черновика: localStorage очищен, статусы и комментарии вернулись к исходным',
         ids.every((id) => afterResetPreview[id] === 'open') && afterResetStorage === null && afterResetComment === ''
+    );
+    const afterResetManual = await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst ? mFirst.id : '')} + '"]');return {value:s?s.value:'',progress:(document.getElementById('progress')||{}).textContent||''};})()`, { userGesture: false });
+    check(
+        'сброс черновика: ручной чек-лист вернулся к исходным статусам',
+        !!mFirst && afterResetManual.value === mFirst.status
+            && afterResetManual.progress === `Заполнено 0 из ${manual.length}`
     );
 
     check('ошибок консоли и исключений в браузере нет', browserErrors.length === 0, browserErrors.join(' | '));

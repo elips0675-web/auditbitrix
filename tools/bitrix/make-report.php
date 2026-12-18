@@ -26,6 +26,7 @@ declare(strict_types=1);
  * Из make-snapshot.php вызывается как elv_report_generate($payload, $manifest).
  */
 
+const ELV_TOOLS_VERSION = '0.8.8';
 const ELV_REPORT_FORMAT = 'elv-bitrix-findings/1';
 const ELV_REPORT_PENALTY = ['critical' => 15, 'warning' => 5, 'info' => 1];
 const ELV_REPORT_SEVERITY_LABEL = [
@@ -148,6 +149,40 @@ function elv_report_manual_status_class(string $status): string
     return $status === 'manual' ? 'skip' : elv_report_td_class($status);
 }
 
+/**
+ * Допустимые статусы ручного пункта чек-листа (редактор и --statuses).
+ *
+ * @return list<string>
+ */
+function elv_report_manual_statuses(): array
+{
+    return ['manual', 'not_checked', 'pass', 'warning', 'critical', 'info', 'no_data', 'not_applicable'];
+}
+
+/**
+ * Подписи статусов ручных пунктов.
+ *
+ * @return array<string,string>
+ */
+function elv_report_manual_status_labels(): array
+{
+    $labels = [];
+    foreach (elv_report_manual_statuses() as $status) {
+        $labels[$status] = elv_report_manual_status_label($status);
+    }
+    return $labels;
+}
+
+/**
+ * Все допустимые статусы карты --statuses: находки + ручной чек-лист.
+ *
+ * @return array<string,string>
+ */
+function elv_report_all_statuses(): array
+{
+    return elv_report_registry_statuses() + elv_report_manual_status_labels();
+}
+
 /** Бейдж статуса/критичности с иконкой. */
 function elv_report_badge(string $status): string
 {
@@ -179,7 +214,7 @@ function elv_report_effort_class(string $effort): array
         return ['big', '⏳ долго'];
     }
     if (str_contains($effort, 'ч')
-        && preg_match('/[≈~]?\s*(?:1|2)(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*ч/u', $effort) === 1) {
+        && preg_match('/(?<![\d.,])[≈~]?\s*(?:1|2)(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*ч/u', $effort) === 1) {
         return ['mid', '≈1–2 ч'];
     }
 
@@ -305,7 +340,7 @@ function elv_report_render_legend(): string
         'pass' => 'проверка выполнена, отклонений нет',
         'warning' => 'отклонение, штрафует оценку (−5)',
         'critical' => 'серьёзная проблема, штраф −15',
-        'info' => 'замечание без штрафа',
+        'info' => 'замечание, штраф −1',
         'no_data' => 'данных для проверки нет — это не «чисто»',
         'not_checked' => 'проверка не выполнялась — это не «чисто»',
         'not_applicable' => 'проверка неприменима к этому сайту',
@@ -1382,6 +1417,10 @@ function elv_report_registry_rows(array $report, array $statuses = []): array
         }
         $layer = (string)($item['layer'] ?? '');
         $status = (string)($item['status'] ?? 'manual');
+        $itemId = (string)($item['id'] ?? '');
+        if ($itemId !== '' && isset($statuses[$itemId]) && in_array($statuses[$itemId], elv_report_manual_statuses(), true)) {
+            $status = $statuses[$itemId];
+        }
         $n++;
         $rows[] = [
             'section' => 'manual',
@@ -1461,7 +1500,7 @@ function elv_report_registry_parse_statuses(?string $raw): array
     if (!is_array($data)) {
         throw new RuntimeException('--statuses: ожидается JSON-карта id→статус или путь к JSON-файлу');
     }
-    $allowed = elv_report_registry_statuses();
+    $allowed = elv_report_all_statuses();
     $map = [];
     foreach ($data as $id => $status) {
         if (is_string($id) && is_string($status) && isset($allowed[$status])) {
@@ -1488,7 +1527,7 @@ function elv_report_normalize_statuses(mixed $statuses): array
     if (!is_array($statuses)) {
         return [];
     }
-    $allowed = elv_report_registry_statuses();
+    $allowed = elv_report_all_statuses();
     $map = [];
     foreach ($statuses as $id => $status) {
         if (is_string($id) && is_string($status) && isset($allowed[$status])) {
@@ -1956,26 +1995,77 @@ function elv_report_editor_store_key(array $report, array $findings): string
  */
 function elv_report_editor_html(array $report, array $statuses, string $command): string
 {
+    $statuses = elv_report_normalize_statuses($statuses);
+    $registryStatuses = elv_report_registry_statuses();
+    $manualStatusKeys = elv_report_manual_statuses();
+    $manualStatusLabels = elv_report_manual_status_labels();
+
     $findings = [];
+    $knownFindingIds = [];
     foreach (($report['findings'] ?? []) as $finding) {
         if (!is_array($finding) || (string)($finding['id'] ?? '') === '') {
             continue;
         }
+        $id = (string)$finding['id'];
+        $knownFindingIds[$id] = true;
+        $group = (string)($finding['group'] ?? '');
+        $domainLabel = $group !== '' ? elv_report_domain($group)[1] : (string)($finding['domain'] ?? '');
+        [$effortClass] = elv_report_effort_class((string)($finding['effort'] ?? ''));
         $findings[] = [
-            'id' => (string)$finding['id'],
+            'id' => $id,
             'severity' => (string)($finding['severity'] ?? 'info'),
             'domain' => (string)($finding['domain'] ?? ''),
+            'domainLabel' => $domainLabel,
             'title' => (string)($finding['title'] ?? ''),
             'object' => (string)($finding['object'] ?? ''),
             'recommendation' => (string)($finding['recommendation'] ?? ''),
+            'effort' => (string)($finding['effort'] ?? ''),
+            'effortClass' => $effortClass,
+        ];
+    }
+    $findingStatuses = [];
+    foreach ($statuses as $id => $status) {
+        if (isset($knownFindingIds[$id]) && isset($registryStatuses[$status])) {
+            $findingStatuses[$id] = $status;
+        }
+    }
+    $manual = [];
+    $layers = is_array($report['manual']['layers'] ?? null)
+        ? $report['manual']['layers']
+        : elv_report_manual_layers();
+    foreach (($report['manual']['items'] ?? []) as $item) {
+        if (!is_array($item) || (string)($item['id'] ?? '') === '') {
+            continue;
+        }
+        $id = (string)$item['id'];
+        $status = (string)($item['status'] ?? 'manual');
+        if (isset($statuses[$id]) && in_array($statuses[$id], $manualStatusKeys, true)) {
+            $status = $statuses[$id];
+        }
+        if (!in_array($status, $manualStatusKeys, true)) {
+            $status = 'manual';
+        }
+        $layer = (string)($item['layer'] ?? '');
+        $manual[] = [
+            'id' => $id,
+            'layer' => $layer,
+            'layerLabel' => (string)($layers[$layer] ?? $layer),
+            'item' => (string)($item['item'] ?? ''),
+            'where' => (string)($item['where'] ?? ''),
+            'expect' => (string)($item['expect'] ?? ''),
+            'why' => (string)($item['why'] ?? ''),
+            'status' => $status,
         ];
     }
     $data = [
         'findings' => $findings,
         // Пустая карта должна стать {}, а не [] — формат statuses.json
         // плоский объект id → статус.
-        'statuses' => (object)$statuses,
-        'statusLabels' => elv_report_registry_statuses(),
+        'statuses' => (object)$findingStatuses,
+        'statusLabels' => $registryStatuses,
+        'manual' => $manual,
+        'manualStatuses' => $manualStatusLabels,
+        'manualStatusKeys' => $manualStatusKeys,
         'storeKey' => elv_report_editor_store_key($report, $findings),
         'command' => $command,
     ];
@@ -1985,31 +2075,40 @@ function elv_report_editor_html(array $report, array $statuses, string $command)
         | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
     );
     if ($json === false) {
-        $json = '{"findings":[],"statuses":{},"statusLabels":{},"storeKey":"elv-statuses-x","command":""}';
+        $json = '{"findings":[],"statuses":{},"statusLabels":{},"manual":[],"manualStatuses":{},"manualStatusKeys":[],"storeKey":"elv-statuses-x","command":""}';
     }
 
     $css = <<<'CSS'
-:root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0}
+:root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0;--warn:#b54708}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:28px 18px 48px}
 h1{margin:0 0 8px;font-size:26px}
+h2{margin:0 0 10px;font-size:19px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 16px}
 .formula{color:var(--muted);font-size:13px;margin:8px 0}
 code{background:#f4f6f9;border:1px solid #e6ebf1;border-radius:5px;padding:1px 5px;font:13px/1.4 Consolas,Menlo,monospace;word-break:break-word}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
 th{background:#f7f9fb;color:var(--muted);font-weight:600}
-select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:14px/1.4 inherit;background:#fff;color:var(--ink)}
+select,input[type=text],input[type=search]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:14px/1.4 inherit;background:#fff;color:var(--ink)}
 input[type=text]{min-width:180px}
 .sev-critical{color:#b42318;font-weight:600}.sev-warning{color:#b54708;font-weight:600}.sev-info{color:#475467}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 12px}
+.filters label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:130px}
 button,label.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font:14px/1.4 inherit;cursor:pointer}
+button:hover,label.btn:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button.mini{padding:4px 8px;font-size:12px}
 label.btn input{display:none}
 pre{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:12px/1.45 Consolas,Menlo,monospace}
 .ok{color:#1c7c46}
+.progress{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+tr.dirty td{background:#fff8e1}
+tr.dirty td:first-child{box-shadow:inset 3px 0 0 #d69e2e}
+tr:hover td{background:#f8fafc}
+tr.dirty:hover td{background:#fff4cc}
 CSS;
 
     $js = <<<'JS'
@@ -2017,15 +2116,27 @@ CSS;
   var DATA = JSON.parse(document.getElementById('editor-data').textContent);
   var STORE_KEY = DATA.storeKey || ('elv-statuses-' + ((DATA.findings[0] && DATA.findings[0].id) || 'x'));
   var STATUSES = ['open', 'fixed', 'accepted'];
+  var MANUAL_KEYS = DATA.manualStatusKeys || Object.keys(DATA.manualStatuses || {});
+  var MANUAL_LABELS = DATA.manualStatuses || {};
   var state = {};
   var comments = {};
+  var manualState = {};
   var known = {};
+  var knownManual = {};
   var rows = {};
+  var rowMeta = {};
+  var manualRows = {};
   var note = document.getElementById('io-note');
   function setNote(text) { if (note) { note.textContent = text || ''; } }
   function allowedStatus(value) { return STATUSES.indexOf(value) !== -1; }
+  function allowedManualStatus(value) { return MANUAL_KEYS.indexOf(value) !== -1; }
   Object.keys(DATA.statuses || {}).forEach(function (id) { state[id] = DATA.statuses[id]; });
   DATA.findings.forEach(function (f) { known[f.id] = true; });
+  DATA.manual = DATA.manual || [];
+  DATA.manual.forEach(function (m) {
+    knownManual[m.id] = true;
+    manualState[m.id] = allowedManualStatus(m.status) ? m.status : (MANUAL_KEYS[0] || 'manual');
+  });
   try {
     var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
@@ -2039,14 +2150,22 @@ CSS;
           if (known[id] && typeof saved.comments[id] === 'string') { comments[id] = saved.comments[id]; }
         });
       }
+      if (saved.manual && typeof saved.manual === 'object') {
+        Object.keys(saved.manual).forEach(function (id) {
+          if (knownManual[id] && allowedManualStatus(saved.manual[id])) { manualState[id] = saved.manual[id]; }
+        });
+      }
     }
   } catch (e) {}
   function saveDraft() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ statuses: state, comments: comments })); } catch (e) {}
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ statuses: state, comments: comments, manual: manualState })); } catch (e) {}
   }
+  function effectiveStatus(f) { return allowedStatus(state[f.id]) ? state[f.id] : 'open'; }
+  function effectiveManualStatus(m) { return allowedManualStatus(manualState[m.id]) ? manualState[m.id] : m.status; }
   function flatStatuses() {
     var out = {};
-    DATA.findings.forEach(function (f) { out[f.id] = state[f.id] || 'open'; });
+    DATA.findings.forEach(function (f) { out[f.id] = effectiveStatus(f); });
+    DATA.manual.forEach(function (m) { out[m.id] = effectiveManualStatus(m); });
     return out;
   }
   function updatePreview() {
@@ -2056,12 +2175,16 @@ CSS;
     DATA.findings.forEach(function (f) {
       var row = rows[f.id];
       if (!row) { return; }
-      row.select.value = allowedStatus(state[f.id]) ? state[f.id] : 'open';
+      row.select.value = effectiveStatus(f);
       row.input.value = comments[f.id] || '';
     });
+    DATA.manual.forEach(function (m) {
+      var row = manualRows[m.id];
+      if (row) { row.select.value = effectiveManualStatus(m); }
+    });
   }
-  function downloadJson(name, text) {
-    var blob = new Blob([text], { type: 'application/json' });
+  function downloadFile(name, text, mime) {
+    var blob = new Blob([text], { type: mime || 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -2069,6 +2192,9 @@ CSS;
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function downloadJson(name, text) {
+    downloadFile(name, text, 'application/json');
   }
   function copyText(text, ok, fail) {
     function fallback() {
@@ -2098,9 +2224,31 @@ CSS;
       title: f.title,
       object: f.object,
       recommendation: f.recommendation,
-      status: state[f.id] || 'open',
+      status: effectiveStatus(f),
       comment: comments[f.id] || ''
     };
+  }
+  function updateProgress() {
+    var done = 0;
+    DATA.manual.forEach(function (m) {
+      if (effectiveManualStatus(m) !== m.status) { done++; }
+    });
+    var el = document.getElementById('progress');
+    if (el) { el.textContent = 'Заполнено ' + done + ' из ' + DATA.manual.length; }
+  }
+  function applyDirty() {
+    DATA.findings.forEach(function (f) {
+      var meta = rowMeta[f.id];
+      if (!meta) { return; }
+      var initial = (DATA.statuses && DATA.statuses[f.id]) || 'open';
+      var dirty = effectiveStatus(f) !== initial || (comments[f.id] || '') !== '';
+      meta.tr.classList.toggle('dirty', dirty);
+    });
+    DATA.manual.forEach(function (m) {
+      var meta = manualRows[m.id];
+      if (!meta) { return; }
+      meta.tr.classList.toggle('dirty', effectiveManualStatus(m) !== m.status);
+    });
   }
   var tbody = document.querySelector('#tbl tbody');
   if (!DATA.findings.length) {
@@ -2113,6 +2261,7 @@ CSS;
   }
   DATA.findings.forEach(function (f) {
     var tr = document.createElement('tr');
+    tr.setAttribute('data-row-id', f.id);
     var tdId = document.createElement('td');
     var code = document.createElement('code');
     code.textContent = f.id;
@@ -2126,6 +2275,12 @@ CSS;
     var strong = document.createElement('strong');
     strong.textContent = f.title;
     tdTitle.appendChild(strong);
+    if (f.domainLabel) {
+      var dom = document.createElement('div');
+      dom.className = 'formula';
+      dom.textContent = f.domainLabel;
+      tdTitle.appendChild(dom);
+    }
     if (f.object) {
       var obj = document.createElement('div');
       obj.className = 'formula';
@@ -2142,11 +2297,13 @@ CSS;
       opt.textContent = (DATA.statusLabels && DATA.statusLabels[st]) || st;
       select.appendChild(opt);
     });
-    select.value = allowedStatus(state[f.id]) ? state[f.id] : 'open';
+    select.value = effectiveStatus(f);
     select.addEventListener('change', function () {
       state[f.id] = select.value;
       saveDraft();
       updatePreview();
+      applyDirty();
+      applyFilters();
     });
     tdStatus.appendChild(select);
     tr.appendChild(tdStatus);
@@ -2159,6 +2316,7 @@ CSS;
     input.addEventListener('input', function () {
       comments[f.id] = input.value;
       saveDraft();
+      applyDirty();
     });
     tdComment.appendChild(input);
     tr.appendChild(tdComment);
@@ -2181,13 +2339,236 @@ CSS;
     tr.appendChild(tdCopy);
     tbody.appendChild(tr);
     rows[f.id] = { select: select, input: input };
+    rowMeta[f.id] = { tr: tr };
   });
+  var manualBody = document.querySelector('#manual-tbl tbody');
+  if (manualBody) {
+    if (!DATA.manual.length) {
+      var mEmpty = document.createElement('tr');
+      var mEmptyCell = document.createElement('td');
+      mEmptyCell.colSpan = 5;
+      mEmptyCell.textContent = 'Ручных пунктов нет.';
+      mEmpty.appendChild(mEmptyCell);
+      manualBody.appendChild(mEmpty);
+    }
+    DATA.manual.forEach(function (m) {
+      var tr = document.createElement('tr');
+      tr.setAttribute('data-manual-row', m.id);
+      var tdLayer = document.createElement('td');
+      tdLayer.textContent = m.layerLabel || m.layer;
+      tr.appendChild(tdLayer);
+      var tdItem = document.createElement('td');
+      var strong = document.createElement('strong');
+      strong.textContent = m.item;
+      tdItem.appendChild(strong);
+      if (m.why) {
+        var why = document.createElement('div');
+        why.className = 'formula';
+        why.textContent = m.why;
+        tdItem.appendChild(why);
+      }
+      tr.appendChild(tdItem);
+      var tdWhere = document.createElement('td');
+      tdWhere.textContent = m.where || '';
+      tr.appendChild(tdWhere);
+      var tdExpect = document.createElement('td');
+      tdExpect.textContent = m.expect || '';
+      tr.appendChild(tdExpect);
+      var tdStatus = document.createElement('td');
+      var select = document.createElement('select');
+      select.setAttribute('data-manual-id', m.id);
+      MANUAL_KEYS.forEach(function (st) {
+        var opt = document.createElement('option');
+        opt.value = st;
+        opt.textContent = MANUAL_LABELS[st] || st;
+        select.appendChild(opt);
+      });
+      select.value = effectiveManualStatus(m);
+      select.addEventListener('change', function () {
+        manualState[m.id] = select.value;
+        saveDraft();
+        updatePreview();
+        updateProgress();
+        applyDirty();
+      });
+      tdStatus.appendChild(select);
+      tr.appendChild(tdStatus);
+      manualBody.appendChild(tr);
+      manualRows[m.id] = { tr: tr, select: select };
+    });
+  }
+  function uniqueDomains() {
+    var seen = {};
+    var out = [];
+    DATA.findings.forEach(function (f) {
+      var key = f.domain || '';
+      if (!seen[key]) { seen[key] = true; out.push({ key: key, label: f.domainLabel || key }); }
+    });
+    return out;
+  }
+  function fillSelect(id, items, firstLabel) {
+    var sel = document.getElementById(id);
+    if (!sel) { return; }
+    var first = document.createElement('option');
+    first.value = '';
+    first.textContent = firstLabel;
+    sel.appendChild(first);
+    items.forEach(function (it) {
+      var opt = document.createElement('option');
+      opt.value = it.key;
+      opt.textContent = it.label;
+      sel.appendChild(opt);
+    });
+  }
+  fillSelect('filter-domain', uniqueDomains(), 'Все домены');
+  fillSelect('filter-severity', [
+    { key: 'critical', label: 'критично' },
+    { key: 'warning', label: 'внимание' },
+    { key: 'info', label: 'к сведению' }
+  ], 'Любая критичность');
+  fillSelect('filter-effort', [
+    { key: 'quick', label: 'быстро' },
+    { key: 'mid', label: '≈1–2 ч' },
+    { key: 'big', label: 'долго' }
+  ], 'Любые трудозатраты');
+  fillSelect('filter-status', [
+    { key: 'open', label: (DATA.statusLabels && DATA.statusLabels.open) || 'open' },
+    { key: 'fixed', label: (DATA.statusLabels && DATA.statusLabels.fixed) || 'fixed' },
+    { key: 'accepted', label: (DATA.statusLabels && DATA.statusLabels.accepted) || 'accepted' }
+  ], 'Любой статус');
+  var SEV_ORDER = { critical: 0, warning: 1, info: 2 };
+  var EFFORT_ORDER = { quick: 0, mid: 1, big: 2 };
+  function applyFilters() {
+    var domain = document.getElementById('filter-domain');
+    var severity = document.getElementById('filter-severity');
+    var effort = document.getElementById('filter-effort');
+    var status = document.getElementById('filter-status');
+    var sortBy = document.getElementById('sort-by');
+    var fDomain = domain ? domain.value : '';
+    var fSeverity = severity ? severity.value : '';
+    var fEffort = effort ? effort.value : '';
+    var fStatus = status ? status.value : '';
+    DATA.findings.forEach(function (f) {
+      var meta = rowMeta[f.id];
+      if (!meta) { return; }
+      var match = (!fDomain || f.domain === fDomain)
+        && (!fSeverity || f.severity === fSeverity)
+        && (!fEffort || f.effortClass === fEffort)
+        && (!fStatus || effectiveStatus(f) === fStatus);
+      meta.tr.style.display = match ? '' : 'none';
+    });
+    var sort = sortBy ? sortBy.value : 'severity';
+    var sorted = DATA.findings.slice().sort(function (a, b) {
+      var cmp = 0;
+      if (sort === 'domain') {
+        cmp = String(a.domainLabel || a.domain).localeCompare(String(b.domainLabel || b.domain), 'ru');
+      } else if (sort === 'effort') {
+        cmp = (EFFORT_ORDER[a.effortClass] === undefined ? 9 : EFFORT_ORDER[a.effortClass])
+          - (EFFORT_ORDER[b.effortClass] === undefined ? 9 : EFFORT_ORDER[b.effortClass]);
+      } else if (sort === 'status') {
+        cmp = effectiveStatus(a).localeCompare(effectiveStatus(b));
+      } else if (sort === 'title') {
+        cmp = String(a.title).localeCompare(String(b.title), 'ru');
+      } else {
+        cmp = (SEV_ORDER[a.severity] === undefined ? 9 : SEV_ORDER[a.severity])
+          - (SEV_ORDER[b.severity] === undefined ? 9 : SEV_ORDER[b.severity]);
+      }
+      if (cmp === 0) { cmp = a.id.localeCompare(b.id); }
+      return cmp;
+    });
+    sorted.forEach(function (f) {
+      if (rowMeta[f.id]) { tbody.appendChild(rowMeta[f.id].tr); }
+    });
+    applyDirty();
+  }
+  ['filter-domain', 'filter-severity', 'filter-effort', 'filter-status', 'sort-by'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) { el.addEventListener('change', applyFilters); }
+  });
+  var bulkApply = document.getElementById('bulk-apply');
+  if (bulkApply) {
+    bulkApply.addEventListener('click', function () {
+      var bulkSel = document.getElementById('bulk-status');
+      var bulkStatus = bulkSel ? bulkSel.value : '';
+      if (!allowedStatus(bulkStatus)) {
+        setNote('Выберите статус для массового действия');
+        return;
+      }
+      var changed = 0;
+      DATA.findings.forEach(function (f) {
+        var meta = rowMeta[f.id];
+        if (!meta || meta.tr.style.display === 'none') { return; }
+        state[f.id] = bulkStatus;
+        changed++;
+      });
+      syncControls();
+      saveDraft();
+      updatePreview();
+      applyFilters();
+      applyDirty();
+      setNote('Применено находок: ' + changed);
+    });
+  }
+  function csvCell(value) {
+    var v = String(value === null || value === undefined ? '' : value).replace(/\r\n?/g, '\n');
+    if (v !== '' && /^[=+\-@\t]/.test(v)) { v = "'" + v; }
+    if (/[;\n"]/.test(v)) { v = '"' + v.replace(/"/g, '""') + '"'; }
+    return v;
+  }
+  function buildCsv() {
+    var lines = [['section', 'id', 'severity', 'domain', 'title', 'effort', 'status', 'comment'].join(';')];
+    DATA.findings.forEach(function (f) {
+      lines.push([
+        'finding',
+        f.id,
+        f.severity,
+        f.domainLabel || f.domain,
+        f.title,
+        f.effort,
+        effectiveStatus(f),
+        comments[f.id] || ''
+      ].map(csvCell).join(';'));
+    });
+    DATA.manual.forEach(function (m) {
+      lines.push([
+        'manual',
+        m.id,
+        '',
+        m.layerLabel || m.layer,
+        m.item,
+        '',
+        effectiveManualStatus(m),
+        ''
+      ].map(csvCell).join(';'));
+    });
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+  var exportCsv = document.getElementById('export-csv');
+  if (exportCsv) {
+    exportCsv.addEventListener('click', function () {
+      downloadFile('editor-statuses.csv', buildCsv(), 'text/csv;charset=utf-8');
+      setNote('CSV сохранён: editor-statuses.csv');
+    });
+  }
+  var copyLink = document.getElementById('copy-link');
+  if (copyLink) {
+    copyLink.addEventListener('click', function () {
+      copyText(location.href, function () {
+        setNote('Ссылка скопирована');
+      }, function () {
+        setNote('Не удалось скопировать ссылку: буфер обмена недоступен');
+      });
+    });
+  }
+  syncControls();
   updatePreview();
+  updateProgress();
+  applyFilters();
   document.getElementById('export').addEventListener('click', function () {
     downloadJson('statuses.json', JSON.stringify(flatStatuses(), null, 2) + '\n');
   });
   document.getElementById('export-draft').addEventListener('click', function () {
-    downloadJson('editor-draft.json', JSON.stringify({ statuses: flatStatuses(), comments: comments }, null, 2) + '\n');
+    downloadJson('editor-draft.json', JSON.stringify({ statuses: state, comments: comments, manual: manualState }, null, 2) + '\n');
   });
   function applyImport(raw) {
     var parsed;
@@ -2203,10 +2584,14 @@ CSS;
     }
     var importedStatuses = {};
     var importedComments = {};
+    var importedManual = {};
     if (parsed.statuses && typeof parsed.statuses === 'object' && !Array.isArray(parsed.statuses)) {
       importedStatuses = parsed.statuses;
       if (parsed.comments && typeof parsed.comments === 'object' && !Array.isArray(parsed.comments)) {
         importedComments = parsed.comments;
+      }
+      if (parsed.manual && typeof parsed.manual === 'object' && !Array.isArray(parsed.manual)) {
+        importedManual = parsed.manual;
       }
     } else {
       importedStatuses = parsed;
@@ -2215,12 +2600,23 @@ CSS;
     var commentApplied = 0;
     var skipped = 0;
     Object.keys(importedStatuses).forEach(function (id) {
-      if (!known[id] || !allowedStatus(importedStatuses[id])) {
+      if (known[id] && allowedStatus(importedStatuses[id])) {
+        state[id] = importedStatuses[id];
+        applied++;
+      } else if (knownManual[id] && allowedManualStatus(importedStatuses[id])) {
+        manualState[id] = importedStatuses[id];
+        applied++;
+      } else {
         skipped++;
-        return;
       }
-      state[id] = importedStatuses[id];
-      applied++;
+    });
+    Object.keys(importedManual).forEach(function (id) {
+      if (knownManual[id] && allowedManualStatus(importedManual[id])) {
+        manualState[id] = importedManual[id];
+        applied++;
+      } else {
+        skipped++;
+      }
     });
     Object.keys(importedComments).forEach(function (id) {
       if (!known[id] || typeof importedComments[id] !== 'string') {
@@ -2233,6 +2629,8 @@ CSS;
     syncControls();
     saveDraft();
     updatePreview();
+    updateProgress();
+    applyFilters();
     setNote('Загружено статусов: ' + applied
       + (commentApplied ? ', комментариев: ' + commentApplied : '')
       + (skipped ? ', пропущено: ' + skipped : ''));
@@ -2276,18 +2674,43 @@ JS;
     $out[] = '<style>' . $css . '</style></head><body><div class="wrap">';
     $out[] = '<h1>Редактор статусов находок</h1>';
     $out[] = '<div class="card"><p class="formula">Этот файл — рабочий компаньон отчёта: сам <code>report.html</code> остаётся неизменяемым аудит-артефактом без JS. '
-        . 'Выберите статус каждой находки и скачайте <code>statuses.json</code> (плоская карта <code>id → open|fixed|accepted</code>), '
-        . 'затем передайте его в <code>make-report.php --statuses=</code>. Черновик с комментариями хранится в localStorage этого отчёта; '
+        . 'Выберите статус каждой находки и отметьте ручной чек-лист, затем скачайте <code>statuses.json</code> '
+        . '(плоская карта <code>id → статус</code>) или CSV и передайте <code>statuses.json</code> в <code>make-report.php --statuses=</code>. '
+        . 'Черновик с комментариями и статусами ручных пунктов хранится в localStorage этого отчёта; '
         . 'кнопка «Скачать черновик» сохраняет его в <code>editor-draft.json</code> (в <code>statuses.json</code> комментарии не попадают). '
         . 'Загрузить можно как <code>statuses.json</code>, так и <code>editor-draft.json</code>: известные id и допустимые статусы применяются, остальные пропускаются.</p>';
     $out[] = '<p class="formula">Команда пересборки: <code id="command">' . $h($command) . '</code></p>';
     $out[] = '<div class="toolbar"><button type="button" class="primary" id="export">Скачать statuses.json</button>'
         . '<button type="button" id="export-draft">Скачать черновик</button>'
+        . '<button type="button" id="export-csv">Скачать CSV</button>'
         . '<label class="btn">Загрузить statuses.json / черновик<input type="file" id="import" accept=".json,application/json"></label>'
         . '<button type="button" id="copy-command">Скопировать команду</button>'
+        . '<button type="button" id="copy-link">Скопировать ссылку</button>'
         . '<button type="button" id="reset">Сбросить черновик</button>'
         . '<span class="formula ok" id="io-note"></span></div></div>';
-    $out[] = '<div class="card"><table id="tbl"><thead><tr><th>ID</th><th>Критичность</th><th>Находка</th><th>Статус</th><th>Комментарий</th><th>Jira</th></tr></thead><tbody></tbody></table></div>';
+    $out[] = '<div class="card"><h2>Находки</h2>';
+    $out[] = '<div class="filters">'
+        . '<label>Домен<select id="filter-domain"></select></label>'
+        . '<label>Критичность<select id="filter-severity"></select></label>'
+        . '<label>Трудозатраты<select id="filter-effort"></select></label>'
+        . '<label>Статус<select id="filter-status"></select></label>'
+        . '<label>Сортировка<select id="sort-by">'
+        . '<option value="severity">по критичности</option>'
+        . '<option value="domain">по домену</option>'
+        . '<option value="effort">по трудозатратам</option>'
+        . '<option value="status">по статусу</option>'
+        . '<option value="title">по названию</option>'
+        . '</select></label></div>';
+    $out[] = '<div class="toolbar"><label class="formula" for="bulk-status">Массово для видимых находок:</label>'
+        . '<select id="bulk-status" style="width:auto"><option value="">статус…</option>'
+        . '<option value="open">открыт</option><option value="fixed">исправлен</option>'
+        . '<option value="accepted">принят: решено не исправлять</option></select>'
+        . '<button type="button" class="mini" id="bulk-apply">Применить к видимым</button></div>';
+    $out[] = '<table id="tbl"><thead><tr><th>ID</th><th>Критичность</th><th>Находка</th><th>Статус</th><th>Комментарий</th><th>Jira</th></tr></thead><tbody></tbody></table></div>';
+    $out[] = '<div class="card"><h2>Ручной чек-лист</h2>'
+        . '<p class="formula">Отмечено вручную: <span class="progress" id="progress">Заполнено 0 из ' . count($manual) . '</span>. '
+        . 'Статусы пунктов сохраняются в черновике и <code>statuses.json</code>.</p>'
+        . '<table id="manual-tbl"><thead><tr><th>Слой</th><th>Пункт</th><th>Где смотреть</th><th>Норма</th><th>Статус</th></tr></thead><tbody></tbody></table></div>';
     $out[] = '<div class="card"><h2>statuses.json</h2><p class="formula">Предпросмотр файла, который скачается кнопкой выше:</p><pre id="preview"></pre></div>';
     $out[] = '<script type="application/json" id="editor-data">' . $json . '</script>';
     $out[] = '<script>' . "\n" . $js . "\n" . '</script>';
@@ -2535,8 +2958,29 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
     }
     unset($domainRow);
 
+    // Домены с наибольшим штрафом — первыми, чтобы «что чинить» было видно
+    // без прокрутки; домены без штрафа — по алфавиту.
+    usort($domains, static function (array $a, array $b): int {
+        $penaltyOf = static function (array $row): int {
+            $sum = 0;
+            foreach (ELV_REPORT_PENALTY as $severity => $weight) {
+                $sum += (int)($row[$severity] ?? 0) * (int)$weight;
+            }
+            return $sum;
+        };
+        $pa = $penaltyOf($a);
+        $pb = $penaltyOf($b);
+        if ($pa !== $pb) {
+            return $pb <=> $pa;
+        }
+        return strcmp((string)$a['label'], (string)$b['label']);
+    });
+
+    $applicable = max(0, count($b->checks) - (int)($coverage['not_applicable'] ?? 0));
+
     $report = [
         'format' => ELV_REPORT_FORMAT,
+        'tools_version' => ELV_TOOLS_VERSION,
         'generated_at' => gmdate('c'),
         'snapshot' => [
             'format' => $manifest['format'] ?? null,
@@ -2559,6 +3003,8 @@ function elv_report_build(array $manifest, ?array $runtime, ?string $ddl, string
             'info' => $summary['info'] ?? 0,
             'checks' => count($b->checks),
             'checks_ok' => $checksOk,
+            'applicable' => $applicable,
+            'passed' => $checksOk,
             'coverage' => $coverage,
         ],
         'domains' => array_values($domains),
@@ -2685,7 +3131,9 @@ function elv_report_render_html(array $report, array $statuses = [], array $link
     $css = <<<'CSS'
 :root{--ink:#1c2430;--muted:#5b6776;--line:#dfe5ec;--bg:#f5f7fa;--card:#fff;--accent:#2b6cb0;--crit:#b42318;--warn:#b54708;--info:#456;--ok:#1c7c46}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-variant-numeric:tabular-nums}
+th,td,.counts b,.score b,.hero-score b,.formula{font-variant-numeric:tabular-nums}
 .wrap{max-width:1060px;margin:0 auto;padding:32px 20px 56px}
 header.page-head{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 30px}
 .eyebrow{margin:0 0 6px;color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
@@ -2697,8 +3145,25 @@ nav.toc{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px
 nav.toc a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent}
 nav.toc a:hover{border-color:currentColor}
 section,.finding,.full-report{scroll-margin-top:64px}
+section:target,.finding:target{outline:2px solid var(--accent);outline-offset:2px}
+.finding:hover{border-color:#b9c9dc;box-shadow:0 2px 10px rgba(28,36,48,.07)}
+tr:hover td{background:#f8fafc}
+details.group summary:hover{background:#f3f7fb}
+.to-top{position:fixed;right:18px;bottom:18px;z-index:6;display:inline-block;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--accent);text-decoration:none;font-size:13px;box-shadow:0 2px 8px rgba(28,36,48,.08)}
+.to-top:hover{border-color:var(--accent)}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 26px;margin:0 0 18px}
 section h2{margin:0 0 14px;font-size:20px}
+.hero{display:flex;gap:22px;align-items:flex-start;background:linear-gradient(135deg,#f7fbff,#eef6ff);border:1px solid #c9ddf2;border-radius:14px;padding:20px 24px;margin:14px 0 0}
+.hero-score{display:flex;align-items:baseline;gap:6px;min-width:120px}
+.hero-score b{font-size:46px;line-height:1;font-weight:700}
+.hero-score small{color:var(--muted)}
+.hero-text{flex:1;min-width:240px}
+.hero-line{margin:0 0 4px}
+.hero-note{margin:0 0 10px;color:var(--muted);font-size:14px}
+.hero-top3 ol{margin:6px 0 0;padding-left:20px}
+.hero-top3 li{margin:4px 0}
+.exec-summary{border-left:4px solid var(--accent)}
+.exec-summary p{margin:6px 0}
 .summary{display:flex;flex-wrap:wrap;gap:26px;align-items:center}
 .score{display:flex;align-items:baseline;gap:6px;min-width:150px}
 .score b{font-size:52px;line-height:1;font-weight:700}
@@ -2754,8 +3219,8 @@ td.st.ok{color:var(--ok)}
 td.st.fail{color:var(--warn)}
 td.st.critical{color:var(--crit)}
 td.st.info{color:var(--muted)}
-td.st.nodata{color:#5b6776;font-weight:600}
-td.st.notchk{color:#7a869a;font-weight:600}
+td.st.nodata{color:#5b6776;font-weight:600;background:repeating-linear-gradient(135deg,#f3f6fa 0 4px,#e1e8f0 4px 8px);border-left:3px dashed #7a869a}
+td.st.notchk{color:#64748b;font-weight:600;background:radial-gradient(#cbd5df 1px,transparent 1px);background-size:6px 6px;border-left:3px dotted #98a2b3}
 td.st.na{color:#98a2b3;font-weight:400}
 td.st.skip{color:var(--muted);font-weight:400}
 td.st.ok::before{content:"✓ ";color:var(--ok);font-weight:700}
@@ -2820,25 +3285,33 @@ footer p{margin:0 0 8px}
 .effort.big{border-color:#f3c2bd;color:var(--crit);background:#fff4f3}
 .dom-ico{display:inline-block;margin-right:6px;font-size:1.05em;vertical-align:-2px}
 .dom-bar{height:6px;width:90px;display:inline-block;vertical-align:middle;margin-right:6px}
-@media (max-width:720px){dl.meta{grid-template-columns:1fr}dl.meta dt{margin-top:8px}.summary{gap:16px}.glossary dl{grid-template-columns:1fr}nav.toc{gap:6px 10px;font-size:13px;padding:6px 8px}table{font-size:13px}}
+@media (max-width:720px){header.page-head{padding:18px 16px}.hero{flex-direction:column;gap:12px}.hero-score{min-width:0}.hero-text{min-width:0}section{padding:18px 14px}.wrap{padding:20px 12px 44px}dl.meta{grid-template-columns:1fr}dl.meta dt{margin-top:8px}.summary{gap:16px}.glossary dl{grid-template-columns:1fr}nav.toc{gap:6px 10px;font-size:13px;padding:6px 8px}table{font-size:13px}th,td{padding:6px 7px}.counts li{font-size:13px}.to-top{right:10px;bottom:10px}}
 @media print{
 body{background:#fff}.wrap{max-width:none;padding:0}
 section,header.page-head{border-color:#ccc;break-inside:avoid}
 nav.toc{position:static;display:flex;flex-wrap:wrap;background:#fff;border:1px solid #ccc;border-radius:8px;padding:6px 10px;gap:6px 12px;font-size:12px;break-inside:avoid}
 nav.toc a{color:#000}
 details.group{break-inside:avoid}
+details.group>*{display:block}
+.to-top{display:none}
 .badge,.counts li,.cov-detail span{background:#fff !important;color:#000 !important;border:1px solid #888 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .badge.sev-critical,td.st.critical{color:#b42318 !important;border-color:#b42318 !important}
 .badge.sev-warning,td.st.fail{color:#b54708 !important;border-color:#b54708 !important}
 .badge.sev-info,td.st.info{color:#456 !important;border-color:#456 !important}
 .badge.st-pass,td.st.ok{color:#1c7c46 !important;border-color:#1c7c46 !important}
-td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color:#555 !important;border-style:dashed !important}
+td.st.nodata,td.st.notchk,td.st.na,td.st.skip{color:#555 !important;border-color:#555 !important;border-style:dashed !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+td.st.nodata{background:repeating-linear-gradient(135deg,#fff 0 3px,#d9dde3 3px 6px) !important}
+td.st.notchk{background:radial-gradient(#c3c9d1 1px,transparent 1px) !important;background-size:5px 5px !important}
 .finding{border-left-width:6px !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .finding.sev-critical{border-left-color:#b42318 !important}
 .finding.sev-warning{border-left-color:#b54708 !important}
 .finding.sev-info{border-left-color:#98a2b3 !important}
-.top3,.legend,.cov,.action-plan,.positives,.risk-callout,.full-report{break-inside:avoid}
+.top3,.legend,.cov,.action-plan,.positives,.risk-callout,.full-report,.hero,.exec-summary{break-inside:avoid}
+.full-report{break-inside:avoid}
+.hero{background:#fff;border-color:#999}
+.exec-summary{break-after:page}
 }
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 CSS;
 
     if ($lighthouse !== null) {
@@ -2857,7 +3330,7 @@ CSS;
     $out[] = '<!doctype html><html lang="ru"><head><meta charset="utf-8">';
     $out[] = '<meta name="viewport" content="width=device-width, initial-scale=1">';
     $out[] = '<title>Срез конфигурации 1С-Битрикс — отчёт по снимку</title>';
-    $out[] = '<style>' . $css . '</style></head><body><div class="wrap">';
+    $out[] = '<style>' . $css . '</style></head><body><div class="wrap" id="top">';
     $out[] = '<header class="page-head">';
     $out[] = '<p class="eyebrow">Снимок проекта · срез конфигурации и карта проекта</p>';
     $out[] = '<h1>Срез конфигурации сайта на 1С-Битрикс</h1>';
@@ -2867,6 +3340,28 @@ CSS;
         $out[] = '<li>' . $h($chip) . '</li>';
     }
     $out[] = '</ul></header>';
+
+    // Hero-блок первого экрана: оценка, прохождение, покрытие и топ-3.
+    $heroCov = is_array($sum['coverage'] ?? null) ? $sum['coverage'] : [];
+    $heroTotal = (int)($heroCov['total'] ?? ($sum['checks'] ?? 0));
+    $heroChecked = (int)($heroCov['checked'] ?? 0);
+    $heroApplicable = (int)($sum['applicable'] ?? max(0, $heroTotal - (int)($heroCov['not_applicable'] ?? 0)));
+    $heroPassed = (int)($sum['passed'] ?? ($sum['checks_ok'] ?? 0));
+    $out[] = '<section class="hero" id="hero">';
+    $out[] = '<div class="hero-score"><b>' . $score . '</b><small>из 100</small></div>';
+    $out[] = '<div class="hero-text"><p class="hero-line"><strong>Пройдено ' . $heroPassed
+        . ' из ' . $heroApplicable . ' применимых</strong> · Покрытие ' . $heroChecked
+        . ' из ' . $heroTotal . '</p>';
+    $out[] = '<p class="hero-note">Оценка по найденному, не рейтинг сайта.</p>';
+    if ($findings !== []) {
+        $out[] = '<div class="hero-top3"><span>Что чинить первым:</span><ol>';
+        foreach (array_slice($findings, 0, 3) as $topFinding) {
+            $out[] = '<li>' . elv_report_badge((string)$topFinding['severity']) . ' <b>'
+                . $h($topFinding['title']) . '</b>' . elv_report_effort_badge((string)$topFinding['effort']) . '</li>';
+        }
+        $out[] = '</ol></div>';
+    }
+    $out[] = '</div></section>';
 
     $positivesHtml = elv_report_render_positives($checks);
     $actionPlanHtml = elv_report_render_action_plan($findings);
@@ -3020,8 +3515,8 @@ CSS;
     $out[] = '<p class="formula">' . $h($report['notes'][0]) . '</p>';
     $domainRows = is_array($report['domains'] ?? null) ? $report['domains'] : [];
     if ($domainRows !== []) {
-        $out[] = '<h3>По доменам</h3><table><thead><tr><th>Домен</th><th>Проверок</th><th>Проверено</th><th>В норме</th>'
-            . '<th>Нет данных</th><th>Не проверялось</th><th>Не применимо</th><th>Покрытие</th><th>Балл</th></tr></thead><tbody>';
+        $out[] = '<h3>По доменам</h3><table><thead><tr><th scope="col">Домен</th><th scope="col">Проверок</th><th scope="col">Проверено</th><th scope="col">В норме</th>'
+            . '<th scope="col">Нет данных</th><th scope="col">Не проверялось</th><th scope="col">Не применимо</th><th scope="col">Покрытие</th><th scope="col">Балл</th></tr></thead><tbody>';
         foreach ($domainRows as $row) {
             $domChecks = (int)$row['checks'];
             $domChecked = (int)$row['checked'];
@@ -3038,6 +3533,22 @@ CSS;
         $out[] = '</tbody></table>';
     }
     $out[] = '</section>';
+
+    // Одностраничное резюме для печати в PDF.
+    $out[] = '<section id="exec-summary" class="exec-summary"><h2>Резюме для руководителя</h2>';
+    $out[] = '<p><b>Оценка: ' . $score . '/100</b> (штраф ' . (int)$sum['penalty'] . '). Пройдено '
+        . $heroPassed . ' из ' . $heroApplicable . ' применимых проверок; покрытие '
+        . $heroChecked . ' из ' . $heroTotal . '.</p>';
+    $out[] = '<p>Критично: ' . $critN . ', внимание: ' . $warnN . ', к сведению: ' . $infoN
+        . '. Оценка по найденному, не рейтинг сайта.</p>';
+    if ($findings !== []) {
+        $execTop = [];
+        foreach (array_slice($findings, 0, 3) as $topFinding) {
+            $execTop[] = $h($topFinding['title']);
+        }
+        $out[] = '<p><b>Что чинить первым:</b> ' . implode('; ', $execTop) . '.</p>';
+    }
+    $out[] = '<p class="formula">Версия инструментов: ' . $h(ELV_TOOLS_VERSION) . '.</p></section>';
 
     $out[] = $legendHtml;
     if ($positivesHtml !== '') {
@@ -3092,6 +3603,21 @@ CSS;
     // Ручной чек-лист: то, что автоматика не проверяет.
     $manual = $report['manual'] ?? ['layers' => [], 'items' => []];
     $manualItems = is_array($manual['items'] ?? null) ? $manual['items'] : [];
+    $manualStatusesAllowed = elv_report_manual_statuses();
+    foreach ($manualItems as &$manualItem) {
+        if (!is_array($manualItem)) {
+            continue;
+        }
+        $manualItemId = (string)($manualItem['id'] ?? '');
+        if ($manualItemId !== '' && isset($statuses[$manualItemId])
+            && in_array($statuses[$manualItemId], $manualStatusesAllowed, true)) {
+            $manualItem['status'] = $statuses[$manualItemId];
+        }
+        if (!in_array((string)($manualItem['status'] ?? ''), $manualStatusesAllowed, true)) {
+            $manualItem['status'] = 'manual';
+        }
+    }
+    unset($manualItem);
     $manualByLayer = [];
     foreach ($manualItems as $item) {
         $manualByLayer[(string)$item['layer']][] = $item;
@@ -3123,7 +3649,7 @@ CSS;
             continue;
         }
         $out[] = '<h3 class="layer">' . $h($layerLabel) . ' <span>' . count($items) . '</span></h3>';
-        $out[] = '<table class="manual"><thead><tr><th>Что смотреть</th><th>Где смотреть</th><th>Норма</th><th>Статус</th><th>Отметка</th></tr></thead><tbody>';
+        $out[] = '<table class="manual"><thead><tr><th scope="col">Что смотреть</th><th scope="col">Где смотреть</th><th scope="col">Норма</th><th scope="col">Статус</th><th scope="col">Отметка</th></tr></thead><tbody>';
         foreach ($items as $item) {
             $status = (string)($item['status'] ?? '');
             $statusText = elv_report_manual_status_label($status);
@@ -3132,7 +3658,7 @@ CSS;
                 . '<div class="reason">' . $h($item['why'] ?? '') . '</div></td>'
                 . '<td>' . $h($item['where'] ?? '') . '</td>'
                 . '<td>' . $h($item['expect'] ?? '') . '</td>'
-                . '<td class="st ' . $h($statusClass) . '">' . $h($statusText) . '</td>'
+                . '<td class="st ' . $h($statusClass) . '" aria-label="Статус пункта: ' . $h($statusText) . '">' . $h($statusText) . '</td>'
                 . '<td class="mark">☐</td></tr>';
         }
         $out[] = '</tbody></table>';
@@ -3151,7 +3677,7 @@ CSS;
         }
         $out[] = '<details class="group" open><summary><span class="dom-ico">' . elv_report_group_icon((string)$group)
             . '</span>' . $h($group) . ' <span>' . $ok . ' из ' . count($groupChecks) . '</span></summary>';
-        $out[] = '<table><thead><tr><th>Проверка</th><th>Значение</th><th>Итог</th></tr></thead><tbody>';
+        $out[] = '<table><thead><tr><th scope="col">Проверка</th><th scope="col">Значение</th><th scope="col">Итог</th></tr></thead><tbody>';
         foreach ($groupChecks as $check) {
             $status = (string)($check['status'] ?? '');
             $statusClass = elv_report_td_class($status);
@@ -3159,7 +3685,7 @@ CSS;
             $reason = (string)($check['reason'] ?? '');
             $out[] = '<tr><td>' . $h($check['label']) . '</td><td><code>' . $h($check['value']) . '</code>'
                 . ($reason !== '' && $reason !== $check['value'] ? '<div class="reason">причина: ' . $h($reason) . '</div>' : '')
-                . '</td><td class="st ' . $statusClass . '">' . $h($statusText) . '</td></tr>';
+                . '</td><td class="st ' . $statusClass . '" aria-label="Статус проверки: ' . $h($statusText) . '">' . $h($statusText) . '</td></tr>';
         }
         $out[] = '</tbody></table></details>';
     }
@@ -3171,7 +3697,7 @@ CSS;
     if ($deps === []) {
         $out[] = '<p class="empty">Связей не найдено: настроечный слой пуст.</p>';
     } else {
-        $out[] = '<table><thead><tr><th>Модуль</th><th>Агенты</th><th>События →</th><th>События ←</th><th>Опции</th><th>Всего</th></tr></thead><tbody>';
+        $out[] = '<table><thead><tr><th scope="col">Модуль</th><th scope="col">Агенты</th><th scope="col">События →</th><th scope="col">События ←</th><th scope="col">Опции</th><th scope="col">Всего</th></tr></thead><tbody>';
         foreach (array_slice($deps, 0, 15) as $dep) {
             $out[] = '<tr><td><code>' . $h($dep['name']) . '</code></td><td>' . (int)$dep['agents'] . '</td><td>' . (int)$dep['events_from'] . '</td><td>' . (int)$dep['events_to'] . '</td><td>' . (int)$dep['options'] . '</td><td><b>' . (int)$dep['total'] . '</b></td></tr>';
         }
@@ -3201,7 +3727,8 @@ CSS;
 
     $out[] = '<footer><p>Отчёт собран из файлов снимка: manifest.json, data/runtime.json, db_schema.sql, code/.';
     $out[] = 'Ничего не исправлялось и не записывалось в базу сайта.</p>';
-    $out[] = '<p>data/findings.json — те же проверки и находки для машинной обработки.</p>';
+    $out[] = '<p>data/findings.json — те же проверки и находки для машинной обработки. Версия инструментов: '
+        . $h(ELV_TOOLS_VERSION) . '. <a href="#top">Наверх</a></p>';
     $out[] = '<p class="formula">💡 Нужен список задач для подрядчика? Сформируйте реестр работ: '
         . '<code>php make-report.php --snapshot=... --registry-csv=tasks.csv --registry-md=tasks.md</code></p>';
     if ($links !== []) {
@@ -3219,6 +3746,7 @@ CSS;
         }
     }
     $out[] = $glossaryHtml . '</footer>';
+    $out[] = '<a class="to-top" href="#top" aria-label="Наверх">Наверх</a>';
     $out[] = '</div></body></html>';
 
     return implode("\n", $out) . "\n";

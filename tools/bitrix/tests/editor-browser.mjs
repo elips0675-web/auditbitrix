@@ -416,7 +416,7 @@ async function main() {
     const badNote = await waitFor('document.getElementById("io-note").textContent === "Не удалось прочитать JSON" || document.getElementById("io-note").textContent.indexOf("Не удалось прочитать JSON") === 0 ? document.getElementById("io-note").textContent : ""');
     check('битый JSON при импорте не меняет черновик и объясняет ошибку', badNote.startsWith('Не удалось прочитать JSON'), String(badNote));
 
-    await evaluate('document.querySelector("#tbl button[data-copy]").click()');
+    await evaluate(`(function(){var b=document.querySelector('#tbl button[data-copy="' + ${JSON.stringify(firstId)} + '"]');if(b){b.click();}})()`);
     const copyNote = await waitFor('(document.getElementById("io-note").textContent || "").indexOf("скопирована в буфер") !== -1 ? document.getElementById("io-note").textContent : ""');
     let clipboardFinding = '';
     try {
@@ -442,6 +442,166 @@ async function main() {
         clipboardCommand === '' ? 'буфер не читается, проверена обратная связь' : 'буфер содержит команду'
     );
 
+    const findingsList = Array.isArray(data.findings) ? data.findings : [];
+    const manual = Array.isArray(data.manual) ? data.manual : [];
+    const mFirst = manual[0] || null;
+    const byIdData = {};
+    findingsList.forEach((f) => { byIdData[f.id] = f; });
+    async function visibleFindingIds() {
+        return evaluate('Array.from(document.querySelectorAll("#tbl tbody tr[data-row-id]")).filter(function(tr){return tr.style.display !== "none";}).map(function(tr){return tr.getAttribute("data-row-id");})', { userGesture: false });
+    }
+
+    const manualTarget = mFirst ? (mFirst.status === 'pass' ? 'not_checked' : 'pass') : '';
+    if (mFirst) {
+        await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst.id)} + '"]');s.value=${JSON.stringify(manualTarget)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    }
+    const manualAfter = await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst ? mFirst.id : '')} + '"]');var row=s?s.closest('tr'):null;return {exists:!!s,value:s?s.value:'',dirty:!!(row&&row.classList.contains('dirty')),progress:(document.getElementById('progress')||{}).textContent||''};})()`, { userGesture: false });
+    const previewManual = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    const draftManual = JSON.parse(await evaluate(`localStorage.getItem(${JSON.stringify(data.storeKey)}) || 'null'`, { userGesture: false }));
+    check(
+        'ручной чек-лист: статус меняет предпросмотр, прогресс, dirty и черновик',
+        !!mFirst && manual.length > 0
+            && (await evaluate('document.querySelectorAll("#manual-tbl tbody tr").length', { userGesture: false })) === manual.length
+            && (await evaluate('document.querySelectorAll("#manual-tbl select[data-manual-id]").length', { userGesture: false })) === manual.length
+            && manualAfter.exists && manualAfter.value === manualTarget
+            && manualAfter.dirty
+            && manualAfter.progress === `Заполнено 1 из ${manual.length}`
+            && previewManual[mFirst.id] === manualTarget
+            && draftManual && draftManual.manual && draftManual.manual[mFirst.id] === manualTarget,
+        manualAfter.progress
+    );
+
+    const manualReload = cdp.once('Page.loadEventFired', sessionId, 15000);
+    await cdp.send('Page.reload', {}, sessionId);
+    await manualReload;
+    await waitFor('document.readyState === "complete" && !!document.querySelector("#tbl tbody tr") && !!document.querySelector("#manual-tbl tbody tr")');
+    const manualAfterReload = await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst ? mFirst.id : '')} + '"]');return {value:s?s.value:'',progress:(document.getElementById('progress')||{}).textContent||''};})()`, { userGesture: false });
+    check(
+        'после перезагрузки статус ручного пункта и прогресс восстанавливаются',
+        !!mFirst && manualAfterReload.value === manualTarget
+            && manualAfterReload.progress === `Заполнено 1 из ${manual.length}`
+    );
+
+    let filterKey = '';
+    let filterValue = '';
+    for (const key of ['domain', 'severity', 'effortClass']) {
+        const counts = {};
+        findingsList.forEach((f) => {
+            const v = String(f[key] ?? '');
+            counts[v] = (counts[v] || 0) + 1;
+        });
+        const candidate = Object.keys(counts).find((v) => counts[v] > 0 && counts[v] < findingsList.length);
+        if (candidate !== undefined) {
+            filterKey = key;
+            filterValue = candidate;
+            break;
+        }
+    }
+    const filterSelectId = filterKey === 'domain' ? 'filter-domain' : (filterKey === 'severity' ? 'filter-severity' : 'filter-effort');
+    if (filterKey) {
+        await evaluate(`(function(){var s=document.getElementById(${JSON.stringify(filterSelectId)});s.value=${JSON.stringify(filterValue)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    }
+    const expectedFiltered = (filterKey ? findingsList.filter((f) => String(f[filterKey] ?? '') === filterValue) : findingsList).map((f) => f.id).sort();
+    const actualFiltered = (await visibleFindingIds()).slice().sort();
+    check(
+        'фильтр по домену/критичности/трудозатратам скрывает несовпадающие находки',
+        findingsList.length > 0 && JSON.stringify(actualFiltered) === JSON.stringify(expectedFiltered),
+        filterKey ? `${filterKey}=${filterValue}: ${actualFiltered.length} из ${findingsList.length}` : 'все находки совпадают'
+    );
+
+    await evaluate('(function(){["filter-domain","filter-severity","filter-effort","filter-status"].forEach(function(id){var s=document.getElementById(id);if(s){s.value="";s.dispatchEvent(new Event("change",{bubbles:true}));}});})()');
+    const sevRank = { critical: 0, warning: 1, info: 2 };
+    const effortRank = { quick: 0, mid: 1, big: 2 };
+    await evaluate('(function(){var s=document.getElementById("sort-by");s.value="effort";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    const effortOrder = (await visibleFindingIds()).map((id) => effortRank[byIdData[id] ? byIdData[id].effortClass : ''] ?? 9);
+    let effortSorted = effortOrder.length > 0;
+    for (let i = 1; i < effortOrder.length; i++) {
+        if (effortOrder[i] < effortOrder[i - 1]) {
+            effortSorted = false;
+        }
+    }
+    await evaluate('(function(){var s=document.getElementById("sort-by");s.value="severity";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    const severityOrder = (await visibleFindingIds()).map((id) => sevRank[byIdData[id] ? byIdData[id].severity : ''] ?? 9);
+    let severitySorted = severityOrder.length > 0;
+    for (let i = 1; i < severityOrder.length; i++) {
+        if (severityOrder[i] < severityOrder[i - 1]) {
+            severitySorted = false;
+        }
+    }
+    check(
+        'сортировка по трудозатратам и критичности меняет порядок строк',
+        effortSorted && severitySorted,
+        'effort: ' + effortOrder.join('') + ', severity: ' + severityOrder.join('')
+    );
+
+    const previewBeforeBulk = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    await evaluate('(function(){var s=document.getElementById("filter-status");s.value="fixed";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    const visibleBeforeBulk = await visibleFindingIds();
+    const expectedFixed = findingsList.filter((f) => previewBeforeBulk[f.id] === 'fixed').map((f) => f.id).sort();
+    const visibleFixed = visibleBeforeBulk.slice().sort();
+    const bulkVisibleCount = visibleBeforeBulk.length;
+    await evaluate('(function(){var s=document.getElementById("bulk-status");s.value="accepted";document.getElementById("bulk-apply").click();})()');
+    const bulkNote = await waitFor('document.getElementById("io-note").textContent === "Применено находок: ' + bulkVisibleCount + '" ? document.getElementById("io-note").textContent : ""');
+    const previewAfterBulk = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    const visibleSet = new Set(visibleBeforeBulk);
+    let bulkOnlyVisible = visibleBeforeBulk.length > 0;
+    let bulkHiddenOk = true;
+    Object.keys(byIdData).forEach((id) => {
+        if (visibleSet.has(id)) {
+            if (previewAfterBulk[id] !== 'accepted') {
+                bulkOnlyVisible = false;
+            }
+        } else if (previewAfterBulk[id] !== previewBeforeBulk[id]) {
+            bulkHiddenOk = false;
+        }
+    });
+    const bulkDirty = await evaluate(`(function(){var tr=document.querySelector('#tbl tbody tr[data-row-id="' + ${JSON.stringify(visibleBeforeBulk[0] || '')} + '"]');return !!(tr && tr.classList.contains('dirty'));})()`, { userGesture: false });
+    check(
+        'фильтр по статусу и массовое действие меняют только видимые находки',
+        JSON.stringify(visibleFixed) === JSON.stringify(expectedFixed)
+            && bulkVisibleCount > 0 && bulkVisibleCount < findingsList.length
+            && bulkNote === 'Применено находок: ' + bulkVisibleCount
+            && bulkOnlyVisible && bulkHiddenOk && bulkDirty,
+        'видимых ' + bulkVisibleCount + ' из ' + findingsList.length
+    );
+
+    await evaluate('(function(){["filter-domain","filter-severity","filter-effort","filter-status"].forEach(function(id){var s=document.getElementById(id);if(s){s.value="";s.dispatchEvent(new Event("change",{bubbles:true}));}});})()');
+    await evaluate('document.getElementById("copy-link").click()');
+    const linkNote = await waitFor('document.getElementById("io-note").textContent === "Ссылка скопирована" ? document.getElementById("io-note").textContent : ""');
+    check('копирование ссылки на редактор: обратная связь', linkNote === 'Ссылка скопирована', String(linkNote));
+
+    const csvPath = path.join(dlDir, 'editor-statuses.csv');
+    await evaluate('document.getElementById("export-csv").click()');
+    const csvDownloaded = await waitForFile(csvPath);
+    let csvBuf = Buffer.alloc(0);
+    let csvText = '';
+    try {
+        csvBuf = fs.readFileSync(csvPath);
+        csvText = csvBuf.toString('utf8');
+    } catch (e) {}
+    const csvBody = csvText.replace(/^\uFEFF/, '');
+    const csvLines = csvBody.split('\r\n');
+    const csvHeader = 'section;id;severity;domain;title;effort;status;comment';
+    const csvNote = await waitFor('(document.getElementById("io-note").textContent || "").indexOf("CSV сохранён") === 0 ? document.getElementById("io-note").textContent : ""');
+    const finalPreview = JSON.parse(await evaluate('document.getElementById("preview").textContent', { userGesture: false }));
+    const manualLine = csvLines.find((line) => line.startsWith('manual;' + (mFirst ? mFirst.id : '') + ';')) || '';
+    const findingLine = csvLines.find((line) => line.startsWith('finding;' + firstId + ';')) || '';
+    const csvBom = csvBuf.length >= 3 && csvBuf[0] === 0xEF && csvBuf[1] === 0xBB && csvBuf[2] === 0xBF;
+    const manualStatusExpected = mFirst ? finalPreview[mFirst.id] : '';
+    const csvManualOk = !!mFirst && manualLine !== '' && manualLine.endsWith(';' + manualStatusExpected + ';');
+    const csvFindingOk = findingLine !== ''
+        && findingLine.startsWith('finding;' + firstId + ';')
+        && findingLine.endsWith(';' + finalPreview[firstId] + ';' + comment);
+    check(
+        'скачивание CSV: BOM, CRLF, заголовок, находки и ручные пункты',
+        csvDownloaded && csvBuf.length > 3 && csvBom && csvText.includes('\r\n')
+            && csvLines[0] === csvHeader
+            && csvLines.length === findingsList.length + manual.length + 2
+            && csvFindingOk && csvManualOk
+            && csvNote === 'CSV сохранён: editor-statuses.csv',
+        'строк ' + csvLines.length + ', note ' + csvNote
+    );
+
     const resetReload = cdp.once('Page.loadEventFired', sessionId, 15000);
     await evaluate('document.getElementById("reset").click()');
     await resetReload;
@@ -452,6 +612,12 @@ async function main() {
     check(
         'сброс черновика: localStorage очищен, статусы и комментарии вернулись к исходным',
         ids.every((id) => afterResetPreview[id] === 'open') && afterResetStorage === null && afterResetComment === ''
+    );
+    const afterResetManual = await evaluate(`(function(){var s=document.querySelector('#manual-tbl select[data-manual-id="' + ${JSON.stringify(mFirst ? mFirst.id : '')} + '"]');return {value:s?s.value:'',progress:(document.getElementById('progress')||{}).textContent||''};})()`, { userGesture: false });
+    check(
+        'сброс черновика: ручной чек-лист вернулся к исходным статусам',
+        !!mFirst && afterResetManual.value === mFirst.status
+            && afterResetManual.progress === `Заполнено 0 из ${manual.length}`
     );
 
     check('ошибок консоли и исключений в браузере нет', browserErrors.length === 0, browserErrors.join(' | '));
